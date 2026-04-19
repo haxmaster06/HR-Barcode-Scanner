@@ -10,24 +10,30 @@ class ScoringService
     {
         $score = 0;
 
-        // Fetch weights from config
+        // Fetch weights from config (database-driven, admin-configurable)
         $wEdu = (int) ScoringConfig::get('weight_education', 15);
         $wExp = (int) ScoringConfig::get('weight_experience', 25);
-        $wSkill = (int) ScoringConfig::get('weight_skills', 20);
-        $wDynamic = (int) ScoringConfig::get('weight_dynamic', 40);
+        $wDynamic = (int) ScoringConfig::get('weight_dynamic', 60);
         $highMatchThreshold = (int) ScoringConfig::get('high_match_threshold', 75);
 
         // 1. Education Scoring (Dynamic Weight)
-        // Ratio based on hardcoded defaults (15 max)
         $eduScore = 0;
         $eduType = $data['education'] ?? '';
         $educationBaseWeights = [
+            'S3' => 15,
+            'S2' => 13,
+            'D4/S1' => 10,
+            'D3' => 7,
+            'D2' => 5,
+            'D1' => 4,
+            'SMA/SMK' => 3,
+            'SMP' => 1,
+            'SD' => 0,
             'doctorate' => 15,
             'master' => 13,
             'bachelor' => 10,
             'associate' => 7,
             'high-school' => 3,
-            'other' => 5,
         ];
         
         if (isset($educationBaseWeights[$eduType])) {
@@ -37,7 +43,6 @@ class ScoringService
         $score += $eduScore;
 
         // 2. Experience Scoring (Dynamic Weight)
-        // Ratio based on hardcoded defaults (25 max)
         $expScore = 0;
         $expYears = $data['experience_years'] ?? '';
         $experienceBaseWeights = [
@@ -45,7 +50,8 @@ class ScoringService
             '11-15' => 20,
             '6-10' => 15,
             '3-5' => 10,
-            '0-2' => 3,
+            '0-2' => 5,
+            'fresh-graduate' => 2,
         ];
         
         if (isset($experienceBaseWeights[$expYears])) {
@@ -54,37 +60,26 @@ class ScoringService
         }
         $score += $expScore;
 
-        // 3. Skill Matching Scoring (Dynamic Weight)
-        $skillScoreRaw = 0;
-        $applicantSkills = $data['skills'] ?? [];
-        if (!is_array($applicantSkills)) {
-            $applicantSkills = is_string($applicantSkills) ? array_map('trim', explode(',', $applicantSkills)) : [];
-        }
-        
-        $requiredSkills = $campaign->required_skills ?? [];
-
-        if (empty($requiredSkills)) {
-            // Fallback: If no required skills are set, give points based on quantity (cap at max config)
-            $skillScoreRaw = min(count($applicantSkills) * ($wSkill / 5), $wSkill);
-        } else {
-            $requiredSkillsLower = array_map('strtolower', $requiredSkills);
-            $matchCount = 0;
-            foreach ($applicantSkills as $appSkill) {
-                if (in_array(strtolower(trim($appSkill)), $requiredSkillsLower)) {
-                    $matchCount++;
-                }
-            }
-            $percentageMatched = $matchCount / count($requiredSkills);
-            $skillScoreRaw = round($percentageMatched * $wSkill, 1);
-        }
-        $skillScore = min($skillScoreRaw, $wSkill);
-        $score += $skillScore;
-
-        // 4. Dynamic Weighted Scoring (Dynamic Weight)
+        // 3. Dynamic/Technical Scoring (Dynamic Weight)
         $dynamicAnswers = $data['dynamic_answers'] ?? [];
         $engagementScoreRaw = 0;
         $questions = $campaign->questions;
         
+        // Calculate the MAXIMUM possible raw score dynamically
+        // by inspecting each question's scoring_rules max value
+        $maxPossibleRaw = 0;
+        foreach ($questions as $q) {
+            $rules = $q->scoring_rules;
+            if ($rules && (is_array($rules) || is_object($rules))) {
+                $rulesArray = is_array($rules) ? $rules : (array) $rules;
+                $maxForQuestion = !empty($rulesArray) ? max(array_values($rulesArray)) : 5;
+            } else {
+                $maxForQuestion = 5; // fallback for questions without scoring_rules
+            }
+            $maxPossibleRaw += $maxForQuestion;
+        }
+
+        // Score each answer
         foreach ($questions as $q) {
             $ans = $dynamicAnswers[$q->id] ?? null;
             if (!$ans) continue;
@@ -103,10 +98,12 @@ class ScoringService
             }
         }
 
-        // We assume the rules were designed for a 40 point scale. 
-        // We scale it to the new dynamic weight.
-        $ratioDynamic = $engagementScoreRaw / 40; 
-        $engagementScore = min(round($ratioDynamic * $wDynamic, 1), $wDynamic);
+        // Normalize: raw score / max possible → ratio (0-1) → multiply by weight
+        $engagementScore = 0;
+        if ($maxPossibleRaw > 0) {
+            $ratioDynamic = $engagementScoreRaw / $maxPossibleRaw;
+            $engagementScore = min(round($ratioDynamic * $wDynamic, 1), $wDynamic);
+        }
         $score += $engagementScore;
 
         return [
@@ -115,7 +112,6 @@ class ScoringService
             'breakdown' => [
                 'education' => $eduScore,
                 'experience' => $expScore,
-                'skills' => $skillScore,
                 'dynamic_questions' => $engagementScore,
             ]
         ];

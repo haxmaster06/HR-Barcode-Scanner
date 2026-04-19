@@ -21,9 +21,10 @@ interface Step3Props {
   campaign: any;
   nextStep?: () => void;
   prevStep?: () => void;
+  errors?: Record<string, string>;
 }
 
-export default function Step3({ formData, updateFormData, campaign, nextStep, prevStep }: Step3Props) {
+export default function Step3({ formData, updateFormData, campaign, nextStep, prevStep, errors = {} }: Step3Props) {
   const [currentQIndex, setCurrentQIndex] = useState(0);
   const [cheatWarnings, setCheatWarnings] = useState(formData.integrity_warnings || 0);
   const [showCheatModal, setShowCheatModal] = useState(false);
@@ -125,6 +126,18 @@ export default function Step3({ formData, updateFormData, campaign, nextStep, pr
   const q = visibleQuestions[currentQIndex];
 
   const handleNextQ = () => {
+    // Basic validation for current question
+    const isFile = q.type === 'file';
+    const answer = isFile ? formData.files?.[q.id] : formData.dynamic_answers?.[q.id];
+    
+    if (!answer || (Array.isArray(answer) && answer.length === 0)) {
+      // Trigger visual shake or local error
+      const element = document.getElementById(`q-container-${q.id}`);
+      element?.classList.add('animate-shake', 'border-error');
+      setTimeout(() => element?.classList.remove('animate-shake'), 500);
+      return;
+    }
+
     if (currentQIndex < visibleQuestions.length - 1) {
       setCurrentQIndex(currentQIndex + 1);
     } else {
@@ -199,7 +212,7 @@ export default function Step3({ formData, updateFormData, campaign, nextStep, pr
 
       <div className="space-y-8">
         {visibleQuestions.length > 0 && q ? (
-          <div key={q.id} className="bg-surface-container-lowest p-6 md:p-10 rounded-2xl ambient-shadow border border-outline-variant/20 animate-in fade-in zoom-in-95 duration-300">
+          <div key={q.id} id={`q-container-${q.id}`} className="bg-surface-container-lowest p-6 md:p-10 rounded-2xl ambient-shadow border border-outline-variant/20 animate-in fade-in zoom-in-95 duration-300 transition-colors">
             <div className="mb-6">
               {/* Added select-none to prevent highlighting/copying the question text */}
               <h3 className="text-lg md:text-xl font-bold font-headline leading-relaxed text-on-background select-none pointer-events-none">{q.question}</h3>

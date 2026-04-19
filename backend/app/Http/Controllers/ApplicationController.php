@@ -26,6 +26,14 @@ class ApplicationController extends Controller
             $request->merge(['dynamic_answers' => json_decode($request->dynamic_answers, true)]);
         }
 
+        // Force sync 'education' name from DB to ensure it matches scoring keys exactly
+        if ($request->has('education_level_id')) {
+            $eduLevel = \DB::table('education_levels')->where('id', $request->education_level_id)->first();
+            if ($eduLevel) {
+                $request->merge(['education' => $eduLevel->name]);
+            }
+        }
+
         $validated = $request->validate([
             'name' => 'required|string|max:255',
             'email' => 'required|email|max:255',
@@ -99,7 +107,9 @@ class ApplicationController extends Controller
                 'birth_place' => $validated['birth_place'],
                 'birth_date' => $validated['birth_date'],
                 'graduation_major' => $validated['graduation_major'],
+                'education' => $validated['education'],
                 'education_level_id' => $validated['education_level_id'],
+                'experience_years' => $validated['experience_years'],
                 'photo_ktp' => $photoKtpPath,
                 'photo_self' => $photoSelfPath,
                 'document_cv' => $docCvPath,

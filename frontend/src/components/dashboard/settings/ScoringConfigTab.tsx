@@ -12,11 +12,47 @@ interface GroupedConfig {
   [group: string]: ConfigItem[];
 }
 
+const SCORING_PRESETS = [
+  {
+    key: 'balanced',
+    name: 'Standard Balanced',
+    description: 'Kesetaraan bobot 25% di semua kategori. Cocok untuk penilaian umum.',
+    icon: 'balance',
+    color: 'emerald',
+    weights: { weight_education: '20', weight_experience: '30', weight_dynamic: '50' }
+  },
+  {
+    key: 'technical',
+    name: 'Technical Focus',
+    description: 'Sangat mengutamakan hasil tes teknis dan logika (60%).',
+    icon: 'auto_awesome',
+    color: 'blue',
+    weights: { weight_education: '10', weight_experience: '30', weight_dynamic: '60' }
+  },
+  {
+    key: 'seniority',
+    name: 'Experience Focus',
+    description: 'Mengutamakan jam terbang pengalaman (50%) dan latar belakang pendidikan.',
+    icon: 'account_tree',
+    color: 'purple',
+    weights: { weight_education: '30', weight_experience: '50', weight_dynamic: '20' }
+  },
+  {
+    key: 'integrity',
+    name: 'Integrity & Logic',
+    description: 'Dominan pada tes integritas dan logika pertanyaan inti (70%).',
+    icon: 'psychology',
+    color: 'amber',
+    weights: { weight_education: '15', weight_experience: '15', weight_dynamic: '70' }
+  }
+];
+
 export default function ScoringConfigTab() {
   const [configs, setConfigs] = useState<GroupedConfig>({});
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [recalculating, setRecalculating] = useState(false);
+  const [activePreset, setActivePreset] = useState<string | null>(null);
   const [message, setMessage] = useState<{ type: 'success' | 'error', text: string } | null>(null);
 
   const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:7100';
@@ -30,7 +66,13 @@ export default function ScoringConfigTab() {
       const response = await fetch(`${API_URL}/api/scoring-config`);
       const result = await response.json();
       if (result.status === 'success') {
-        setConfigs(result.data);
+        const data = result.data;
+        if (data.scoring) {
+          data.scoring = data.scoring.map((item: any) => 
+            item.key === 'weight_skills' ? { ...item, value: '0' } : item
+          );
+        }
+        setConfigs(data);
       }
     } catch (error) {
       console.error('Gagal mengambil konfigurasi:', error);
@@ -40,6 +82,7 @@ export default function ScoringConfigTab() {
   };
 
   const handleValueChange = (key: string, value: string, group: string) => {
+    setActivePreset('custom');
     setConfigs(prev => {
       const groupItems = [...(prev[group] || [])];
       const index = groupItems.findIndex(item => item.key === key);
@@ -50,6 +93,25 @@ export default function ScoringConfigTab() {
     });
   };
 
+  const applyPreset = (presetKey: string) => {
+    const preset = SCORING_PRESETS.find(p => p.key === presetKey);
+    if (!preset) return;
+
+    setActivePreset(presetKey);
+    setConfigs(prev => {
+      const newScoring = [...(prev['scoring'] || [])].map(item => {
+        if (preset.weights.hasOwnProperty(item.key)) {
+          return { ...item, value: (preset.weights as any)[item.key] };
+        }
+        if (item.key === 'weight_skills') {
+          return { ...item, value: '0' };
+        }
+        return item;
+      });
+      return { ...prev, scoring: newScoring };
+    });
+  };
+
   const getConfigValue = (key: string, group: string) => {
     return configs[group]?.find(item => item.key === key)?.value || '';
   };
@@ -57,7 +119,7 @@ export default function ScoringConfigTab() {
   const calculateTotalWeight = () => {
     const weights = configs['scoring'] || [];
     return weights
-      .filter(item => item.key.startsWith('weight_'))
+      .filter(item => item.key.startsWith('weight_') && item.key !== 'weight_skills')
       .reduce((sum, item) => sum + parseInt(item.value || '0'), 0);
   };
 
@@ -72,7 +134,13 @@ export default function ScoringConfigTab() {
     setMessage(null);
 
     try {
-      const allConfigs = Object.values(configs).flat();
+      const allConfigs = Object.values(configs).flat().map(item => {
+        if (item.key === 'weight_skills') {
+          return { ...item, value: '0' };
+        }
+        return item;
+      });
+      
       const response = await fetch(`${API_URL}/api/scoring-config`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
@@ -127,7 +195,7 @@ export default function ScoringConfigTab() {
       <div className="bg-surface-container-lowest p-8 rounded-2xl border border-outline-variant/20 shadow-sm relative overflow-hidden group">
         <div className="absolute top-0 right-0 w-32 h-32 bg-primary/5 rounded-bl-[100px] -mr-8 -mt-8 transition-transform group-hover:scale-110"></div>
         
-        <div className="flex justify-between items-start mb-8 relative">
+        <div className="flex justify-between items-start mb-4 relative">
           <div>
             <h2 className="text-lg font-headline font-bold text-on-surface flex items-center gap-2">
               <span className="material-symbols-outlined text-primary">analytics</span>
@@ -140,12 +208,64 @@ export default function ScoringConfigTab() {
           </div>
         </div>
 
+        {/* Presets Grid */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-8 relative">
+          {SCORING_PRESETS.map((p) => {
+            const isActive = activePreset === p.key;
+            
+            // Fixed class names to avoid Tailwind JIT purge on dynamic strings
+            const theme = {
+              emerald: isActive ? 'border-emerald-500 bg-emerald-50/50 ring-emerald-100' : 'text-emerald-500 bg-emerald-50',
+              blue: isActive ? 'border-blue-500 bg-blue-50/50 ring-blue-100' : 'text-blue-500 bg-blue-50',
+              purple: isActive ? 'border-purple-500 bg-purple-50/50 ring-purple-100' : 'text-purple-500 bg-purple-50',
+              amber: isActive ? 'border-amber-500 bg-amber-50/50 ring-amber-100' : 'text-amber-500 bg-amber-50',
+            }[p.color as 'emerald' | 'blue' | 'purple' | 'amber'];
+
+            const iconBg = {
+              emerald: isActive ? 'bg-emerald-500' : 'bg-emerald-50',
+              blue: isActive ? 'bg-blue-500' : 'bg-blue-50',
+              purple: isActive ? 'bg-purple-500' : 'bg-purple-50',
+              amber: isActive ? 'bg-amber-500' : 'bg-amber-50',
+            }[p.color as 'emerald' | 'blue' | 'purple' | 'amber'];
+
+            const textColor = {
+              emerald: isActive ? 'text-emerald-600' : 'text-on-surface',
+              blue: isActive ? 'text-blue-600' : 'text-on-surface',
+              purple: isActive ? 'text-purple-600' : 'text-on-surface',
+              amber: isActive ? 'text-amber-600' : 'text-on-surface',
+            }[p.color as 'emerald' | 'blue' | 'purple' | 'amber'];
+
+            return (
+              <button
+                key={p.key}
+                type="button"
+                onClick={() => applyPreset(p.key)}
+                className={`flex flex-col items-start p-4 rounded-2xl border-2 transition-all duration-300 text-left group/preset relative overflow-hidden ${
+                  isActive 
+                    ? `${theme} shadow-lg ring-4` 
+                    : 'border-outline-variant/10 bg-surface-container/20 hover:border-outline-variant/30 hover:bg-surface-container/50'
+                }`}
+              >
+                <div className={`w-8 h-8 rounded-lg flex items-center justify-center mb-3 group-hover/preset:scale-110 transition-transform ${iconBg} ${
+                  isActive ? 'text-white' : textColor.replace('text-on-surface', `text-${p.color}-500`)
+                }`}>
+                  <span className="material-symbols-outlined text-[18px]">{p.icon}</span>
+                </div>
+                <h4 className={`text-[11px] font-black uppercase tracking-widest mb-1 ${textColor}`}>{p.name}</h4>
+                <p className="text-[10px] text-on-surface-variant font-medium leading-relaxed opacity-70 group-hover/preset:opacity-100">{p.description}</p>
+                {isActive && (
+                  <div className={`absolute top-2 right-2 w-1.5 h-1.5 rounded-full ${iconBg} animate-ping`}></div>
+                )}
+              </button>
+            );
+          })}
+        </div>
+
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8 relative">
           {[
             { key: 'weight_education', label: 'Pendidikan', icon: 'school' },
             { key: 'weight_experience', label: 'Pengalaman Kerja', icon: 'work_history' },
-            { key: 'weight_skills', label: 'Keterampilan (Skills)', icon: 'auto_awesome' },
-            { key: 'weight_dynamic', label: 'Pertanyaan Inti', icon: 'quiz' },
+            { key: 'weight_dynamic', label: 'Pertanyaan Inti (Tes Teknis)', icon: 'quiz' },
           ].map((item) => (
             <div key={item.key} className="space-y-4 p-4 rounded-2xl bg-surface-container/30 border border-outline-variant/10">
               <div className="flex justify-between items-center">

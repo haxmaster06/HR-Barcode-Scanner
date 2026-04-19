@@ -31,6 +31,8 @@ function CampaignList() {
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [copyToast, setCopyToast] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<number[]>([]);
+  const [isDeletingBulk, setIsDeletingBulk] = useState(false);
   
   // Pagination State
   const [currentPage, setCurrentPage] = useState(1);
@@ -94,7 +96,19 @@ function CampaignList() {
   }, [isBuilderOpen]);
 
   const handleDelete = async (id: number) => {
-    if (!confirm('Apakah Anda yakin ingin menghapus kampanye ini? Data pelamar yang terkait juga mungkin akan terhapus.')) return;
+    const result = await Swal.fire({
+      title: 'Hapus Kampanye?',
+      text: 'Semua data pelamar dan kuesioner yang terkait juga akan terhapus secara permanen.',
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: '#e11d48',
+      cancelButtonColor: '#64748b',
+      confirmButtonText: 'Ya, Hapus!',
+      cancelButtonText: 'Batal'
+    });
+
+    if (!result.isConfirmed) return;
+
     try {
       const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:7100'}/api/campaigns/${id}`, {
         method: 'DELETE',
@@ -102,13 +116,76 @@ function CampaignList() {
       });
       if (response.ok) {
         setCampaigns(prev => prev.filter(c => c.id !== id));
+        setSelectedIds(prev => prev.filter(item => item !== id));
         if (selectedCampaign?.id === id) {
           setSelectedCampaign(null);
         }
+        Swal.fire('Terhapus!', 'Kampanye berhasil dihapus.', 'success');
       }
     } catch (error) {
       console.error('Gagal menghapus kampanye:', error);
+      Swal.fire('Gagal!', 'Terjadi kesalahan saat menghapus kampanye.', 'error');
     }
+  };
+
+  const handleBulkDelete = async () => {
+    if (selectedIds.length === 0) return;
+
+    const result = await Swal.fire({
+      title: `Hapus ${selectedIds.length} Kampanye?`,
+      text: 'Data yang dipilih akan terhapus permanen beserta seluruh data terkait di dalamnya.',
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: '#e11d48',
+      cancelButtonColor: '#64748b',
+      confirmButtonText: `Ya, Hapus ${selectedIds.length} Data!`,
+      cancelButtonText: 'Batal'
+    });
+
+    if (!result.isConfirmed) return;
+
+    setIsDeletingBulk(true);
+    try {
+      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:7100'}/api/campaigns-bulk-delete`, {
+        method: 'POST',
+        headers: { 
+          'Accept': 'application/json',
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ ids: selectedIds })
+      });
+
+      if (response.ok) {
+        setCampaigns(prev => prev.filter(c => !selectedIds.includes(c.id)));
+        if (selectedCampaign && selectedIds.includes(selectedCampaign.id)) {
+          setSelectedCampaign(null);
+        }
+        setSelectedIds([]);
+        Swal.fire('Terhapus!', `${selectedIds.length} kampanye berhasil dihapus.`, 'success');
+      } else {
+        throw new Error('Gagal menghapus data massal');
+      }
+    } catch (error) {
+      console.error('Bulk delete error:', error);
+      Swal.fire('Gagal!', 'Terjadi kesalahan saat menghapus data massal.', 'error');
+    } finally {
+      setIsDeletingBulk(false);
+    }
+  };
+
+  const toggleSelectAll = () => {
+    if (selectedIds.length === filteredCampaigns.length) {
+      setSelectedIds([]);
+    } else {
+      setSelectedIds(filteredCampaigns.map(c => c.id));
+    }
+  };
+
+  const toggleSelection = (e: React.MouseEvent, id: number) => {
+    e.stopPropagation();
+    setSelectedIds(prev => 
+      prev.includes(id) ? prev.filter(item => item !== id) : [...prev, id]
+    );
   };
 
   const handleEdit = async (campaign: Campaign) => {
@@ -264,6 +341,17 @@ function CampaignList() {
             </button>
           ))}
         </div>
+
+        {selectedIds.length > 0 && (
+          <button
+            onClick={handleBulkDelete}
+            disabled={isDeletingBulk}
+            className="flex items-center gap-2 px-4 py-2 bg-rose-50 text-rose-600 rounded-xl text-xs font-bold ring-1 ring-rose-200 hover:bg-rose-100 transition-all animate-in fade-in slide-in-from-left-2"
+          >
+            <span className="material-symbols-outlined text-sm">auto_delete</span>
+            Hapus Seleksi ({selectedIds.length})
+          </button>
+        )}
       </div>
 
       {/* Main Grid */}
@@ -271,8 +359,25 @@ function CampaignList() {
         {/* Campaign List */}
         <div className="lg:col-span-2 bg-white rounded-2xl border border-slate-100 flex flex-col h-[calc(100vh-14rem)] max-h-[800px]">
           {/* Sticky Table Header */}
-          <div className="grid grid-cols-12 px-5 py-3 border-b border-slate-100 bg-white/95 backdrop-blur-md rounded-t-2xl items-center sticky top-0 z-10">
-            <div className="col-span-12 md:col-span-5 text-[10px] font-extrabold uppercase tracking-[0.12em] text-slate-400">Kampanye</div>
+          <div className="grid grid-cols-12 px-5 py-3 border-b border-slate-100 bg-white/95 backdrop-blur-md rounded-t-2xl items-center sticky top-0 z-10 gap-x-2">
+            <div className="col-span-12 md:col-span-5 flex items-center gap-3">
+              <button 
+                onClick={toggleSelectAll}
+                className={`w-5 h-5 rounded border transition-all flex items-center justify-center ${
+                  selectedIds.length === filteredCampaigns.length && filteredCampaigns.length > 0
+                    ? 'bg-indigo-600 border-indigo-600'
+                    : 'bg-white border-slate-200 hover:border-indigo-400'
+                }`}
+              >
+                {selectedIds.length === filteredCampaigns.length && filteredCampaigns.length > 0 && (
+                  <span className="material-symbols-outlined text-white text-[14px]">check</span>
+                )}
+                {selectedIds.length > 0 && selectedIds.length < filteredCampaigns.length && (
+                  <div className="w-2.5 h-0.5 bg-indigo-600 rounded-full"></div>
+                )}
+              </button>
+              <div className="text-[10px] font-extrabold uppercase tracking-[0.12em] text-slate-400">Kampanye</div>
+            </div>
             <div className="hidden md:block col-span-3 text-[10px] font-extrabold uppercase tracking-[0.12em] text-slate-400">Tanggal Rilis</div>
             <div className="hidden md:block col-span-2 text-[10px] font-extrabold uppercase tracking-[0.12em] text-slate-400 text-center">Pelamar</div>
             <div className="hidden md:block col-span-2 text-[10px] font-extrabold uppercase tracking-[0.12em] text-slate-400 text-right pr-2">Prioritas</div>
@@ -291,6 +396,18 @@ function CampaignList() {
                 }`}
               >
                 <div className="col-span-12 md:col-span-5 flex items-center gap-3">
+                  <button 
+                    onClick={(e) => toggleSelection(e, camp.id)}
+                    className={`w-5 h-5 rounded border transition-all flex items-center justify-center shrink-0 ${
+                      selectedIds.includes(camp.id)
+                        ? 'bg-indigo-600 border-indigo-600'
+                        : 'bg-white border-slate-200 group-hover:border-indigo-400'
+                    }`}
+                  >
+                    {selectedIds.includes(camp.id) && (
+                      <span className="material-symbols-outlined text-white text-[14px]">check</span>
+                    )}
+                  </button>
                   <div className={`w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 ${
                     selectedCampaign?.id === camp.id ? 'bg-indigo-100' : 'bg-slate-100 group-hover:bg-indigo-50'
                   } transition-colors`}>

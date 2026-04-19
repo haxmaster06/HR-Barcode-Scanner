@@ -59,18 +59,24 @@ class ScoringConfigController extends Controller
         /** @var Applicant $applicant */
         foreach ($applicants as $applicant) {
             // Prepare data for ScoringService
-            $answers = $applicant->answers->pluck('answer_value', 'question_id')->toArray();
+            $answers = $applicant->answers->pluck('answer', 'question_id')->toArray();
             
             $data = [
                 'education' => $applicant->education,
                 'experience_years' => $applicant->experience_years,
-                'skills' => $applicant->skills,
                 'dynamic_answers' => $answers
             ];
 
             $result = $scoringService->calculate($applicant->campaign, $data);
             
+            // Update score and breakdown in metadata
             $applicant->score = $result['total_score'];
+            $metadata = $applicant->metadata ?? [];
+            if (is_string($metadata)) {
+                $metadata = json_decode($metadata, true) ?? [];
+            }
+            $metadata['score_breakdown'] = $result['breakdown'];
+            $applicant->metadata = $metadata;
             $applicant->save();
             
             $count++;

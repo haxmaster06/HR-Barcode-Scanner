@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useRef, useCallback, Suspense } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { useSearchParams, useRouter } from 'next/navigation';
 import { getApplicantsChannel } from '@/lib/echo';
 
 interface Applicant {
@@ -18,12 +18,10 @@ interface Applicant {
   metadata?: {
     education: string;
     experience_years: string;
-    skills: string[];
     integrity_warnings: number;
     score_breakdown: {
       education: number;
       experience: number;
-      skills: number;
       dynamic_questions: number;
     }
   };
@@ -32,7 +30,6 @@ interface Applicant {
   current_job_title?: string;
   education?: string;
   experience_years?: string;
-  skills?: string | string[];
   position_target?: string;
   address?: string;
   birth_place?: string;
@@ -48,6 +45,7 @@ interface Applicant {
     answer: string;
     score: number;
     question?: {
+      id: number;
       question: string;
       type: string;
       parent_id?: number | null;
@@ -57,6 +55,7 @@ interface Applicant {
 
 function PelamarContent() {
   const searchParams = useSearchParams();
+  const router = useRouter();
   const initialSearch = searchParams?.get('search') || '';
   const initialCampaign = searchParams?.get('campaign') || 'Semua Posisi';
   const [searchQuery, setSearchQuery] = useState(initialSearch);
@@ -127,6 +126,15 @@ function PelamarContent() {
       setIsBiodataModalOpen(true);
     }
   }, [searchParams]);
+
+  const handleCloseBiodata = () => {
+    setIsBiodataModalOpen(false);
+    setSelectedId(null);
+    const params = new URLSearchParams(searchParams?.toString() || '');
+    params.delete('id');
+    const queryString = params.toString();
+    router.push(`/dashboard/applicants${queryString ? `?${queryString}` : ''}`, { scroll: false });
+  };
 
 
   // Trigger animation when selection changes
@@ -307,41 +315,7 @@ function PelamarContent() {
   // Reset page when filters change
   useEffect(() => { setCurrentPage(1); }, [searchQuery, scoreFilter, expFilter, campaignFilter, priorityFilter]);
 
-  // Safe fallback for skills
-  const getDerivedSkills = (app: Applicant) => {
-    // 1. Check if skills exist in metadata JSON
-    if (app.metadata?.skills && Array.isArray(app.metadata.skills)) return app.metadata.skills;
-    
-    // 2. Check if skills exist in the main database column (usually as a JSON string)
-    if (app.skills) {
-      try {
-        const parsed = typeof app.skills === 'string' ? JSON.parse(app.skills) : app.skills;
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-      } catch (e) {
-        // If it's a comma-separated string instead of JSON
-        if (typeof app.skills === 'string' && app.skills.includes(',')) {
-          return app.skills.split(',').map(s => s.trim());
-        }
-      }
-    }
-    
-    // 3. Fallback: extract broad generic/manufacturing keywords from dynamic_answers and text data
-    const keywords = [
-      'Management', 'Communication', 'Leadership', 'Quality Control', 'GMP', 'HACCP', 
-      'Data Analysis', 'Administration', 'Operations', 'Finance', 'Engineering', 
-      'Maintenance', 'Marketing', 'Sales', 'Logistik', 'Produksi'
-    ];
-    const derived: string[] = [];
-    
-    const allText = JSON.stringify(app.answers || {}).toLowerCase() + 
-                    (app.current_job_title || '').toLowerCase();
 
-    keywords.forEach(k => {
-      if (allText.includes(k.toLowerCase())) derived.push(k);
-    });
-    
-    return derived.length > 0 ? derived : ['General Profiling'];
-  };
 
   if (loading) {
     return (
@@ -759,10 +733,9 @@ function PelamarContent() {
                     </div>
                     <div className="space-y-2.5">
                       {[
-                        { label: 'Technical', val: selectedApplicant.metadata?.score_breakdown?.dynamic_questions || 0, max: 40, gradient: 'from-blue-500 to-indigo-600' },
+                        { label: 'Technical', val: selectedApplicant.metadata?.score_breakdown?.dynamic_questions || 0, max: 60, gradient: 'from-blue-500 to-indigo-600' },
                         { label: 'Experience', val: selectedApplicant.metadata?.score_breakdown?.experience || 0, max: 25, gradient: 'from-emerald-500 to-teal-600' },
                         { label: 'Education', val: selectedApplicant.metadata?.score_breakdown?.education || 0, max: 15, gradient: 'from-violet-500 to-purple-600' },
-                        { label: 'Skills', val: selectedApplicant.metadata?.score_breakdown?.skills || 0, max: 20, gradient: 'from-amber-500 to-orange-600' },
                       ].map((s, i) => (
                         <div key={i}>
                           <div className="flex justify-between text-[9px] font-bold mb-1">
@@ -780,18 +753,6 @@ function PelamarContent() {
                     </div>
                   </div>
 
-                  {/* Skills Tags */}
-                  <div>
-                    <p className="text-[8px] font-bold text-outline-variant uppercase tracking-widest mb-2 flex items-center gap-1">
-                      <span className="material-symbols-outlined text-[11px]">psychology</span>
-                      Kompetensi
-                    </p>
-                    <div className="flex flex-wrap gap-1">
-                      {getDerivedSkills(selectedApplicant).slice(0, 6).map((s, i) => (
-                        <span key={i} className="px-2 py-0.5 bg-primary/[0.06] border border-primary/10 rounded text-[9px] font-bold text-primary/80">{s}</span>
-                      ))}
-                    </div>
-                  </div>
 
                   {/* Documents & Photos Section */}
                   <div>
@@ -1013,7 +974,7 @@ function PelamarContent() {
               <>
                 {/* Fixed Control Bar */}
                 <div className="flex justify-between items-center mb-12 print:hidden bg-gradient-to-r from-slate-50 to-slate-100/50 p-5 rounded-2xl border border-slate-200/50">
-                  <button onClick={() => setIsBiodataModalOpen(false)} className="flex items-center gap-2 text-xs font-black text-slate-600 bg-white px-5 py-2.5 rounded-xl shadow-sm border border-slate-200/80 hover:bg-slate-50 hover:shadow-md transition-all">
+                  <button onClick={handleCloseBiodata} className="flex items-center gap-2 text-xs font-black text-slate-600 bg-white px-5 py-2.5 rounded-xl shadow-sm border border-slate-200/80 hover:bg-slate-50 hover:shadow-md transition-all">
                     <span className="material-symbols-outlined text-[18px]">arrow_back</span> KEMBALI
                   </button>
                   <button onClick={() => window.print()} className="bg-slate-900 text-white px-8 py-3 rounded-xl text-xs font-black shadow-xl flex items-center gap-2 hover:bg-slate-800 transition-all">
@@ -1090,20 +1051,18 @@ function PelamarContent() {
                       </h2>
                       <div className="grid grid-cols-2 gap-6">
                         {[
-                          { label: 'Technical', val: selectedApplicant.metadata?.score_breakdown?.dynamic_questions || 0, max: 40, gradient: 'from-blue-500 to-indigo-600' },
+                          { label: 'Technical', val: selectedApplicant.metadata?.score_breakdown?.dynamic_questions || 0, max: 60, gradient: 'from-blue-500 to-indigo-600' },
                           { label: 'Experience', val: selectedApplicant.metadata?.score_breakdown?.experience || 0, max: 25, gradient: 'from-emerald-500 to-teal-600' },
                           { label: 'Education', val: selectedApplicant.metadata?.score_breakdown?.education || 0, max: 15, gradient: 'from-violet-500 to-purple-600' },
-                          { label: 'Skills', val: selectedApplicant.metadata?.score_breakdown?.skills || 0, max: 20, gradient: 'from-amber-500 to-orange-600' },
                         ].map((s, i) => (
                           <div key={i} className="bg-white p-3 rounded-xl border border-slate-100">
                             <div className="flex justify-between text-[9px] font-black mb-1.5 uppercase">
                               <span className="text-slate-500">{s.label}</span>
                               <span className="text-slate-800">{s.val}/{s.max}</span>
                             </div>
-                            <div className="h-2.5 w-full bg-slate-100 rounded-full overflow-hidden">
-                              <div className={`bg-gradient-to-r ${s.gradient} h-full rounded-full transition-all duration-1000`} style={{ width: `${Math.min((s.val / s.max) * 100, 100)}%` }}></div>
+                            <div className="h-2 w-full bg-slate-100 rounded-full overflow-hidden mt-2">
+                              <div className={`bg-gradient-to-r ${s.gradient} h-full rounded-full`} style={{ width: `${Math.min((s.val / s.max) * 100, 100)}%` }}></div>
                             </div>
-                            <p className="text-[10px] font-bold text-slate-400 mt-1.5 text-right">{Math.round((s.val / s.max) * 100)}%</p>
                           </div>
                         ))}
                       </div>
@@ -1113,14 +1072,9 @@ function PelamarContent() {
                   <div className="col-span-1 space-y-10 print:space-y-6">
                     <section>
                       <h2 className="text-[10px] font-black uppercase tracking-[0.15em] text-slate-400 border-b border-slate-100 pb-2 mb-4 flex items-center gap-2">
-                        <span className="material-symbols-outlined text-[14px]">psychology</span>
-                        Skills & Verification
+                        <span className="material-symbols-outlined text-[14px]">verified</span>
+                        Documents & Verification
                       </h2>
-                      <div className="flex flex-wrap gap-1.5 mb-8">
-                        {getDerivedSkills(selectedApplicant).map((s, i) => (
-                          <span key={i} className="px-2.5 py-1 bg-primary/5 border border-primary/10 rounded-lg text-[9px] font-bold text-primary/80">{s}</span>
-                        ))}
-                      </div>
                       
                       <div className="space-y-4 print:hidden">
                         {selectedApplicant.photo_ktp && (
@@ -1199,39 +1153,134 @@ function PelamarContent() {
       )}
 
       {/* Questionnaire Answers Modal */}
-      {isAnswersModalOpen && selectedApplicant && (
-        <div className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-black/60 backdrop-blur-md animate-in fade-in duration-300">
-          <div className="bg-white w-full max-w-4xl max-h-[85vh] rounded-3xl flex flex-col overflow-hidden shadow-2xl scale-up-center">
-            <div className="px-10 py-7 border-b border-slate-100 flex justify-between items-center bg-gradient-to-r from-slate-50 to-white">
-              <div>
-                <h3 className="font-black text-xl text-slate-900">Review Jawaban</h3>
-                <p className="text-[11px] font-bold text-primary mt-1 uppercase tracking-widest">{selectedApplicant.name}</p>
-              </div>
-              <button onClick={() => setIsAnswersModalOpen(false)} className="w-10 h-10 bg-slate-100 rounded-xl flex items-center justify-center hover:bg-slate-200 transition-all">
-                <span className="material-symbols-outlined text-slate-500 text-[20px]">close</span>
-              </button>
-            </div>
-            <div className="p-8 overflow-y-auto space-y-4">
-              {(selectedApplicant.answers || []).length > 0 ? (
-                selectedApplicant.answers?.map((ans, idx) => (
-                  <div key={ans.id} className="bg-slate-50 p-6 rounded-2xl border border-slate-100">
-                    <p className="text-[9px] font-black text-primary mb-2 uppercase tracking-widest">Pertanyaan {idx + 1}</p>
-                    <h4 className="font-bold text-slate-800 mb-3 text-sm">{ans.question?.question}</h4>
-                    <div className="bg-white p-4 rounded-xl border border-slate-100 text-sm leading-relaxed text-slate-700">
-                      {ans.answer || <span className="italic text-slate-400">Tidak ada jawaban.</span>}
-                    </div>
+      {isAnswersModalOpen && selectedApplicant && (() => {
+        // Build a tree structure from flat answers using question.parent_id
+        type AnswerNode = {
+          id: number;
+          answer: string;
+          score: number;
+          question?: { id: number; question: string; type: string; parent_id?: number | null };
+          children: AnswerNode[];
+          depth: number;
+        };
+        const allAnswers = selectedApplicant.answers || [];
+        const nodeMap = new Map<number, AnswerNode>();
+        const roots: AnswerNode[] = [];
+
+        // First pass: create nodes
+        allAnswers.forEach(ans => {
+          if (!ans.question) return;
+          nodeMap.set(ans.question.id, { ...ans, children: [], depth: 0 });
+        });
+
+        // Second pass: link parent-child
+        allAnswers.forEach(ans => {
+          if (!ans.question) return;
+          const node = nodeMap.get(ans.question.id);
+          if (!node) return;
+          if (ans.question.parent_id && nodeMap.has(ans.question.parent_id)) {
+            const parent = nodeMap.get(ans.question.parent_id)!;
+            node.depth = parent.depth + 1;
+            parent.children.push(node);
+          } else {
+            roots.push(node);
+          }
+        });
+
+        // Propagate depth for deeply nested
+        const setDepths = (nodes: AnswerNode[], d: number) => {
+          nodes.forEach(n => { n.depth = d; setDepths(n.children, d + 1); });
+        };
+        setDepths(roots, 0);
+
+        // Recursive render
+        const renderNode = (node: AnswerNode, index: number, isChild: boolean) => {
+          const depth = node.depth;
+          const hasChildren = node.children.length > 0;
+          const depthColors = [
+            { bg: 'bg-slate-50', border: 'border-slate-100', label: 'text-primary', connector: 'bg-primary' },
+            { bg: 'bg-blue-50/60', border: 'border-blue-100', label: 'text-blue-600', connector: 'bg-blue-400' },
+            { bg: 'bg-violet-50/60', border: 'border-violet-100', label: 'text-violet-600', connector: 'bg-violet-400' },
+            { bg: 'bg-amber-50/60', border: 'border-amber-100', label: 'text-amber-600', connector: 'bg-amber-400' },
+            { bg: 'bg-emerald-50/60', border: 'border-emerald-100', label: 'text-emerald-600', connector: 'bg-emerald-400' },
+          ];
+          const color = depthColors[Math.min(depth, depthColors.length - 1)];
+
+          return (
+            <div key={node.id} className="relative">
+              {/* Connector line for child questions */}
+              {isChild && (
+                <div className="flex items-center gap-2 mb-1.5 ml-2">
+                  <div className={`w-5 h-px ${color.connector}`}></div>
+                  <div className="flex items-center gap-1">
+                    <span className="material-symbols-outlined text-[12px] text-slate-400">subdirectory_arrow_right</span>
+                    <span className={`text-[8px] font-black uppercase tracking-widest ${color.label}`}>Pertanyaan Lanjutan</span>
                   </div>
-                ))
-              ) : (
-                <div className="py-16 text-center">
-                  <span className="material-symbols-outlined text-4xl text-slate-200 mb-3 block">quiz</span>
-                  <p className="text-slate-400 text-sm font-medium">Belum ada jawaban kuesioner tambahan.</p>
+                </div>
+              )}
+              <div className={`${color.bg} p-5 rounded-2xl border ${color.border} transition-all`}>
+                <div className="flex items-start justify-between mb-2">
+                  <p className={`text-[9px] font-black uppercase tracking-widest ${color.label}`}>
+                    {isChild ? `↳ Level ${depth + 1}` : `Pertanyaan ${index + 1}`}
+                  </p>
+                  {node.question?.type && (
+                    <span className="text-[8px] font-bold text-slate-400 bg-white px-2 py-0.5 rounded-md border border-slate-100 uppercase">
+                      {node.question.type === 'multiple_choice' ? 'Pilihan' : node.question.type === 'textarea' ? 'Esai' : node.question.type}
+                    </span>
+                  )}
+                </div>
+                <h4 className="font-bold text-slate-800 mb-3 text-sm leading-relaxed">{node.question?.question}</h4>
+                <div className="bg-white p-4 rounded-xl border border-slate-100/80 text-sm leading-relaxed text-slate-700">
+                  {node.answer || <span className="italic text-slate-400">Tidak ada jawaban.</span>}
+                </div>
+                {node.score > 0 && (
+                  <div className="mt-2 flex items-center gap-1.5">
+                    <span className="material-symbols-outlined text-[13px] text-emerald-500">check_circle</span>
+                    <span className="text-[10px] font-bold text-emerald-600">+{node.score} poin</span>
+                  </div>
+                )}
+              </div>
+              {/* Render children with indentation */}
+              {hasChildren && (
+                <div className="ml-6 mt-2 pl-4 border-l-2 border-dashed border-slate-200 space-y-2">
+                  {node.children.map((child, ci) => renderNode(child, ci, true))}
                 </div>
               )}
             </div>
+          );
+        };
+
+        return (
+          <div className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-black/60 backdrop-blur-md animate-in fade-in duration-300">
+            <div className="bg-white w-full max-w-4xl max-h-[85vh] rounded-3xl flex flex-col overflow-hidden shadow-2xl scale-up-center">
+              <div className="px-10 py-7 border-b border-slate-100 flex justify-between items-center bg-gradient-to-r from-slate-50 to-white">
+                <div>
+                  <h3 className="font-black text-xl text-slate-900">Review Jawaban</h3>
+                  <p className="text-[11px] font-bold text-primary mt-1 uppercase tracking-widest">{selectedApplicant.name}</p>
+                  {roots.length > 0 && (
+                    <p className="text-[10px] text-slate-400 mt-1">
+                      {allAnswers.length} jawaban · {roots.length} pertanyaan utama · {allAnswers.length - roots.length} percabangan
+                    </p>
+                  )}
+                </div>
+                <button onClick={() => setIsAnswersModalOpen(false)} className="w-10 h-10 bg-slate-100 rounded-xl flex items-center justify-center hover:bg-slate-200 transition-all">
+                  <span className="material-symbols-outlined text-slate-500 text-[20px]">close</span>
+                </button>
+              </div>
+              <div className="p-8 overflow-y-auto space-y-4">
+                {roots.length > 0 ? (
+                  roots.map((node, idx) => renderNode(node, idx, false))
+                ) : (
+                  <div className="py-16 text-center">
+                    <span className="material-symbols-outlined text-4xl text-slate-200 mb-3 block">quiz</span>
+                    <p className="text-slate-400 text-sm font-medium">Belum ada jawaban kuesioner tambahan.</p>
+                  </div>
+                )}
+              </div>
+            </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* Lightbox for zooming KTP/Foto Diri */}
       {lightboxImage && (

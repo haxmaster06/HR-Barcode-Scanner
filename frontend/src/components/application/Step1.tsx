@@ -4,9 +4,10 @@ interface Step1Props {
   formData: any;
   updateFormData: (data: any) => void;
   campaign?: any;
+  errors?: Record<string, string>;
 }
 
-export default function Step1({ formData, updateFormData, campaign }: Step1Props) {
+export default function Step1({ formData, updateFormData, campaign, errors = {} }: Step1Props) {
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     updateFormData({ [e.target.name]: e.target.value });
   };
@@ -22,7 +23,7 @@ export default function Step1({ formData, updateFormData, campaign }: Step1Props
         <div className="space-y-6">
           <div className="group">
             <label className="block text-sm font-semibold text-on-surface-variant mb-2 ml-1" htmlFor="name">Nama Lengkap</label>
-            <div className="relative bg-surface-container-low rounded-2xl transition-all duration-300 focus-within:ring-2 focus-within:ring-primary/40 focus-within:bg-surface-container-lowest overflow-hidden">
+            <div className={`relative bg-surface-container-low rounded-2xl transition-all duration-300 focus-within:ring-2 focus-within:ring-primary/40 focus-within:bg-surface-container-lowest overflow-hidden border ${errors.name ? 'border-error ring-1 ring-error/20' : 'border-transparent'}`} id="group_name">
               <div className="absolute inset-y-0 left-4 flex items-center pointer-events-none text-on-surface-variant/50">
                 <span className="material-symbols-outlined">person</span>
               </div>
@@ -37,11 +38,12 @@ export default function Step1({ formData, updateFormData, campaign }: Step1Props
                 required
               />
             </div>
+            {errors.name && <p className="text-error text-xs mt-2 ml-1 font-bold animate-in fade-in slide-in-from-top-1">{errors.name}</p>}
           </div>
 
           <div className="group">
             <label className="block text-sm font-semibold text-on-surface-variant mb-2 ml-1" htmlFor="email">Alamat Email</label>
-            <div className="relative bg-surface-container-low rounded-2xl transition-all duration-300 focus-within:ring-2 focus-within:ring-primary/40 focus-within:bg-surface-container-lowest overflow-hidden">
+            <div className={`relative bg-surface-container-low rounded-2xl transition-all duration-300 focus-within:ring-2 focus-within:ring-primary/40 focus-within:bg-surface-container-lowest overflow-hidden border ${errors.email ? 'border-error ring-1 ring-error/20' : 'border-transparent'}`} id="group_email">
               <div className="absolute inset-y-0 left-4 flex items-center pointer-events-none text-on-surface-variant/50">
                 <span className="material-symbols-outlined">mail</span>
               </div>
@@ -56,11 +58,12 @@ export default function Step1({ formData, updateFormData, campaign }: Step1Props
                 required
               />
             </div>
+            {errors.email && <p className="text-error text-xs mt-2 ml-1 font-bold animate-in fade-in slide-in-from-top-1">{errors.email}</p>}
           </div>
 
           <div className="group">
             <label className="block text-sm font-semibold text-on-surface-variant mb-2 ml-1" htmlFor="phone">Nomor Telepon</label>
-            <div className="relative bg-surface-container-low rounded-2xl transition-all duration-300 focus-within:ring-2 focus-within:ring-primary/40 focus-within:bg-surface-container-lowest overflow-hidden">
+            <div className={`relative bg-surface-container-low rounded-2xl transition-all duration-300 focus-within:ring-2 focus-within:ring-primary/40 focus-within:bg-surface-container-lowest overflow-hidden border ${errors.phone ? 'border-error ring-1 ring-error/20' : 'border-transparent'}`} id="group_phone">
               <div className="absolute inset-y-0 left-4 flex items-center pointer-events-none text-on-surface-variant/50">
                 <span className="material-symbols-outlined">call</span>
               </div>
@@ -75,11 +78,12 @@ export default function Step1({ formData, updateFormData, campaign }: Step1Props
                 required
               />
             </div>
+            {errors.phone && <p className="text-error text-xs mt-2 ml-1 font-bold animate-in fade-in slide-in-from-top-1">{errors.phone}</p>}
           </div>
           
           <div className="group">
             <label className="block text-sm font-semibold text-on-surface-variant mb-2 ml-1" htmlFor="address">Alamat Lengkap</label>
-            <div className="relative bg-surface-container-low rounded-2xl transition-all duration-300 focus-within:ring-2 focus-within:ring-primary/40 focus-within:bg-surface-container-lowest overflow-hidden">
+            <div className={`relative bg-surface-container-low rounded-2xl transition-all duration-300 focus-within:ring-2 focus-within:ring-primary/40 focus-within:bg-surface-container-lowest overflow-hidden border ${errors.address ? 'border-error ring-1 ring-error/20' : 'border-transparent'}`} id="group_address">
               <div className="absolute top-5 left-4 flex items-center pointer-events-none text-on-surface-variant/50">
                 <span className="material-symbols-outlined">home</span>
               </div>
@@ -93,12 +97,13 @@ export default function Step1({ formData, updateFormData, campaign }: Step1Props
                 required
               />
             </div>
+            {errors.address && <p className="text-error text-xs mt-2 ml-1 font-bold animate-in fade-in slide-in-from-top-1">{errors.address}</p>}
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div className="group">
               <label className="block text-sm font-semibold text-on-surface-variant mb-2 ml-1" htmlFor="birth_place">Tempat Lahir</label>
-              <div className="relative bg-surface-container-low rounded-2xl transition-all duration-300 focus-within:ring-2 focus-within:ring-primary/40 focus-within:bg-surface-container-lowest overflow-hidden">
+            <div className={`relative bg-surface-container-low rounded-2xl transition-all duration-300 focus-within:ring-2 focus-within:ring-primary/40 focus-within:bg-surface-container-lowest overflow-hidden border ${errors.birth_place ? 'border-error ring-1 ring-error/20' : 'border-transparent'}`} id="group_birth_place">
                 <div className="absolute inset-y-0 left-4 flex items-center pointer-events-none text-on-surface-variant/50">
                   <span className="material-symbols-outlined">location_on</span>
                 </div>
@@ -113,11 +118,12 @@ export default function Step1({ formData, updateFormData, campaign }: Step1Props
                   required
                 />
               </div>
+              {errors.birth_place && <p className="text-error text-[10px] mt-2 ml-1 font-bold animate-in fade-in slide-in-from-top-1">{errors.birth_place}</p>}
             </div>
 
             <div className="group">
               <label className="block text-sm font-semibold text-on-surface-variant mb-2 ml-1" htmlFor="birth_date">Tanggal Lahir</label>
-              <div className="relative bg-surface-container-low rounded-2xl transition-all duration-300 focus-within:ring-2 focus-within:ring-primary/40 focus-within:bg-surface-container-lowest overflow-hidden">
+            <div className={`relative bg-surface-container-low rounded-2xl transition-all duration-300 focus-within:ring-2 focus-within:ring-primary/40 focus-within:bg-surface-container-lowest overflow-hidden border ${errors.birth_date ? 'border-error ring-1 ring-error/20' : 'border-transparent'}`} id="group_birth_date">
                 <div className="absolute inset-y-0 left-4 flex items-center pointer-events-none text-on-surface-variant/50">
                   <span className="material-symbols-outlined">calendar_month</span>
                 </div>
@@ -131,6 +137,7 @@ export default function Step1({ formData, updateFormData, campaign }: Step1Props
                   required
                 />
               </div>
+              {errors.birth_date && <p className="text-error text-[10px] mt-2 ml-1 font-bold animate-in fade-in slide-in-from-top-1">{errors.birth_date}</p>}
             </div>
           </div>
         </div>

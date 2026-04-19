@@ -19,6 +19,7 @@ export default function ApplicationPage({ params }: { params: Promise<{ token: s
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [campaign, setCampaign] = useState<any>(null);
+  const [errors, setErrors] = useState<Record<string, string>>({});
 
   useEffect(() => {
     const fetchCampaign = async () => {
@@ -118,11 +119,64 @@ export default function ApplicationPage({ params }: { params: Promise<{ token: s
     }
   };
 
+  const validateStep = (step: number): boolean => {
+    const newErrors: Record<string, string> = {};
+    
+    if (step === 1) {
+      if (!formData.name?.trim()) newErrors.name = 'Nama lengkap wajib diisi';
+      if (!formData.email?.trim()) newErrors.email = 'Alamat email wajib diisi';
+      else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) newErrors.email = 'Format email tidak valid';
+      if (!formData.phone?.trim()) newErrors.phone = 'Nomor telepon wajib diisi';
+      if (!formData.address?.trim()) newErrors.address = 'Alamat lengkap wajib diisi';
+      if (!formData.birth_place?.trim()) newErrors.birth_place = 'Tempat lahir wajib diisi';
+      if (!formData.birth_date) newErrors.birth_date = 'Tanggal lahir wajib diisi';
+    } else if (step === 2) {
+      if (!formData.education_level_id) newErrors.education = 'Pilih pendidikan terakhir Anda';
+      if (!formData.graduation_major?.trim()) newErrors.graduation_major = 'Jurusan/Institusi wajib diisi';
+      if (!formData.experience_years) newErrors.experience_years = 'Pilih total pengalaman kerja Anda';
+      if (!formData.photo_self) newErrors.photo_self = 'Foto diri wajib diunggah';
+      if (!formData.photo_ktp) newErrors.photo_ktp = 'Foto KTP wajib diunggah';
+    } else if (step === 3) {
+      // Step 3 is internally validated, but this is a fail-safe
+      // Actually we'll skip global validation for Step 3 since it's dynamic
+    }
+
+    setErrors(newErrors);
+    return Object.keys(newErrors).length === 0;
+  };
+
+  const scrollToError = () => {
+    // Small delay to ensure error elements are rendered with class
+    setTimeout(() => {
+      const firstError = document.querySelector('.border-error, [id^="group_"].border-error');
+      if (firstError) {
+        firstError.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    }, 100);
+  };
+
   const handleNext = () => {
     if (isLastStep) {
-      handleSubmit();
+      if (validateStep(currentStep)) {
+        handleSubmit();
+      } else {
+        scrollToError();
+        Swal.fire({
+          icon: 'warning',
+          title: 'Data Belum Lengkap',
+          text: 'Harap lengkapi semua bagian yang bertanda merah sebelum mengirim lamaran.',
+          confirmButtonColor: '#005AC2'
+        });
+      }
     } else {
-      nextStep();
+      if (validateStep(currentStep)) {
+        nextStep();
+        setErrors({}); // Clear errors for next step
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      } else {
+        scrollToError();
+        // Option to show alert or just scroll
+      }
     }
   };
 
@@ -131,15 +185,15 @@ export default function ApplicationPage({ params }: { params: Promise<{ token: s
 
     switch (currentStep) {
       case 1:
-        return <Step1 formData={formData} updateFormData={updateFormData} campaign={campaign} />;
+        return <Step1 formData={formData} updateFormData={updateFormData} campaign={campaign} errors={errors} />;
       case 2:
-        return <Step2 formData={formData} updateFormData={updateFormData} campaign={campaign} />;
+        return <Step2 formData={formData} updateFormData={updateFormData} campaign={campaign} errors={errors} />;
       case 3:
-        return <Step3 formData={formData} updateFormData={updateFormData} campaign={campaign} nextStep={nextStep} prevStep={prevStep} />;
+        return <Step3 formData={formData} updateFormData={updateFormData} campaign={campaign} nextStep={handleNext} prevStep={prevStep} errors={errors} />;
       case 4:
         return <Step4 formData={formData} setStep={(s) => setCurrentStep(s)} campaign={campaign} />;
       default:
-        return <Step1 formData={formData} updateFormData={updateFormData} campaign={campaign} />;
+        return <Step1 formData={formData} updateFormData={updateFormData} campaign={campaign} errors={errors} />;
     }
   };
 

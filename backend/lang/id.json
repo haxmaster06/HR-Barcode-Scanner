@@ -1,0 +1,7 @@
+{
+    "The :attribute field is required.": "Bidang :attribute wajib diisi.",
+    "The :attribute must be a valid email address.": ":attribute harus berupa alamat email yang valid.",
+    "The :attribute has already been taken.": ":attribute sudah terdaftar.",
+    "Pendidikan Terakhir": "Pendidikan Terakhir",
+    "Pendidikan": "Pendidikan"
+}

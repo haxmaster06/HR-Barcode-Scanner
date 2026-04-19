@@ -95,6 +95,25 @@ class QuestionnaireTemplateController extends Controller
     }
 
     /**
+     * Bulk delete templates.
+     */
+    public function bulkDestroy(Request $request): JsonResponse
+    {
+        $request->validate([
+            'ids' => 'required|array',
+            'ids.*' => 'exists:questionnaire_templates,id',
+        ]);
+
+        $ids = $request->input('ids');
+        QuestionnaireTemplate::whereIn('id', $ids)->delete();
+
+        return response()->json([
+            'status'  => 'success',
+            'message' => count($ids) . ' template berhasil dihapus',
+        ]);
+    }
+
+    /**
      * Create a template FROM an existing campaign's questions.
      * POST /api/questionnaire-templates/from-campaign/{campaignId}
      */

@@ -126,4 +126,22 @@ class CampaignController extends Controller
             'message' => 'Kampanye berhasil dihapus'
         ]);
     }
+
+    /**
+     * Remove multiple campaigns from storage.
+     */
+    public function bulkDestroy(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'ids' => 'required|array',
+            'ids.*' => 'exists:campaigns,id',
+        ]);
+
+        Campaign::whereIn('id', $validated['ids'])->delete();
+
+        return response()->json([
+            'status' => 'success',
+            'message' => count($validated['ids']) . ' Kampanye berhasil dihapus'
+        ]);
+    }
 }

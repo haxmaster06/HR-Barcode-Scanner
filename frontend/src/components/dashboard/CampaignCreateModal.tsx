@@ -19,7 +19,6 @@ export default function CampaignCreateModal({ isOpen, onClose, onSuccess }: Camp
     seniority: 'Mid-Level',
     target_salary: '',
     description: '',
-    required_skills: [] as string[],
     barcode_expiry_type: 'unlimited',
     expires_at: '',
     closed_at: '',
@@ -67,7 +66,6 @@ export default function CampaignCreateModal({ isOpen, onClose, onSuccess }: Camp
         seniority: 'Mid-Level',
         target_salary: '',
         description: '',
-        required_skills: [],
         barcode_expiry_type: 'unlimited',
         expires_at: '',
         closed_at: '',
@@ -78,12 +76,6 @@ export default function CampaignCreateModal({ isOpen, onClose, onSuccess }: Camp
 
   if (!isOpen) return null;
 
-  const removeSkill = (skill: string) => {
-    setFormData(prev => ({
-      ...prev,
-      required_skills: prev.required_skills.filter(s => s !== skill)
-    }));
-  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -245,34 +237,6 @@ export default function CampaignCreateModal({ isOpen, onClose, onSuccess }: Camp
               </div>
             </div>
 
-            <div>
-              <label className="block text-[10px] font-bold uppercase tracking-widest text-outline-variant mb-2 ml-1">Required Skills</label>
-              <div className="w-full bg-surface-container-low border border-transparent rounded-xl px-4 py-3.5 focus-within:ring-2 focus-within:ring-primary/20 transition-all min-h-[50px] flex gap-2 flex-wrap items-center">
-                {formData.required_skills.map((skill, index) => (
-                  <span key={index} className="inline-flex items-center gap-1 bg-primary/10 text-primary px-3 py-1 rounded-full text-sm font-medium">
-                    {skill}
-                    <button type="button" onClick={() => removeSkill(skill)} className="hover:text-primary/70 material-symbols-outlined text-[14px]">close</button>
-                  </span>
-                ))}
-                
-                <div className="flex-1 min-w-[200px]">
-                  <SmartAutocomplete
-                    label=""
-                    placeholder={formData.required_skills.length === 0 ? "Search or add skills..." : "Add more skills..."}
-                    value=""
-                    onChange={(val) => {
-                      if (val && !formData.required_skills.includes(val)) {
-                        setFormData(prev => ({ ...prev, required_skills: [...prev.required_skills, val] }));
-                      }
-                    }}
-                    apiEndpoint="/master/skills"
-                    storeEndpoint="/master/skills"
-                    showCategoryDialog={true}
-                  />
-                </div>
-              </div>
-              <p className="text-xs text-outline-variant/70 mt-1 ml-1 text-right italic">Gunakan shortcut "+" untuk menambah skill baru ke Master Data beserta kategorinya.</p>
-            </div>
 
             <div>
               <label className="block text-[10px] font-bold uppercase tracking-widest text-outline-variant mb-2 ml-1">Internal Description / Notes</label>

@@ -5,9 +5,10 @@ interface Step2Props {
   formData: any;
   updateFormData: (data: any) => void;
   campaign?: any;
+  errors?: Record<string, string>;
 }
 
-export default function Step2({ formData, updateFormData, campaign }: Step2Props) {
+export default function Step2({ formData, updateFormData, campaign, errors = {} }: Step2Props) {
   const [previews, setPreviews] = useState<{ [key: string]: string }>({});
   const [cropModal, setCropModal] = useState<{ field: string; src: string } | null>(null);
 
@@ -99,6 +100,16 @@ export default function Step2({ formData, updateFormData, campaign }: Step2Props
     fetchEdu();
   }, []);
 
+  useEffect(() => {
+    // Auto-sync education name if level_id exists but education text is missing (e.g. from draft)
+    if (formData.education_level_id && !formData.education && educationOptions.length > 0) {
+      const selected = educationOptions.find((opt: any) => String(opt.value) === String(formData.education_level_id));
+      if (selected) {
+        updateFormData({ education: selected.label });
+      }
+    }
+  }, [formData.education_level_id, educationOptions]);
+
   const experienceOptions = [
     { value: 'fresh-graduate', label: 'Fresh Graduate', sub: 'Belum ada pengalaman' },
     { value: '0-2', label: '0 – 2 tahun', sub: 'Entry level' },
@@ -128,14 +139,17 @@ export default function Step2({ formData, updateFormData, campaign }: Step2Props
 
       <div className="space-y-8">
         {/* Education Level - Card Selection */}
-        <div>
+        <div id="group_education">
           <label className="block text-sm font-semibold text-on-surface-variant mb-3 ml-1">Pendidikan Terakhir</label>
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-            {educationOptions.map(opt => (
+          <div className={`grid grid-cols-2 sm:grid-cols-3 gap-2 p-1 rounded-2xl border ${errors.education ? 'border-error ring-1 ring-error/20' : 'border-transparent'}`}>
+            {educationOptions.map((opt: any) => (
               <button
                 key={opt.value}
                 type="button"
-                onClick={() => updateFormData({ education_level_id: opt.value })}
+                onClick={() => updateFormData({ 
+                  education_level_id: opt.value,
+                  education: opt.label
+                })}
                 className={`flex flex-col items-center gap-1.5 p-4 rounded-xl border-2 transition-all duration-200 text-center ${
                   formData.education_level_id === opt.value
                     ? 'border-primary bg-primary/5 ring-1 ring-primary/20 shadow-sm'
@@ -147,6 +161,7 @@ export default function Step2({ formData, updateFormData, campaign }: Step2Props
               </button>
             ))}
           </div>
+          {errors.education && <p className="text-error text-xs mt-2 ml-1 font-bold animate-in fade-in slide-in-from-top-1">{errors.education}</p>}
         </div>
 
         {/* Graduation Major */}
@@ -154,7 +169,7 @@ export default function Step2({ formData, updateFormData, campaign }: Step2Props
           <label className="block text-sm font-semibold text-on-surface-variant mb-2 ml-1" htmlFor="graduation_major">
             Lulusan (Jurusan & Institusi)
           </label>
-          <div className="relative bg-surface-container-low rounded-2xl transition-all duration-300 focus-within:ring-2 focus-within:ring-primary/40 focus-within:bg-surface-container-lowest overflow-hidden">
+          <div className={`relative bg-surface-container-low rounded-2xl transition-all duration-300 focus-within:ring-2 focus-within:ring-primary/40 focus-within:bg-surface-container-lowest overflow-hidden border ${errors.graduation_major ? 'border-error ring-1 ring-error/20' : 'border-transparent'}`} id="group_graduation_major">
             <div className="absolute inset-y-0 left-4 flex items-center pointer-events-none text-on-surface-variant/50">
               <span className="material-symbols-outlined">school</span>
             </div>
@@ -169,12 +184,13 @@ export default function Step2({ formData, updateFormData, campaign }: Step2Props
               required
             />
           </div>
+          {errors.graduation_major && <p className="text-error text-xs mt-2 ml-1 font-bold animate-in fade-in slide-in-from-top-1">{errors.graduation_major}</p>}
         </div>
 
         {/* Experience Level - Card Selection */}
-        <div>
+        <div id="group_experience_years">
           <label className="block text-sm font-semibold text-on-surface-variant mb-3 ml-1">Total Pengalaman Kerja</label>
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+          <div className={`grid grid-cols-2 sm:grid-cols-3 gap-2 p-1 rounded-2xl border ${errors.experience_years ? 'border-error ring-1 ring-error/20' : 'border-transparent'}`}>
             {experienceOptions.map(opt => (
               <button
                 key={opt.value}
@@ -191,6 +207,7 @@ export default function Step2({ formData, updateFormData, campaign }: Step2Props
               </button>
             ))}
           </div>
+          {errors.experience_years && <p className="text-error text-xs mt-2 ml-1 font-bold animate-in fade-in slide-in-from-top-1">{errors.experience_years}</p>}
         </div>
 
         {/* Current Job Title */}
@@ -215,12 +232,13 @@ export default function Step2({ formData, updateFormData, campaign }: Step2Props
           </div>
         </div>
 
+
         {/* Upload Foto Wajib */}
         <div className="pt-4">
           <h3 className="text-sm font-semibold text-on-surface-variant mb-3 ml-1">Upload Foto (Wajib)</h3>
           <div className="grid grid-cols-1 sm:grid-cols-5 gap-4">
             {/* Foto Diri - Portrait (3:4) — takes 2 cols, taller */}
-            <div className="sm:col-span-2 relative bg-surface-container-low rounded-2xl border-2 border-dashed border-outline-variant/20 hover:border-primary/40 transition-all overflow-hidden h-52 sm:h-72">
+            <div className={`sm:col-span-2 relative bg-surface-container-low rounded-2xl border-2 border-dashed transition-all overflow-hidden h-52 sm:h-72 ${errors.photo_self ? 'border-error bg-error/5 pulse-subtle' : 'border-outline-variant/20 hover:border-primary/40'}`} id="group_photo_self">
               {previews.photo_self ? (
                 <>
                   <img src={previews.photo_self} alt="Preview Diri" className="w-full h-full object-cover" />
@@ -254,7 +272,7 @@ export default function Step2({ formData, updateFormData, campaign }: Step2Props
 
             {/* Foto KTP - Landscape — takes 3 cols */}
             <div className="sm:col-span-3 flex flex-col gap-4">
-              <div className="relative bg-surface-container-low rounded-2xl border-2 border-dashed border-outline-variant/20 hover:border-primary/40 transition-all overflow-hidden h-44 flex-shrink-0">
+              <div className={`relative bg-surface-container-low rounded-2xl border-2 border-dashed transition-all overflow-hidden h-44 flex-shrink-0 ${errors.photo_ktp ? 'border-error bg-error/5 pulse-subtle' : 'border-outline-variant/20 hover:border-primary/40'}`} id="group_photo_ktp">
                 {previews.photo_ktp ? (
                   <>
                     <img src={previews.photo_ktp} alt="Preview KTP" className="w-full h-full object-cover" />
@@ -285,6 +303,7 @@ export default function Step2({ formData, updateFormData, campaign }: Step2Props
                   </label>
                 )}
               </div>
+              {errors.photo_ktp && <div className="-mt-3 px-2 text-error text-[10px] font-bold">{errors.photo_ktp}</div>}
               {/* Helper text below KTP */}
               <div className="flex gap-2.5 items-start p-3 rounded-xl bg-surface-container-low/50 border border-outline-variant/8">
                 <span className="material-symbols-outlined text-outline-variant/50 text-lg mt-0.5">info</span>

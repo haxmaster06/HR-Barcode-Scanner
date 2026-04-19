@@ -35,6 +35,10 @@ export default function TemplatesPage() {
   const [loading, setLoading] = useState(true);
   const [detailLoading, setDetailLoading] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  
+  // Selection
+  const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
+  const [bulkDeleting, setBulkDeleting] = useState(false);
 
   // Form
   const [showForm, setShowForm] = useState(false);
@@ -107,17 +111,30 @@ export default function TemplatesPage() {
     } catch { setToast({ message: 'Gagal menghapus', type: 'error' }); }
   };
 
-  const handleDeleteItem = async (itemId: number) => {
-    if (!selectedTemplate) return;
-    if (!confirm('Hapus pertanyaan ini dari template?')) return;
+  const handleBulkDelete = async () => {
+    if (selectedIds.size === 0) return;
+    if (!confirm(`Hapus ${selectedIds.size} template yang dipilih?`)) return;
+    
+    setBulkDeleting(true);
     try {
-      const res = await fetch(`${API}/api/questionnaire-templates/${selectedTemplate.id}/items/${itemId}`, { method: 'DELETE' });
+      const res = await fetch(`${API}/api/questionnaire-templates/bulk-delete`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+        body: JSON.stringify({ ids: Array.from(selectedIds) }),
+      });
+      const json = await res.json();
       if (res.ok) {
-        setToast({ message: 'Pertanyaan dihapus', type: 'success' });
-        fetchDetail(selectedTemplate.id);
+        setToast({ message: json.message, type: 'success' });
+        setSelectedIds(new Set());
         fetchTemplates();
+      } else {
+        setToast({ message: json.message || 'Gagal menghapus masal', type: 'error' });
       }
-    } catch { setToast({ message: 'Gagal menghapus', type: 'error' }); }
+    } catch {
+      setToast({ message: 'Error koneksi database', type: 'error' });
+    } finally {
+      setBulkDeleting(false);
+    }
   };
 
   const filteredTemplates = templates.filter(t =>
@@ -126,13 +143,21 @@ export default function TemplatesPage() {
     (t.description || '').toLowerCase().includes(searchQuery.toLowerCase())
   );
 
-  const typeLabel = (type: string) => {
-    const map: Record<string, string> = {
-      text: 'Teks', textarea: 'Paragraf', multiple_choice: 'Pilihan Ganda',
-      checkbox: 'Checkbox', dropdown: 'Dropdown', rating: 'Rating',
-      date: 'Tanggal', time: 'Waktu', file: 'File Upload',
-    };
-    return map[type] || type;
+  const toggleSelectOne = (id: number) => {
+    setSelectedIds(prev => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const toggleSelectAll = () => {
+    if (selectedIds.size === filteredTemplates.length) {
+      setSelectedIds(new Set());
+    } else {
+      setSelectedIds(new Set(filteredTemplates.map(t => t.id)));
+    }
   };
 
   if (loading) {
@@ -181,7 +206,7 @@ export default function TemplatesPage() {
 
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 relative pb-20">
       {/* Header */}
       <header className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
         <div>
@@ -244,7 +269,15 @@ export default function TemplatesPage() {
         {/* Template List */}
         <div className="w-full bg-white rounded-2xl border border-slate-100 flex flex-col h-[calc(100vh-20rem)] max-h-[600px]">
           <div className="grid grid-cols-12 px-5 py-3 border-b border-slate-100 bg-white/95 backdrop-blur-md rounded-t-2xl items-center sticky top-0 z-10">
-            <div className="col-span-12 md:col-span-5 text-[10px] font-extrabold uppercase tracking-[0.12em] text-slate-400">Template</div>
+            <div className="col-span-12 md:col-span-1 flex items-center">
+              <input 
+                type="checkbox" 
+                checked={selectedIds.size === filteredTemplates.length && filteredTemplates.length > 0}
+                onChange={toggleSelectAll}
+                className="w-4 h-4 text-indigo-600 border-slate-300 rounded focus:ring-indigo-500 cursor-pointer"
+              />
+            </div>
+            <div className="hidden md:block col-span-4 text-[10px] font-extrabold uppercase tracking-[0.12em] text-slate-400">Template</div>
             <div className="hidden md:block col-span-3 text-[10px] font-extrabold uppercase tracking-[0.12em] text-slate-400">Dibuat</div>
             <div className="hidden md:block col-span-2 text-[10px] font-extrabold uppercase tracking-[0.12em] text-slate-400 text-center">Pertanyaan</div>
             <div className="hidden md:block col-span-2 text-[10px] font-extrabold uppercase tracking-[0.12em] text-slate-400 text-right pr-2">Aksi</div>
@@ -254,13 +287,25 @@ export default function TemplatesPage() {
             {filteredTemplates.map(tpl => (
               <div key={tpl.id}
                 onClick={() => fetchDetail(tpl.id)}
-                className={`grid grid-cols-12 px-4 py-3.5 items-center rounded-xl cursor-pointer transition-all duration-200 group hover:bg-slate-50`}>
-                <div className="col-span-12 md:col-span-5 flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 bg-slate-100 group-hover:bg-indigo-50 transition-colors">
-                    <span className="material-symbols-outlined text-lg text-slate-400 group-hover:text-indigo-400 transition-colors">description</span>
+                className={`grid grid-cols-12 px-4 py-3.5 items-center rounded-xl cursor-pointer transition-all duration-200 group ${
+                  selectedIds.has(tpl.id) ? 'bg-indigo-50/50 ring-1 ring-indigo-100' : 'hover:bg-slate-50'
+                }`}>
+                <div className="col-span-1 border-r border-slate-100 mr-4 h-full flex items-center justify-center" onClick={e => e.stopPropagation()}>
+                    <input 
+                      type="checkbox" 
+                      checked={selectedIds.has(tpl.id)}
+                      onChange={() => toggleSelectOne(tpl.id)}
+                      className="w-4 h-4 text-indigo-600 border-slate-300 rounded focus:ring-indigo-500 cursor-pointer"
+                    />
+                </div>
+                <div className="col-span-11 md:col-span-4 flex items-center gap-3">
+                  <div className={`w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 transition-colors ${
+                    selectedIds.has(tpl.id) ? 'bg-white text-indigo-500' : 'bg-slate-100 text-slate-400'
+                  }`}>
+                    <span className="material-symbols-outlined text-lg">description</span>
                   </div>
                   <div className="min-w-0">
-                    <p className="text-sm font-bold truncate text-slate-700 group-hover:text-indigo-600 transition-colors">{tpl.name}</p>
+                    <p className={`text-sm font-bold truncate transition-colors ${selectedIds.has(tpl.id) ? 'text-indigo-700' : 'text-slate-700'}`}>{tpl.name}</p>
                     {tpl.description && <p className="text-[11px] text-slate-400 truncate">{tpl.description}</p>}
                   </div>
                 </div>
@@ -268,15 +313,17 @@ export default function TemplatesPage() {
                   {new Date(tpl.created_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })}
                 </div>
                 <div className="hidden md:flex col-span-2 justify-center">
-                  <span className="bg-indigo-50 text-indigo-600 text-xs font-bold px-2.5 py-1 rounded-lg">{tpl.items_count || 0}</span>
+                  <span className={`text-xs font-bold px-2.5 py-1 rounded-lg transition-colors ${
+                    selectedIds.has(tpl.id) ? 'bg-indigo-100 text-indigo-700' : 'bg-indigo-50 text-indigo-600'
+                  }`}>{tpl.items_count || 0}</span>
                 </div>
                 <div className="hidden md:flex col-span-2 justify-end gap-1">
                   <button onClick={(e) => { e.stopPropagation(); setEditingId(tpl.id); setFormName(tpl.name); setFormDesc(tpl.description || ''); setShowForm(true); }}
-                    className="w-7 h-7 rounded-lg flex items-center justify-center text-slate-400 hover:bg-indigo-50 hover:text-indigo-600 opacity-0 group-hover:opacity-100 transition-all" title="Edit">
+                    className="w-7 h-7 rounded-lg flex items-center justify-center text-slate-400 hover:bg-white hover:text-indigo-600 opacity-0 group-hover:opacity-100 transition-all border border-transparent hover:border-slate-200" title="Edit">
                     <span className="material-symbols-outlined text-sm">edit</span>
                   </button>
                   <button onClick={(e) => { e.stopPropagation(); handleDelete(tpl.id); }}
-                    className="w-7 h-7 rounded-lg flex items-center justify-center text-slate-400 hover:bg-rose-50 hover:text-rose-600 opacity-0 group-hover:opacity-100 transition-all" title="Hapus">
+                    className="w-7 h-7 rounded-lg flex items-center justify-center text-slate-400 hover:bg-white hover:text-rose-600 opacity-0 group-hover:opacity-100 transition-all border border-transparent hover:border-slate-200" title="Hapus">
                     <span className="material-symbols-outlined text-sm">delete</span>
                   </button>
                 </div>
@@ -292,11 +339,50 @@ export default function TemplatesPage() {
             )}
           </div>
 
-          <div className="px-5 py-3 border-t border-slate-100 bg-slate-50/50 rounded-b-2xl">
+          <div className="px-5 py-3 border-t border-slate-100 bg-slate-50/50 rounded-b-2xl flex items-center justify-between">
             <span className="text-xs font-semibold text-slate-500">Total: {filteredTemplates.length} template</span>
+            {selectedIds.size > 0 && (
+                <span className="text-xs font-bold text-indigo-600 bg-indigo-50 px-3 py-1 rounded-full border border-indigo-100 animate-in fade-in zoom-in duration-200">
+                    {selectedIds.size} dipilih
+                </span>
+            )}
           </div>
         </div>
       </div>
+
+      {/* Bulk Action Bar */}
+      {selectedIds.size > 0 && (
+        <div className="fixed bottom-8 left-1/2 -translate-x-1/2 z-40 bg-slate-900/90 backdrop-blur-xl border border-slate-700/50 px-6 py-4 rounded-3xl shadow-2xl flex items-center gap-6 animate-in slide-in-from-bottom-8 duration-500 ease-out min-w-[320px]">
+          <div className="flex items-center gap-3 pr-6 border-r border-slate-700">
+            <div className="w-8 h-8 rounded-full bg-indigo-500 flex items-center justify-center text-white text-xs font-black">
+              {selectedIds.size}
+            </div>
+            <p className="text-xs font-bold text-slate-300 uppercase tracking-widest leading-none">Template Terpilih</p>
+          </div>
+          
+          <div className="flex items-center gap-2">
+            <button
+                disabled={bulkDeleting}
+                onClick={() => setSelectedIds(new Set())}
+                className="px-4 py-2 text-xs font-bold text-slate-400 hover:text-white transition-colors"
+            >
+                Batal
+            </button>
+            <button
+                disabled={bulkDeleting}
+                onClick={handleBulkDelete}
+                className="flex items-center gap-2 bg-rose-500 hover:bg-rose-600 text-white px-5 py-2.5 rounded-2xl text-xs font-black uppercase tracking-wider shadow-lg shadow-rose-500/20 active:scale-95 transition-all disabled:opacity-50"
+            >
+                {bulkDeleting ? (
+                    <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"></span>
+                ) : (
+                    <span className="material-symbols-outlined text-[18px]">delete_sweep</span>
+                )}
+                Hapus Sekaligus
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Toast */}
       {toast && (

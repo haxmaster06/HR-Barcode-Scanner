@@ -23,8 +23,8 @@ services:
       - REVERB_APP_ID=856357
       - REVERB_APP_KEY=hbm_talent_v1_key
       - REVERB_APP_SECRET=hbm_talent_v1_secret
-      - REVERB_HOST=36.92.42.135
-      - REVERB_PORT=9291
+      - REVERB_HOST=reverb
+      - REVERB_PORT=6001
       - REVERB_SCHEME=http
     volumes:
       - /mnt/raw-backup/app_data_storage/hbm-hr-system:/var/www/storage/app/public

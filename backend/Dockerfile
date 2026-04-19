@@ -21,6 +21,9 @@ RUN docker-php-ext-configure gd --with-freetype --with-jpeg \
 # Set working directory
 WORKDIR /var/www
 
+# Copy custom PHP configuration
+COPY php.ini /usr/local/etc/php/conf.d/custom.ini
+
 # Copy existing application directory contents
 COPY . /var/www
 
@@ -44,6 +47,7 @@ EXPOSE 80
 
 # Script to start both php-fpm and nginx
 RUN echo "#!/bin/sh" > /usr/local/bin/start.sh && \
+    echo "php artisan storage:link --force" >> /usr/local/bin/start.sh && \
     echo "php-fpm -D" >> /usr/local/bin/start.sh && \
     echo "nginx -g 'daemon off;'" >> /usr/local/bin/start.sh && \
     chmod +x /usr/local/bin/start.sh

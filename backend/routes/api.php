@@ -49,6 +49,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'index']);
 
     // Campaign Management
+    Route::post('/campaigns-bulk-delete', [CampaignController::class, 'bulkDestroy']);
     Route::apiResource('campaigns', CampaignController::class)->except(['show']);
     Route::get('/campaigns/{id}', [CampaignController::class, 'show']);
     Route::get('/campaigns/{id}/qr', [QrCodeController::class, 'generate']);
@@ -99,6 +100,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/questionnaire-templates', [QuestionnaireTemplateController::class, 'store']);
     Route::put('/questionnaire-templates/{id}', [QuestionnaireTemplateController::class, 'update']);
     Route::delete('/questionnaire-templates/{id}', [QuestionnaireTemplateController::class, 'destroy']);
+    Route::post('/questionnaire-templates/bulk-delete', [QuestionnaireTemplateController::class, 'bulkDestroy']);
     Route::post('/questionnaire-templates/from-campaign/{campaignId}', [QuestionnaireTemplateController::class, 'fromCampaign']);
     Route::post('/questionnaire-templates/{id}/apply/{campaignId}', [QuestionnaireTemplateController::class, 'applyToCampaign']);
     Route::post('/questionnaire-templates/{id}/items', [QuestionnaireTemplateController::class, 'storeItem']);

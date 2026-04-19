@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+
+<html class="light" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Executive Recruiter - Dashboard</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&amp;family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+      tailwind.config = {
+        darkMode: "class",
+        theme: {
+          extend: {
+            "colors": {
+                    "on-primary-container": "#004eaa",
+                    "inverse-surface": "#0c0f10",
+                    "secondary-dim": "#515359",
+                    "on-tertiary-container": "#47445f",
+                    "tertiary": "#5f5c78",
+                    "on-secondary-fixed-variant": "#5a5b61",
+                    "on-tertiary": "#fcf7ff",
+                    "surface-container-highest": "#dbe4e7",
+                    "surface-container": "#eaeff1",
+                    "tertiary-dim": "#53506b",
+                    "surface-container-low": "#f1f4f6",
+                    "error": "#9f403d",
+                    "secondary-fixed-dim": "#d4d4db",
+                    "outline": "#737c7f",
+                    "primary-dim": "#004fab",
+                    "inverse-primary": "#4d8eff",
+                    "on-tertiary-fixed-variant": "#504e69",
+                    "tertiary-fixed-dim": "#c5c0e0",
+                    "primary-fixed-dim": "#c3d4ff",
+                    "on-primary": "#f7f7ff",
+                    "on-primary-fixed-variant": "#0057bd",
+                    "secondary-fixed": "#e2e2e9",
+                    "on-background": "#2b3437",
+                    "on-tertiary-fixed": "#34314b",
+                    "on-error-container": "#752121",
+                    "surface-container-high": "#e2e9ec",
+                    "primary": "#005ac2",
+                    "inverse-on-surface": "#9b9d9e",
+                    "on-primary-fixed": "#003c86",
+                    "surface-variant": "#dbe4e7",
+                    "surface-bright": "#f8f9fa",
+                    "surface-tint": "#005ac2",
+                    "on-surface": "#2b3437",
+                    "on-error": "#fff7f6",
+                    "secondary": "#5e5f65",
+                    "on-secondary-container": "#505157",
+                    "error-dim": "#4e0309",
+                    "surface-container-lowest": "#ffffff",
+                    "background": "#f8f9fa",
+                    "surface": "#f8f9fa",
+                    "on-secondary-fixed": "#3e3f45",
+                    "secondary-container": "#e2e2e9",
+                    "primary-fixed": "#d8e2ff",
+                    "on-secondary": "#f9f8ff",
+                    "outline-variant": "#abb3b7",
+                    "error-container": "#fe8983"
+            },
+            "borderRadius": {
+                    "DEFAULT": "0.25rem",
+                    "lg": "0.5rem",
+                    "xl": "0.75rem",
+                    "xxl": "1.5rem",
+                    "full": "9999px"
+            },
+            "fontFamily": {
+                    "headline": ["Manrope"],
+                    "body": ["Inter"],
+                    "label": ["Inter"]
+            }
+          },
+        },
+      }
+    </script>
+<style>
+      .material-symbols-outlined {
+        font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+      }
+      .signature-gradient {
+        background: linear-gradient(135deg, #005ac2 0%, #004fab 100%);
+      }
+      .glass-card {
+        backdrop-filter: blur(12px);
+        background-color: rgba(255, 255, 255, 0.8);
+      }
+      .ambient-shadow {
+        box-shadow: 0 4px 20px rgba(0, 90, 194, 0.04), 0 12px 40px rgba(43, 52, 55, 0.06);
+      }
+    </style>
+</head>
+<body class="bg-surface text-on-background font-body antialiased">
+<!-- TopNavBar -->
+<nav class="fixed top-0 w-full z-50 flex justify-between items-center px-6 h-16 w-full bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl border-b border-slate-200/20 dark:border-slate-800/20 shadow-sm">
+<div class="flex items-center gap-8">
+<span class="text-xl font-bold text-slate-900 dark:text-white font-headline tracking-tight">Executive Recruiter</span>
+<div class="hidden md:flex gap-6 items-center">
+<a class="font-headline font-semibold tracking-tight text-blue-600 dark:text-blue-400 border-b-2 border-blue-600 pb-1 hover:text-blue-500 transition-colors" href="#">Dashboard</a>
+<a class="font-headline font-semibold tracking-tight text-slate-500 dark:text-slate-400 hover:text-blue-500 transition-colors" href="#">Campaigns</a>
+<a class="font-headline font-semibold tracking-tight text-slate-500 dark:text-slate-400 hover:text-blue-500 transition-colors" href="#">Applicants</a>
+</div>
+</div>
+<div class="flex items-center gap-4">
+<div class="relative group">
+<span class="absolute left-3 top-1/2 -translate-y-1/2 material-symbols-outlined text-outline">search</span>
+<input class="bg-surface-container-high border-none rounded-full pl-10 pr-4 py-1.5 text-sm focus:ring-2 focus:ring-primary/40 focus:bg-surface-container-lowest transition-all w-64" placeholder="Search talent..." type="text"/>
+</div>
+<button class="p-2 text-slate-500 hover:text-primary transition-colors relative">
+<span class="material-symbols-outlined" data-icon="notifications">notifications</span>
+<span class="absolute top-2 right-2 w-2 h-2 bg-error rounded-full border-2 border-white"></span>
+</button>
+<button class="p-2 text-slate-500 hover:text-primary transition-colors">
+<span class="material-symbols-outlined" data-icon="settings">settings</span>
+</button>
+<div class="ml-2 flex items-center gap-3">
+<img alt="HR Manager Profile" class="w-10 h-10 rounded-full object-cover border-2 border-primary-container" data-alt="Professional portrait of a corporate executive man in a tailored navy suit smiling confidently in a modern bright office" src="https://lh3.googleusercontent.com/aida-public/AB6AXuBkERszjaTPSWo6nGFP_UMGBgPV2VVZFEKrxuZH9-kbEE3rrG9NzfZO0hb4pd_lzxo-kRw-KBwuutC0QmpeHxA0xgukDPjpCvHWtvCwJ2Ym0dUh84UK4scl-Qm6cHSYkxD7VsUrSYCmiK9T1CSWO9fUlxqberXk4AxixBX14_1vMGqD3MDDSCbw_prI6mj6uUvzoXDOg_Jhz_7HTLASVoZxjD5fop3h-p6CL3GJ-uDoMhrsioOuoPUMQO7y4s0dcxrUEvYvOz9ViA"/>
+</div>
+</div>
+</nav>
+<div class="flex pt-16 min-h-screen">
+<!-- SideNavBar -->
+<aside class="hidden md:flex flex-col h-[calc(100vh-64px)] w-64 border-r border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 p-4 gap-2 sticky top-16">
+<div class="mb-6 px-2">
+<h2 class="font-headline text-lg font-extrabold text-blue-700">The Recruiter</h2>
+<p class="text-[10px] uppercase tracking-widest text-outline-variant font-semibold">Premium Talent Sourcing</p>
+</div>
+<div class="flex flex-col gap-1 flex-grow">
+<a class="flex items-center gap-3 px-3 py-2.5 font-label text-sm font-medium transition-all duration-300 ease-in-out bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-400 shadow-sm rounded-lg" href="#">
+<span class="material-symbols-outlined text-[20px]" data-icon="dashboard">dashboard</span>
+                    Dashboard
+                </a>
+<a class="flex items-center gap-3 px-3 py-2.5 font-label text-sm font-medium transition-all duration-300 ease-in-out text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800" href="#">
+<span class="material-symbols-outlined text-[20px]" data-icon="qr_code_scanner">qr_code_scanner</span>
+                    Campaigns
+                </a>
+<a class="flex items-center gap-3 px-3 py-2.5 font-label text-sm font-medium transition-all duration-300 ease-in-out text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800" href="#">
+<span class="material-symbols-outlined text-[20px]" data-icon="group">group</span>
+                    Applicants
+                </a>
+<div class="mt-8 px-3">
+<button class="w-full signature-gradient text-on-primary py-3 rounded-xl font-headline font-bold text-sm shadow-lg hover:scale-[1.02] active:scale-95 transition-all">
+                        Create Campaign
+                    </button>
+</div>
+</div>
+<div class="flex flex-col gap-1 border-t border-slate-200 pt-4">
+<a class="flex items-center gap-3 px-3 py-2 text-slate-600 dark:text-slate-400 hover:bg-slate-100 font-label text-sm" href="#">
+<span class="material-symbols-outlined text-[20px]" data-icon="settings">settings</span>
+                    Settings
+                </a>
+<a class="flex items-center gap-3 px-3 py-2 text-slate-600 dark:text-slate-400 hover:bg-slate-100 font-label text-sm" href="#">
+<span class="material-symbols-outlined text-[20px]" data-icon="help">help</span>
+                    Support
+                </a>
+</div>
+</aside>
+<!-- Main Content Canvas -->
+<main class="flex-grow p-8 bg-surface">
+<!-- Header Section -->
+<header class="mb-10">
+<h1 class="text-3xl font-headline font-extrabold text-on-background tracking-tight mb-1">Performance Overview</h1>
+<p class="text-on-surface-variant text-sm">Welcome back, Andrew. Here's what's happening across your active campaigns.</p>
+</header>
+<!-- Stats Bento Grid -->
+<div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-10">
+<div class="bg-surface-container-lowest p-6 rounded-xxl ambient-shadow">
+<div class="flex justify-between items-start mb-4">
+<div class="p-3 bg-primary-container text-on-primary-container rounded-xl">
+<span class="material-symbols-outlined" data-icon="person_add">person_add</span>
+</div>
+<span class="text-xs font-bold text-blue-600 bg-blue-50 px-2 py-1 rounded-full">+12% vs LW</span>
+</div>
+<p class="text-on-surface-variant text-xs font-label uppercase tracking-widest mb-1">Total Applicants</p>
+<h3 class="text-3xl font-headline font-extrabold text-on-background">1,482</h3>
+</div>
+<div class="bg-surface-container-lowest p-6 rounded-xxl ambient-shadow">
+<div class="flex justify-between items-start mb-4">
+<div class="p-3 bg-tertiary-container text-on-tertiary-container rounded-xl">
+<span class="material-symbols-outlined" data-icon="verified">verified</span>
+</div>
+<span class="text-xs font-bold text-tertiary bg-tertiary-fixed/30 px-2 py-1 rounded-full">84% Match Rate</span>
+</div>
+<p class="text-on-surface-variant text-xs font-label uppercase tracking-widest mb-1">Qualified Candidates</p>
+<h3 class="text-3xl font-headline font-extrabold text-on-background">394</h3>
+</div>
+<div class="bg-surface-container-lowest p-6 rounded-xxl ambient-shadow">
+<div class="flex justify-between items-start mb-4">
+<div class="p-3 bg-error-container/20 text-error rounded-xl">
+<span class="material-symbols-outlined" data-icon="do_not_disturb_on">do_not_disturb_on</span>
+</div>
+<span class="text-xs font-bold text-error bg-error-container/10 px-2 py-1 rounded-full">-5% Improved</span>
+</div>
+<p class="text-on-surface-variant text-xs font-label uppercase tracking-widest mb-1">Rejected</p>
+<h3 class="text-3xl font-headline font-extrabold text-on-background">112</h3>
+</div>
+</div>
+<!-- Main Dashboard Layout: Asymmetric -->
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+<!-- Trend Chart Section -->
+<div class="lg:col-span-2 space-y-8">
+<div class="bg-surface-container-lowest p-8 rounded-xxl ambient-shadow">
+<div class="flex justify-between items-center mb-10">
+<div>
+<h4 class="font-headline font-bold text-lg text-on-background">Applicant Velocity</h4>
+<p class="text-xs text-on-surface-variant">Volume trends for the current fiscal quarter</p>
+</div>
+<select class="bg-surface-container-high border-none text-xs rounded-lg px-3 py-1.5 focus:ring-primary/20">
+<option>Last 30 Days</option>
+<option>Last 90 Days</option>
+</select>
+</div>
+<!-- Visual Representation of a Bar Chart -->
+<div class="h-64 flex items-end justify-between gap-4">
+<div class="flex flex-col items-center gap-2 flex-1">
+<div class="w-full bg-surface-container-high rounded-t-lg h-[40%] hover:bg-primary-container transition-colors relative group">
+<div class="absolute -top-8 left-1/2 -translate-x-1/2 bg-on-background text-white text-[10px] px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity">120</div>
+</div>
+<span class="text-[10px] text-on-surface-variant font-medium">Mon</span>
+</div>
+<div class="flex flex-col items-center gap-2 flex-1">
+<div class="w-full bg-surface-container-high rounded-t-lg h-[65%] hover:bg-primary-container transition-colors relative group">
+<div class="absolute -top-8 left-1/2 -translate-x-1/2 bg-on-background text-white text-[10px] px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity">184</div>
+</div>
+<span class="text-[10px] text-on-surface-variant font-medium">Tue</span>
+</div>
+<div class="flex flex-col items-center gap-2 flex-1">
+<div class="w-full signature-gradient rounded-t-lg h-[95%] relative group">
+<div class="absolute -top-8 left-1/2 -translate-x-1/2 bg-on-background text-white text-[10px] px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity">240</div>
+</div>
+<span class="text-[10px] text-on-surface-variant font-medium">Wed</span>
+</div>
+<div class="flex flex-col items-center gap-2 flex-1">
+<div class="w-full bg-surface-container-high rounded-t-lg h-[55%] hover:bg-primary-container transition-colors relative group">
+<div class="absolute -top-8 left-1/2 -translate-x-1/2 bg-on-background text-white text-[10px] px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity">155</div>
+</div>
+<span class="text-[10px] text-on-surface-variant font-medium">Thu</span>
+</div>
+<div class="flex flex-col items-center gap-2 flex-1">
+<div class="w-full bg-surface-container-high rounded-t-lg h-[75%] hover:bg-primary-container transition-colors relative group">
+<div class="absolute -top-8 left-1/2 -translate-x-1/2 bg-on-background text-white text-[10px] px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity">210</div>
+</div>
+<span class="text-[10px] text-on-surface-variant font-medium">Fri</span>
+</div>
+<div class="flex flex-col items-center gap-2 flex-1">
+<div class="w-full bg-surface-container-high rounded-t-lg h-[30%] hover:bg-primary-container transition-colors relative group">
+<div class="absolute -top-8 left-1/2 -translate-x-1/2 bg-on-background text-white text-[10px] px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity">80</div>
+</div>
+<span class="text-[10px] text-on-surface-variant font-medium">Sat</span>
+</div>
+<div class="flex flex-col items-center gap-2 flex-1">
+<div class="w-full bg-surface-container-high rounded-t-lg h-[20%] hover:bg-primary-container transition-colors relative group">
+<div class="absolute -top-8 left-1/2 -translate-x-1/2 bg-on-background text-white text-[10px] px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity">45</div>
+</div>
+<span class="text-[10px] text-on-surface-variant font-medium">Sun</span>
+</div>
+</div>
+</div>
+<!-- Active Campaigns Editorial Card -->
+<div class="bg-surface-container-low rounded-xxl p-8 border border-white/40">
+<div class="flex justify-between items-center mb-8">
+<h4 class="font-headline font-bold text-lg text-on-background">Priority Placements</h4>
+<a class="text-primary text-xs font-bold hover:underline" href="#">View All Active</a>
+</div>
+<div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+<div class="bg-white p-5 rounded-xl shadow-sm hover:shadow-md transition-shadow cursor-pointer">
+<div class="flex items-center gap-4 mb-4">
+<div class="w-12 h-12 bg-slate-100 rounded-lg flex items-center justify-center">
+<span class="material-symbols-outlined text-slate-400">code</span>
+</div>
+<div>
+<p class="text-sm font-bold text-on-background">Senior Architect</p>
+<p class="text-[11px] text-on-surface-variant">Engineering • Remote</p>
+</div>
+</div>
+<div class="flex justify-between items-center">
+<div class="flex -space-x-2">
+<img alt="avatar" class="w-7 h-7 rounded-full border-2 border-white object-cover" data-alt="Portrait of a young professional woman with brown hair smiling at the camera" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDftVV3s790bENPhDnMVwYzij2wBJW48n8K_Sl591-7izsY5VJM_RYV1JSyJgylce5xgivV6b8Jeb3ZoWHFLqkdODEWldRJKfJv_MOIwrE-mopxMqhA8peX_eAgwpS_4imDm4Jl5_3H6YENqlP9LnSmHYHE43AHX4IOWBT5qD6d020t2BTxRYmvSAefGCfpJp5ay0irZem5fECkJnsdjichj0qyYaSul9WZOMoGydyBK7GZu6SNuht1rl5Sf2TKntG-6m6h38H2XQ"/>
+<img alt="avatar" class="w-7 h-7 rounded-full border-2 border-white object-cover" data-alt="Close up portrait of a middle aged man with a beard looking focused" src="https://lh3.googleusercontent.com/aida-public/AB6AXuAwfGaT9UwpN6CXPtzGO0eRzy5lX9pGXI8WxiRRFCPO0LmHpjg7WVczdwId3efsYsM8YnBXWs08OGiJGBzE5v2NjMVqgcAwcTFs71J3QqMd5KKM367U6TMMR6zpEJLSTR2ZEpiRz2AFSQ5jBl04saBJZ6QXA51QhjbKaLrm7ABcBkXn03TSV6kbA89UJ3o3OqQwVVyFmpIBOWFxeGBV0HAqn-Ca9qG7-vQZx8IKB5jm5bmkci7tWAB9ckzWlSjhmWrIc6PrPBjEvQ"/>
+<div class="w-7 h-7 rounded-full border-2 border-white bg-surface-container-high flex items-center justify-center text-[9px] font-bold">+14</div>
+</div>
+<span class="text-[10px] font-bold text-on-primary-container bg-primary-container px-2 py-0.5 rounded">High Intent</span>
+</div>
+</div>
+<div class="bg-white p-5 rounded-xl shadow-sm hover:shadow-md transition-shadow cursor-pointer">
+<div class="flex items-center gap-4 mb-4">
+<div class="w-12 h-12 bg-slate-100 rounded-lg flex items-center justify-center">
+<span class="material-symbols-outlined text-slate-400">palette</span>
+</div>
+<div>
+<p class="text-sm font-bold text-on-background">Creative Director</p>
+<p class="text-[11px] text-on-surface-variant">Design • London, UK</p>
+</div>
+</div>
+<div class="flex justify-between items-center">
+<div class="flex -space-x-2">
+<img alt="avatar" class="w-7 h-7 rounded-full border-2 border-white object-cover" data-alt="Urban portrait of a young man with curly hair in natural daylight" src="https://lh3.googleusercontent.com/aida-public/AB6AXuD1jhfzLRyXeA9BLGTt2C-uiQk4XkJ346dcZ-LmLFbEZhUEorzGOg8QnNJR4MSC6OTz0OkGTQeqn8BeqjVD3sS0V-sI6yZGwHBs89ZcW7iwEb00eeI-yRlTQzA8Y8TK5mKcSsNowl5WUGOddzbDY7a7Tjer6jrgxkFD3rsdBCCC6DfCiWeeFG1Jq7Opo5xiD51Ixhc6vSqITSm_Bmt7qFUxM1BGV9oEUd_8sJE066P9onocmvp9w2JsZH7mc8_AuxrXR_GDWDA_DQ"/>
+<img alt="avatar" class="w-7 h-7 rounded-full border-2 border-white object-cover" data-alt="Confident young woman with a direct gaze in a studio setting" src="https://lh3.googleusercontent.com/aida-public/AB6AXuC-Fbrz94sMfVDYMcACvk7g5gScv0s0v472lYBV3TTIIk-_HLWsMnUJvuiJyxldBLewGQ1-pS4beMqMaxe_10Ln25pmq-ocRgLMhHU81t4JkqXhQTbh8QegW_2WaVzSpV5AgDCnQb6ByGEdsf503LU906jrC-s54QOmFyNmVIW9_5yCZO8aET6H3me9PLqF-OBL76NEzHEkIIn5lxJiB-5kj3YTsokWoRSuYLODbaDvep2A-j5kRWExWTDjMRnmOn17cIkn3KY1qg"/>
+<div class="w-7 h-7 rounded-full border-2 border-white bg-surface-container-high flex items-center justify-center text-[9px] font-bold">+8</div>
+</div>
+<span class="text-[10px] font-bold text-on-tertiary-container bg-tertiary-container px-2 py-0.5 rounded">Niche Talent</span>
+</div>
+</div>
+</div>
+</div>
+</div>
+<!-- Sidebar Content: Top Talent & Quick Actions -->
+<div class="space-y-8">
+<!-- Top Talent Quick List -->
+<div class="bg-surface-container-lowest p-6 rounded-xxl ambient-shadow">
+<h4 class="font-headline font-bold text-lg text-on-background mb-6">Top Potential</h4>
+<div class="space-y-6">
+<div class="flex items-center gap-4 group cursor-pointer">
+<div class="relative">
+<img alt="Talent profile" class="w-12 h-12 rounded-xl object-cover" data-alt="Modern professional portrait of a man in a crisp white shirt against a neutral background" src="https://lh3.googleusercontent.com/aida-public/AB6AXuCrCgzR0lqrl-EbIm-6YSnXk1fKw389bkHB3fIzvVAYK2LEiAAOatgw3wnxv50us9moMB0f5-LjNXg7G-nPjSs3pCXkP7On9GoeU9joMng_8I5CeZwpsSknFgFSamYC5wmrmeO7Vo2OvRlNGZuF13bjz2ZnXfDxy2x76ZWkkhh-DLCPavQj_8hVsgApgAdB94zxBLhP5e4PlPSjPajLEwnt4urNQDea-h3VY9mi7FZ5z1xjRTAGssVEFUeMqwwLs0_5sAy9RXzSIA"/>
+<div class="absolute -bottom-1 -right-1 w-5 h-5 bg-tertiary text-[10px] text-on-tertiary rounded-full flex items-center justify-center font-bold">9.8</div>
+</div>
+<div class="flex-grow">
+<p class="text-sm font-bold group-hover:text-primary transition-colors">Marcus Sterling</p>
+<p class="text-[11px] text-on-surface-variant">Cloud Infrastructure</p>
+</div>
+<span class="material-symbols-outlined text-outline group-hover:text-primary">arrow_forward_ios</span>
+</div>
+<div class="flex items-center gap-4 group cursor-pointer">
+<div class="relative">
+<img alt="Talent profile" class="w-12 h-12 rounded-xl object-cover" data-alt="Professional business woman sitting in a boardroom environment with soft lighting" src="https://lh3.googleusercontent.com/aida-public/AB6AXuAaVU01Jd1p4AhY7n7UMN6vvXu7MM9v3B1M7_3OK5YixlWd0DYUXPvwygl3R0XHto-oEd20iheyO7TZMrTVSFj81leDPn9jvFkbo5IlLrojLf5ULyNB-CnAhLJ3bodslzXFNDLoIwxJNKb3_gP_im3Q7tQAG3Rtq2j8JVY21_5FY-TxKRM4qCULOUtChRuK-iJMS_PPO5Qew2KbLOGK5YqyLOU2fayVZNELu57yty7m3hkBsRwkSoelbRWfxFQ3V3D20vmBKmDwkw"/>
+<div class="absolute -bottom-1 -right-1 w-5 h-5 bg-tertiary text-[10px] text-on-tertiary rounded-full flex items-center justify-center font-bold">9.4</div>
+</div>
+<div class="flex-grow">
+<p class="text-sm font-bold group-hover:text-primary transition-colors">Elena Petrova</p>
+<p class="text-[11px] text-on-surface-variant">AI Engineering</p>
+</div>
+<span class="material-symbols-outlined text-outline group-hover:text-primary">arrow_forward_ios</span>
+</div>
+<div class="flex items-center gap-4 group cursor-pointer">
+<div class="relative">
+<img alt="Talent profile" class="w-12 h-12 rounded-xl object-cover" data-alt="Casual but professional headshot of a smiling man in a creative studio setting" src="https://lh3.googleusercontent.com/aida-public/AB6AXuBiKXKJVZrLnYVDfkjjrfFwdUz83auuwUrBlm6dbhan6oPDOfmozKDjMR7bbaEdUSbRYjzje2aqtNS4tYO9jDLeMktd1tuuEWRFZDF6veNJi_VM925VJ96lU6oZ5HdzskRFT5XnFhvN4d1O_mQT4hzeNZqeKou8wgzpi78bGC8OPsFInetbvtBL5ltMv83_CkaUNxRAqKQ2Ftu901wiWlEZhXxcJzUIuqBbucPq7bCJFNHGYJVbwjj8uejE105F1ttvIjIjcaD5UA"/>
+<div class="absolute -bottom-1 -right-1 w-5 h-5 bg-tertiary text-[10px] text-on-tertiary rounded-full flex items-center justify-center font-bold">9.2</div>
+</div>
+<div class="flex-grow">
+<p class="text-sm font-bold group-hover:text-primary transition-colors">Julian Wright</p>
+<p class="text-[11px] text-on-surface-variant">Product Strategy</p>
+</div>
+<span class="material-symbols-outlined text-outline group-hover:text-primary">arrow_forward_ios</span>
+</div>
+</div>
+<button class="w-full mt-8 py-3 text-xs font-bold text-primary bg-primary-container/30 rounded-xl hover:bg-primary-container transition-colors">
+                            Deep Scan Pipeline
+                        </button>
+</div>
+<!-- Task Quick View -->
+<div class="bg-surface-container-high/50 p-6 rounded-xxl">
+<h4 class="font-headline font-bold text-sm text-on-background mb-4 uppercase tracking-wider">Upcoming Tasks</h4>
+<div class="space-y-4">
+<div class="flex gap-3">
+<div class="mt-1 w-2 h-2 rounded-full bg-primary shrink-0"></div>
+<div>
+<p class="text-xs font-bold text-on-background">Interview: Marcus S.</p>
+<p class="text-[10px] text-on-surface-variant">Today, 2:30 PM • Zoom</p>
+</div>
+</div>
+<div class="flex gap-3">
+<div class="mt-1 w-2 h-2 rounded-full bg-outline-variant shrink-0"></div>
+<div>
+<p class="text-xs font-bold text-on-background">Review: UX Lead Portfolio</p>
+<p class="text-[10px] text-on-surface-variant">Tomorrow, 10:00 AM</p>
+</div>
+</div>
+<div class="flex gap-3">
+<div class="mt-1 w-2 h-2 rounded-full bg-outline-variant shrink-0"></div>
+<div>
+<p class="text-xs font-bold text-on-background">Contract Draft: Engineering VP</p>
+<p class="text-[10px] text-on-surface-variant">Fri, 4:00 PM</p>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</main>
+</div>
+<!-- BottomNavBar (Visible on Mobile) -->
+<nav class="md:hidden fixed bottom-0 left-0 w-full z-50 flex justify-around items-center px-4 pt-2 pb-6 bg-white/90 dark:bg-slate-900/90 backdrop-blur-lg rounded-t-3xl border-t border-slate-100 dark:border-slate-800 shadow-[0_-4px_20px_rgba(0,90,194,0.05)]">
+<a class="flex flex-col items-center justify-center bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 rounded-2xl px-5 py-2" href="#">
+<span class="material-symbols-outlined" data-icon="home">home</span>
+<span class="font-label text-[11px] uppercase tracking-wider mt-1">Home</span>
+</a>
+<a class="flex flex-col items-center justify-center text-slate-400 dark:text-slate-500" href="#">
+<span class="material-symbols-outlined" data-icon="ads_click">ads_click</span>
+<span class="font-label text-[11px] uppercase tracking-wider mt-1">Status</span>
+</a>
+<a class="flex flex-col items-center justify-center text-slate-400 dark:text-slate-500" href="#">
+<span class="material-symbols-outlined" data-icon="chat">chat</span>
+<span class="font-label text-[11px] uppercase tracking-wider mt-1">Chat</span>
+</a>
+<a class="flex flex-col items-center justify-center text-slate-400 dark:text-slate-500" href="#">
+<span class="material-symbols-outlined" data-icon="person">person</span>
+<span class="font-label text-[11px] uppercase tracking-wider mt-1">Profile</span>
+</a>
+</nav>
+</body></html>

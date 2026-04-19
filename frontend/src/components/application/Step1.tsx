@@ -1,0 +1,153 @@
+'use client';
+
+interface Step1Props {
+  formData: any;
+  updateFormData: (data: any) => void;
+  campaign?: any;
+}
+
+export default function Step1({ formData, updateFormData, campaign }: Step1Props) {
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    updateFormData({ [e.target.name]: e.target.value });
+  };
+
+  return (
+    <div className="space-y-10 animate-in fade-in slide-in-from-bottom-4 duration-500 w-full max-w-2xl mx-auto">
+      <div className="text-center mb-8">
+        <h2 className="text-2xl font-headline font-bold text-on-surface mb-2">Informasi Dasar</h2>
+        <p className="text-on-surface-variant text-sm">Mari mulai dengan melengkapi informasi pribadi Anda untuk membangun profil.</p>
+      </div>
+
+      <div className="space-y-8">
+        <div className="space-y-6">
+          <div className="group">
+            <label className="block text-sm font-semibold text-on-surface-variant mb-2 ml-1" htmlFor="name">Nama Lengkap</label>
+            <div className="relative bg-surface-container-low rounded-2xl transition-all duration-300 focus-within:ring-2 focus-within:ring-primary/40 focus-within:bg-surface-container-lowest overflow-hidden">
+              <div className="absolute inset-y-0 left-4 flex items-center pointer-events-none text-on-surface-variant/50">
+                <span className="material-symbols-outlined">person</span>
+              </div>
+              <input
+                type="text"
+                id="name"
+                name="name"
+                value={formData.name || ''}
+                onChange={handleChange}
+                placeholder="Contoh: Alexander Sterling"
+                className="w-full bg-transparent border-none py-5 pl-12 pr-6 text-on-surface font-medium placeholder:text-on-surface-variant/30 focus:ring-0 text-lg"
+                required
+              />
+            </div>
+          </div>
+
+          <div className="group">
+            <label className="block text-sm font-semibold text-on-surface-variant mb-2 ml-1" htmlFor="email">Alamat Email</label>
+            <div className="relative bg-surface-container-low rounded-2xl transition-all duration-300 focus-within:ring-2 focus-within:ring-primary/40 focus-within:bg-surface-container-lowest overflow-hidden">
+              <div className="absolute inset-y-0 left-4 flex items-center pointer-events-none text-on-surface-variant/50">
+                <span className="material-symbols-outlined">mail</span>
+              </div>
+              <input
+                type="email"
+                id="email"
+                name="email"
+                value={formData.email || ''}
+                onChange={handleChange}
+                placeholder="alexander@prestige.com"
+                className="w-full bg-transparent border-none py-5 pl-12 pr-6 text-on-surface font-medium placeholder:text-on-surface-variant/30 focus:ring-0 text-lg"
+                required
+              />
+            </div>
+          </div>
+
+          <div className="group">
+            <label className="block text-sm font-semibold text-on-surface-variant mb-2 ml-1" htmlFor="phone">Nomor Telepon</label>
+            <div className="relative bg-surface-container-low rounded-2xl transition-all duration-300 focus-within:ring-2 focus-within:ring-primary/40 focus-within:bg-surface-container-lowest overflow-hidden">
+              <div className="absolute inset-y-0 left-4 flex items-center pointer-events-none text-on-surface-variant/50">
+                <span className="material-symbols-outlined">call</span>
+              </div>
+              <input
+                type="tel"
+                id="phone"
+                name="phone"
+                value={formData.phone || ''}
+                onChange={handleChange}
+                placeholder="0812-XXXX-XXXX"
+                className="w-full bg-transparent border-none py-5 pl-12 pr-6 text-on-surface font-medium placeholder:text-on-surface-variant/30 focus:ring-0 text-lg"
+                required
+              />
+            </div>
+          </div>
+          
+          <div className="group">
+            <label className="block text-sm font-semibold text-on-surface-variant mb-2 ml-1" htmlFor="address">Alamat Lengkap</label>
+            <div className="relative bg-surface-container-low rounded-2xl transition-all duration-300 focus-within:ring-2 focus-within:ring-primary/40 focus-within:bg-surface-container-lowest overflow-hidden">
+              <div className="absolute top-5 left-4 flex items-center pointer-events-none text-on-surface-variant/50">
+                <span className="material-symbols-outlined">home</span>
+              </div>
+              <textarea
+                id="address"
+                name="address"
+                value={formData.address || ''}
+                onChange={(e) => updateFormData({ address: e.target.value })}
+                placeholder="Tuliskan alamat domisili lengkap Anda"
+                className="w-full bg-transparent border-none py-5 pl-12 pr-6 text-on-surface font-medium placeholder:text-on-surface-variant/30 focus:ring-0 text-lg resize-none min-h-[120px]"
+                required
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div className="group">
+              <label className="block text-sm font-semibold text-on-surface-variant mb-2 ml-1" htmlFor="birth_place">Tempat Lahir</label>
+              <div className="relative bg-surface-container-low rounded-2xl transition-all duration-300 focus-within:ring-2 focus-within:ring-primary/40 focus-within:bg-surface-container-lowest overflow-hidden">
+                <div className="absolute inset-y-0 left-4 flex items-center pointer-events-none text-on-surface-variant/50">
+                  <span className="material-symbols-outlined">location_on</span>
+                </div>
+                <input
+                  type="text"
+                  id="birth_place"
+                  name="birth_place"
+                  value={formData.birth_place || ''}
+                  onChange={handleChange}
+                  placeholder="Contoh: Purwokerto"
+                  className="w-full bg-transparent border-none py-5 pl-12 pr-6 text-on-surface font-medium placeholder:text-on-surface-variant/30 focus:ring-0 text-lg"
+                  required
+                />
+              </div>
+            </div>
+
+            <div className="group">
+              <label className="block text-sm font-semibold text-on-surface-variant mb-2 ml-1" htmlFor="birth_date">Tanggal Lahir</label>
+              <div className="relative bg-surface-container-low rounded-2xl transition-all duration-300 focus-within:ring-2 focus-within:ring-primary/40 focus-within:bg-surface-container-lowest overflow-hidden">
+                <div className="absolute inset-y-0 left-4 flex items-center pointer-events-none text-on-surface-variant/50">
+                  <span className="material-symbols-outlined">calendar_month</span>
+                </div>
+                <input
+                  type="date"
+                  id="birth_date"
+                  name="birth_date"
+                  value={formData.birth_date || ''}
+                  onChange={handleChange}
+                  className="w-full bg-transparent border-none py-5 pl-12 pr-6 text-on-surface font-medium placeholder:text-on-surface-variant/30 focus:ring-0 text-lg"
+                  required
+                />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Quick Tip Card */}
+        <div className="flex gap-3.5 items-start p-5 rounded-2xl bg-primary/[0.03] border border-primary/8">
+          <div className="w-9 h-9 rounded-lg bg-primary/10 flex items-center justify-center flex-shrink-0 mt-0.5">
+            <span className="material-symbols-outlined text-primary text-lg">lock</span>
+          </div>
+          <div>
+            <h4 className="text-on-surface font-bold text-sm">Data Anda Aman</h4>
+            <p className="text-on-surface-variant text-xs mt-1 leading-relaxed">
+              Informasi pribadi Anda hanya diakses oleh tim HRD HBM Corporation dan tidak akan dibagikan kepada pihak ketiga.
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

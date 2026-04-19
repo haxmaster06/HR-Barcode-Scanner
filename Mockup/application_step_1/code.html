@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+
+<html class="light" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Application - Personal Information | Executive Recruiter</title>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&amp;family=Inter:wght@400;500;600&amp;family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "on-primary-container": "#004eaa",
+            "inverse-surface": "#0c0f10",
+            "secondary-dim": "#515359",
+            "on-tertiary-container": "#47445f",
+            "tertiary": "#5f5c78",
+            "on-secondary-fixed-variant": "#5a5b61",
+            "on-tertiary": "#fcf7ff",
+            "surface-container-highest": "#dbe4e7",
+            "surface-container": "#eaeff1",
+            "tertiary-dim": "#53506b",
+            "surface-container-low": "#f1f4f6",
+            "error": "#9f403d",
+            "outline": "#737c7f",
+            "primary-dim": "#004fab",
+            "inverse-primary": "#4d8eff",
+            "primary-fixed-dim": "#c3d4ff",
+            "on-primary": "#f7f7ff",
+            "on-primary-fixed-variant": "#0057bd",
+            "on-background": "#2b3437",
+            "on-error-container": "#752121",
+            "surface-container-high": "#e2e9ec",
+            "primary": "#005ac2",
+            "inverse-on-surface": "#9b9d9e",
+            "surface-variant": "#dbe4e7",
+            "surface-bright": "#f8f9fa",
+            "surface-tint": "#005ac2",
+            "on-surface": "#2b3437",
+            "on-error": "#fff7f6",
+            "secondary": "#5e5f65",
+            "on-secondary-container": "#505157",
+            "surface-container-lowest": "#ffffff",
+            "background": "#f8f9fa",
+            "surface": "#f8f9fa",
+            "secondary-container": "#e2e2e9",
+            "primary-fixed": "#d8e2ff",
+            "on-secondary": "#f9f8ff",
+            "outline-variant": "#abb3b7",
+            "error-container": "#fe8983",
+            "tertiary-container": "#d3ceef",
+            "on-tertiary-fixed": "#34314b"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "2xl": "1rem",
+            "3xl": "1.5rem",
+            "full": "9999px"
+          },
+          "fontFamily": {
+            "headline": ["Manrope", "sans-serif"],
+            "body": ["Inter", "sans-serif"],
+            "label": ["Inter", "sans-serif"]
+          }
+        },
+      },
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+    }
+    .glass-effect {
+      background: rgba(248, 249, 250, 0.8);
+      backdrop-filter: blur(12px);
+    }
+    .primary-gradient {
+      background: linear-gradient(135deg, #005ac2 0%, #004fab 100%);
+    }
+    .ghost-border-focus:focus-within {
+      outline: 2px solid rgba(0, 90, 192, 0.4);
+      background-color: #ffffff;
+    }
+  </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-background text-on-background font-body min-h-screen flex flex-col">
+<!-- Top Navigation (Shell Invisible for Transactional Flow) -->
+<nav class="fixed top-0 w-full z-50 bg-white/80 backdrop-blur-xl border-b border-slate-200/20 shadow-sm flex justify-between items-center px-6 h-16">
+<div class="flex items-center gap-2">
+<span class="text-xl font-bold text-slate-900 font-headline tracking-tight">Executive Recruiter</span>
+</div>
+<div class="flex items-center gap-4">
+<button class="text-on-surface-variant hover:text-primary transition-colors text-sm font-medium">Exit Application</button>
+</div>
+</nav>
+<main class="flex-grow pt-24 pb-32 px-4 sm:px-6 lg:px-8 max-w-3xl mx-auto w-full">
+<!-- Progress Stepper -->
+<div class="mb-12">
+<div class="flex justify-between items-end mb-4">
+<div>
+<span class="text-primary font-bold font-headline text-sm tracking-wider uppercase">Step 1 of 4</span>
+<h1 class="text-3xl font-extrabold text-on-surface font-headline tracking-tight mt-1">Personal Information</h1>
+</div>
+<div class="hidden sm:block text-right">
+<span class="text-on-surface-variant text-sm font-medium">Next: Professional Background</span>
+</div>
+</div>
+<!-- Soft Progress Indicator -->
+<div class="flex gap-2 h-1.5 w-full">
+<div class="flex-1 bg-primary rounded-full"></div>
+<div class="flex-1 bg-primary-fixed-dim rounded-full"></div>
+<div class="flex-1 bg-primary-fixed-dim rounded-full"></div>
+<div class="flex-1 bg-primary-fixed-dim rounded-full"></div>
+</div>
+</div>
+<!-- Application Form Canvas -->
+<div class="space-y-10">
+<!-- Hero Card Section (Asymmetric Layout) -->
+<div class="grid grid-cols-1 md:grid-cols-12 gap-8 items-start">
+<div class="md:col-span-4">
+<div class="relative rounded-3xl overflow-hidden aspect-square shadow-xl">
+<img class="object-cover w-full h-full" data-alt="professional woman recruiter in a bright modern office setting with warm natural light smiling confidently" src="https://lh3.googleusercontent.com/aida-public/AB6AXuAHbUmSy7Upal4szaJMSUFRZZGEX8XBF8LDN00Oxp3IZ4OUD0lJI3B3LDnKkR454ZxMzTUpYSH4kfZ2S9fdl1Y6MZQbWCcoskpCoJ3yU3Y2uiGcIDIzST0OrgfZm0A85AYN264IHEGrG-rT3HtCNLhfvH_1OeGOljDlIWzJEwBa9rYno2XCZsfafAZTCES1acVsHfgwA3dTaD_WsAjdKpCgbk2io-EW5g21lY3yUigdZemcrEgdEierDDHGoxr-DHAdvp9mF2EJaQ"/>
+<div class="absolute inset-0 bg-gradient-to-t from-black/40 to-transparent"></div>
+<div class="absolute bottom-4 left-4 right-4">
+<p class="text-white text-xs font-semibold uppercase tracking-widest opacity-90">Personal Concierge</p>
+<p class="text-white text-sm font-medium">Let's start with the basics to build your profile.</p>
+</div>
+</div>
+</div>
+<div class="md:col-span-8 space-y-8">
+<!-- Form Fields -->
+<div class="space-y-6">
+<!-- Full Name Input -->
+<div class="group">
+<label class="block text-sm font-semibold text-on-surface-variant mb-2 ml-1" for="full_name">Full Name</label>
+<div class="relative bg-surface-container-low rounded-2xl transition-all duration-300 ghost-border-focus overflow-hidden">
+<div class="absolute inset-y-0 left-4 flex items-center pointer-events-none text-on-surface-variant/50">
+<span class="material-symbols-outlined">person</span>
+</div>
+<input class="w-full bg-transparent border-none py-5 pl-12 pr-6 text-on-surface font-medium placeholder:text-on-surface-variant/30 focus:ring-0 text-lg" id="full_name" name="full_name" placeholder="e.g. Alexander Sterling" type="text"/>
+</div>
+</div>
+<!-- Email Input -->
+<div class="group">
+<label class="block text-sm font-semibold text-on-surface-variant mb-2 ml-1" for="email">Email Address</label>
+<div class="relative bg-surface-container-low rounded-2xl transition-all duration-300 ghost-border-focus overflow-hidden">
+<div class="absolute inset-y-0 left-4 flex items-center pointer-events-none text-on-surface-variant/50">
+<span class="material-symbols-outlined">mail</span>
+</div>
+<input class="w-full bg-transparent border-none py-5 pl-12 pr-6 text-on-surface font-medium placeholder:text-on-surface-variant/30 focus:ring-0 text-lg" id="email" name="email" placeholder="alexander@prestige.com" type="email"/>
+</div>
+</div>
+<!-- Phone Number Input -->
+<div class="group">
+<label class="block text-sm font-semibold text-on-surface-variant mb-2 ml-1" for="phone">Phone Number</label>
+<div class="relative bg-surface-container-low rounded-2xl transition-all duration-300 ghost-border-focus overflow-hidden">
+<div class="absolute inset-y-0 left-4 flex items-center pointer-events-none text-on-surface-variant/50">
+<span class="material-symbols-outlined">call</span>
+</div>
+<input class="w-full bg-transparent border-none py-5 pl-12 pr-6 text-on-surface font-medium placeholder:text-on-surface-variant/30 focus:ring-0 text-lg" id="phone" name="phone" placeholder="+1 (555) 000-0000" type="tel"/>
+</div>
+</div>
+</div>
+<!-- Quick Tip Card (Tonal Layering) -->
+<div class="bg-surface-container-low rounded-3xl p-6 flex gap-4 items-start border border-white/50">
+<div class="bg-primary-container p-3 rounded-2xl">
+<span class="material-symbols-outlined text-on-primary-container">info</span>
+</div>
+<div>
+<h4 class="text-on-surface font-bold text-sm">Privacy Guaranteed</h4>
+<p class="text-on-surface-variant text-sm mt-1 leading-relaxed">Your data is encrypted and only shared with verified executive partners once you authorize specific applications.</p>
+</div>
+</div>
+</div>
+</div>
+</div>
+</main>
+<!-- Sticky Bottom Navigation Bar -->
+<footer class="fixed bottom-0 left-0 w-full z-50 glass-effect border-t border-slate-100/50 px-6 py-6 sm:py-8 shadow-[0_-4px_20px_rgba(0,90,194,0.05)]">
+<div class="max-w-3xl mx-auto flex items-center justify-between gap-6">
+<button class="hidden sm:flex items-center gap-2 text-on-surface-variant font-semibold px-4 py-2 hover:text-primary transition-all">
+<span class="material-symbols-outlined text-[20px]">arrow_back</span>
+<span>Back</span>
+</button>
+<div class="flex-grow sm:flex-grow-0 flex items-center gap-4 w-full sm:w-auto">
+<button class="flex-1 sm:flex-none primary-gradient text-on-primary font-bold py-4 px-12 rounded-2xl shadow-lg hover:shadow-primary/20 transition-all active:scale-[0.98] flex items-center justify-center gap-3 relative overflow-hidden group">
+<!-- Inner highlight for tactile feel -->
+<div class="absolute inset-0 border-t border-white/10 rounded-2xl pointer-events-none"></div>
+<span class="font-headline text-lg tracking-tight">Save &amp; Continue</span>
+<span class="material-symbols-outlined text-[20px]">arrow_forward</span>
+</button>
+</div>
+</div>
+</footer>
+<!-- Background Decorative Elements -->
+<div class="fixed top-0 right-0 -z-10 w-1/3 h-1/2 bg-primary/5 blur-[120px] rounded-full translate-x-1/2 -translate-y-1/4"></div>
+<div class="fixed bottom-0 left-0 -z-10 w-1/4 h-1/3 bg-tertiary/5 blur-[100px] rounded-full -translate-x-1/4 translate-y-1/4"></div>
+</body></html>

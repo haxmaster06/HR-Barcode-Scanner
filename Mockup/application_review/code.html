@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+
+<html class="light" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&amp;family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+      tailwind.config = {
+        darkMode: "class",
+        theme: {
+          extend: {
+            "colors": {
+                    "on-primary-container": "#004eaa",
+                    "inverse-surface": "#0c0f10",
+                    "secondary-dim": "#515359",
+                    "on-tertiary-container": "#47445f",
+                    "tertiary": "#5f5c78",
+                    "on-secondary-fixed-variant": "#5a5b61",
+                    "on-tertiary": "#fcf7ff",
+                    "surface-container-highest": "#dbe4e7",
+                    "surface-container": "#eaeff1",
+                    "tertiary-dim": "#53506b",
+                    "surface-container-low": "#f1f4f6",
+                    "error": "#9f403d",
+                    "secondary-fixed-dim": "#d4d4db",
+                    "outline": "#737c7f",
+                    "primary-dim": "#004fab",
+                    "inverse-primary": "#4d8eff",
+                    "on-tertiary-fixed-variant": "#504e69",
+                    "tertiary-fixed-dim": "#c5c0e0",
+                    "primary-fixed-dim": "#c3d4ff",
+                    "on-primary": "#f7f7ff",
+                    "on-primary-fixed-variant": "#0057bd",
+                    "secondary-fixed": "#e2e2e9",
+                    "on-background": "#2b3437",
+                    "on-tertiary-fixed": "#34314b",
+                    "on-error-container": "#752121",
+                    "surface-container-high": "#e2e9ec",
+                    "primary": "#005ac2",
+                    "inverse-on-surface": "#9b9d9e",
+                    "on-primary-fixed": "#003c86",
+                    "surface-variant": "#dbe4e7",
+                    "surface-bright": "#f8f9fa",
+                    "surface-tint": "#005ac2",
+                    "on-surface": "#2b3437",
+                    "on-error": "#fff7f6",
+                    "secondary": "#5e5f65",
+                    "on-secondary-container": "#505157",
+                    "error-dim": "#4e0309",
+                    "surface-container-lowest": "#ffffff",
+                    "background": "#f8f9fa",
+                    "surface": "#f8f9fa",
+                    "on-secondary-fixed": "#3e3f45",
+                    "secondary-container": "#e2e2e9",
+                    "primary-fixed": "#d8e2ff",
+                    "on-secondary": "#f9f8ff",
+                    "outline-variant": "#abb3b7",
+                    "error-container": "#fe8983"
+            },
+            "borderRadius": {
+                    "DEFAULT": "0.25rem",
+                    "lg": "0.5rem",
+                    "xl": "0.75rem",
+                    "full": "9999px"
+            },
+            "fontFamily": {
+                    "headline": ["Manrope"],
+                    "body": ["Inter"],
+                    "label": ["Inter"]
+            }
+          },
+        },
+      }
+    </script>
+<style>
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+        }
+        .signature-gradient {
+            background: linear-gradient(135deg, #005ac2 0%, #004fab 100%);
+        }
+        .glass-panel {
+            background: rgba(248, 249, 250, 0.8);
+            backdrop-filter: blur(12px);
+        }
+        .ambient-shadow {
+            box-shadow: 0 4px 20px rgba(0, 90, 194, 0.04), 0 12px 40px rgba(43, 52, 55, 0.06);
+        }
+    </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-surface font-body text-on-surface min-h-screen">
+<!-- TopNavBar (Fixed) -->
+<header class="fixed top-0 w-full z-50 bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl border-b border-slate-200/20 dark:border-slate-800/20 shadow-sm flex justify-between items-center px-6 h-16 w-full">
+<div class="flex items-center gap-3">
+<span class="text-xl font-bold text-slate-900 dark:text-white font-headline tracking-tight">Executive Recruiter</span>
+</div>
+<div class="hidden md:flex gap-8 items-center">
+<a class="font-['Manrope'] font-semibold tracking-tight text-slate-500 dark:text-slate-400 hover:text-blue-500 transition-colors" href="#">Dashboard</a>
+<a class="font-['Manrope'] font-semibold tracking-tight text-blue-600 dark:text-blue-400 border-b-2 border-blue-600 pb-1 hover:text-blue-500 transition-colors" href="#">Campaigns</a>
+<a class="font-['Manrope'] font-semibold tracking-tight text-slate-500 dark:text-slate-400 hover:text-blue-500 transition-colors" href="#">Applicants</a>
+</div>
+<div class="flex items-center gap-4">
+<button class="material-symbols-outlined text-on-surface-variant hover:text-primary transition-colors">notifications</button>
+<button class="material-symbols-outlined text-on-surface-variant hover:text-primary transition-colors">settings</button>
+<div class="w-8 h-8 rounded-full overflow-hidden bg-surface-container">
+<img alt="HR Manager Profile" data-alt="professional corporate headshot of a middle-aged male executive recruiter with a friendly and authoritative expression" src="https://lh3.googleusercontent.com/aida-public/AB6AXuBQj4lsHPE8pgGiC1jkyOuPmo32z52DnDpJzmRsvvoIQcqBgE6xtAvJgs7iCSOtCG0bLoR40gdwwycSbi2d59GAiuchUStS1Q9lf2j4ILAwo-R2pXd2fDA6R-E_rmtUFG8Oc65KtvXwWBJpZdCOkGVqejDGM6nISKRZOlA-UvpNyt_L6OY4JE1UvH0o5RkgpGFJlWskuWQZKC3sLJxzgMiHYeZ830l19OzhQVrV912DNAEArvtjxdQwZR-xJ-QHrNlUdTODfY1hJA"/>
+</div>
+</div>
+</header>
+<main class="pt-24 pb-32 px-4 md:px-8 max-w-5xl mx-auto">
+<!-- Progress Stepper -->
+<div class="mb-12">
+<div class="flex justify-between items-end mb-6">
+<div>
+<h1 class="font-headline text-3xl font-extrabold tracking-tight text-on-surface">Review Application</h1>
+<p class="text-on-surface-variant mt-1">Final step: Please confirm your details before submission.</p>
+</div>
+<div class="text-right">
+<span class="text-sm font-label font-semibold text-primary uppercase tracking-widest">Step 4 of 4</span>
+<p class="text-xs text-on-surface-variant font-medium mt-1">Final Review</p>
+</div>
+</div>
+<!-- Soft Progress Stepper -->
+<div class="flex gap-2 h-1.5 w-full bg-surface-container rounded-full overflow-hidden">
+<div class="h-full bg-primary flex-1"></div>
+<div class="h-full bg-primary flex-1"></div>
+<div class="h-full bg-primary flex-1"></div>
+<div class="h-full bg-primary flex-1"></div>
+</div>
+</div>
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-8 items-start">
+<!-- Review Content: Left Column -->
+<div class="lg:col-span-2 space-y-8">
+<!-- Section: Personal Information -->
+<div class="bg-surface-container-lowest p-8 rounded-xl ambient-shadow">
+<div class="flex justify-between items-center mb-6">
+<h2 class="font-headline text-xl font-bold flex items-center gap-2">
+<span class="material-symbols-outlined text-primary">person</span>
+                            Personal Information
+                        </h2>
+<button class="text-primary text-sm font-semibold hover:underline">Edit</button>
+</div>
+<div class="grid grid-cols-1 sm:grid-cols-2 gap-y-6 gap-x-8">
+<div>
+<p class="text-xs font-label uppercase tracking-wider text-on-surface-variant mb-1">Full Name</p>
+<p class="font-medium text-on-surface">Alexander Sterling</p>
+</div>
+<div>
+<p class="text-xs font-label uppercase tracking-wider text-on-surface-variant mb-1">Email Address</p>
+<p class="font-medium text-on-surface">a.sterling@example.com</p>
+</div>
+<div>
+<p class="text-xs font-label uppercase tracking-wider text-on-surface-variant mb-1">Phone Number</p>
+<p class="font-medium text-on-surface">+1 (555) 012-3456</p>
+</div>
+<div>
+<p class="text-xs font-label uppercase tracking-wider text-on-surface-variant mb-1">Current Location</p>
+<p class="font-medium text-on-surface">London, United Kingdom</p>
+</div>
+</div>
+</div>
+<!-- Section: Professional Background -->
+<div class="bg-surface-container-lowest p-8 rounded-xl ambient-shadow">
+<div class="flex justify-between items-center mb-6">
+<h2 class="font-headline text-xl font-bold flex items-center gap-2">
+<span class="material-symbols-outlined text-primary">work</span>
+                            Professional Background
+                        </h2>
+<button class="text-primary text-sm font-semibold hover:underline">Edit</button>
+</div>
+<div class="space-y-6">
+<div>
+<p class="text-xs font-label uppercase tracking-wider text-on-surface-variant mb-1">Current Role</p>
+<p class="font-medium text-on-surface">Senior Project Manager at Global Tech Corp</p>
+</div>
+<div class="grid grid-cols-1 sm:grid-cols-2 gap-y-6 gap-x-8">
+<div>
+<p class="text-xs font-label uppercase tracking-wider text-on-surface-variant mb-1">Years of Experience</p>
+<p class="font-medium text-on-surface">12 Years</p>
+</div>
+<div>
+<p class="text-xs font-label uppercase tracking-wider text-on-surface-variant mb-1">Target Salary Range</p>
+<p class="font-medium text-on-surface">£120,000 - £140,000</p>
+</div>
+</div>
+<div>
+<p class="text-xs font-label uppercase tracking-wider text-on-surface-variant mb-1">Core Expertise</p>
+<div class="flex flex-wrap gap-2 mt-2">
+<span class="px-3 py-1 bg-tertiary-container text-on-tertiary-container text-xs font-bold rounded-full">Strategic Planning</span>
+<span class="px-3 py-1 bg-tertiary-container text-on-tertiary-container text-xs font-bold rounded-full">Stakeholder Mgmt</span>
+<span class="px-3 py-1 bg-tertiary-container text-on-tertiary-container text-xs font-bold rounded-full">Agile Methodologies</span>
+</div>
+</div>
+</div>
+</div>
+<!-- Section: Questionaire Summary -->
+<div class="bg-surface-container-lowest p-8 rounded-xl ambient-shadow">
+<div class="flex justify-between items-center mb-6">
+<h2 class="font-headline text-xl font-bold flex items-center gap-2">
+<span class="material-symbols-outlined text-primary">quiz</span>
+                            Assessment Questions
+                        </h2>
+<button class="text-primary text-sm font-semibold hover:underline">Edit</button>
+</div>
+<div class="space-y-8">
+<div class="bg-surface-container-low p-4 rounded-lg">
+<p class="text-sm font-bold text-on-surface mb-2">What is your approach to managing high-stakes conflicts within a team?</p>
+<p class="text-sm text-on-surface-variant leading-relaxed">"I prioritize transparent communication and objective-led mediation. By aligning individual motivations with organizational goals, I've successfully resolved department-wide stalls by implementing a structured feedback loop that encourages early conflict identification."</p>
+</div>
+<div class="bg-surface-container-low p-4 rounded-lg">
+<p class="text-sm font-bold text-on-surface mb-2">Describe a time you lead a significant transformation project.</p>
+<p class="text-sm text-on-surface-variant leading-relaxed">"Directed the digital migration for a legacy retail firm, resulting in a 40% increase in operational efficiency. Managed a cross-functional team of 30 across 3 time zones."</p>
+</div>
+</div>
+</div>
+</div>
+<!-- Side Card: Right Column (Metadata) -->
+<div class="space-y-6">
+<div class="bg-white p-6 rounded-xl ambient-shadow border-t-4 border-primary">
+<h3 class="font-headline font-bold text-lg mb-4">Application Summary</h3>
+<div class="space-y-4">
+<div class="flex justify-between text-sm">
+<span class="text-on-surface-variant">Position</span>
+<span class="font-semibold text-on-surface">Director of Ops</span>
+</div>
+<div class="flex justify-between text-sm">
+<span class="text-on-surface-variant">Campaign ID</span>
+<span class="font-semibold text-on-surface">#EXEC-4492</span>
+</div>
+<div class="flex justify-between text-sm">
+<span class="text-on-surface-variant">Documents</span>
+<span class="font-semibold text-on-surface">Resume, Portfolio</span>
+</div>
+<hr class="border-surface-container"/>
+<div class="flex items-center gap-3 p-3 bg-primary-container/30 rounded-lg">
+<span class="material-symbols-outlined text-primary text-xl">verified</span>
+<div>
+<p class="text-xs font-bold text-primary uppercase tracking-tighter">Profile Match</p>
+<p class="text-sm font-extrabold text-on-primary-container">94% High Affinity</p>
+</div>
+</div>
+</div>
+</div>
+<!-- Information Card -->
+<div class="bg-surface-container-high p-6 rounded-xl">
+<p class="text-xs text-on-surface-variant leading-relaxed">
+                        By submitting this application, you confirm that all provided information is accurate. Your data will be processed in accordance with our <strong>Executive Privacy Policy</strong> and shared with the hiring panel for the "Director of Operations" campaign.
+                    </p>
+</div>
+</div>
+</div>
+</main>
+<!-- Sticky Bottom Submit Button -->
+<footer class="fixed bottom-0 left-0 w-full bg-white/90 dark:bg-slate-900/90 backdrop-blur-lg border-t border-slate-100 dark:border-slate-800 z-40 px-6 py-4">
+<div class="max-w-5xl mx-auto flex items-center justify-between">
+<button class="flex items-center gap-2 text-on-surface-variant font-semibold hover:text-primary transition-colors px-4 py-2">
+<span class="material-symbols-outlined">arrow_back</span>
+                Back to Questions
+            </button>
+<div class="flex items-center gap-4">
+<p class="hidden md:block text-xs text-on-surface-variant max-w-[200px] text-right">Review all fields before the final submission</p>
+<button class="signature-gradient text-on-primary font-headline font-bold py-4 px-10 rounded-lg shadow-lg hover:shadow-primary/20 hover:scale-[1.02] active:scale-95 transition-all flex items-center gap-2">
+                    Submit Application
+                    <span class="material-symbols-outlined text-xl">send</span>
+</button>
+</div>
+</div>
+</footer>
+<!-- BottomNavBar (Mobile Only) -->
+<nav class="md:hidden fixed bottom-0 left-0 w-full z-50 bg-white/90 dark:bg-slate-900/90 backdrop-blur-lg flex justify-around items-center px-4 pt-2 pb-6 rounded-t-3xl border-t border-slate-100 dark:border-slate-800 shadow-[0_-4px_20px_rgba(0,90,194,0.05)]">
+<div class="flex flex-col items-center justify-center text-slate-400 dark:text-slate-500">
+<span class="material-symbols-outlined">home</span>
+<span class="font-['Inter'] text-[11px] uppercase tracking-wider">Home</span>
+</div>
+<div class="flex flex-col items-center justify-center bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 rounded-2xl px-5 py-2">
+<span class="material-symbols-outlined">ads_click</span>
+<span class="font-['Inter'] text-[11px] uppercase tracking-wider">My Status</span>
+</div>
+<div class="flex flex-col items-center justify-center text-slate-400 dark:text-slate-500">
+<span class="material-symbols-outlined">chat</span>
+<span class="font-['Inter'] text-[11px] uppercase tracking-wider">Messages</span>
+</div>
+<div class="flex flex-col items-center justify-center text-slate-400 dark:text-slate-500">
+<span class="material-symbols-outlined">person</span>
+<span class="font-['Inter'] text-[11px] uppercase tracking-wider">Profile</span>
+</div>
+</nav>
+</body></html>

@@ -1,0 +1,1352 @@
+'use client';
+
+import { useState, useEffect, useRef, useCallback, Suspense } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { getApplicantsChannel } from '@/lib/echo';
+
+interface Applicant {
+  id: number;
+  name: string;
+  email: string;
+  phone: string;
+  score: number;
+  status: string;
+  campaign?: {
+    title: string;
+    priority?: string;
+  };
+  metadata?: {
+    education: string;
+    experience_years: string;
+    skills: string[];
+    integrity_warnings: number;
+    score_breakdown: {
+      education: number;
+      experience: number;
+      skills: number;
+      dynamic_questions: number;
+    }
+  };
+  executive_summary?: string;
+  avatar?: string;
+  current_job_title?: string;
+  education?: string;
+  experience_years?: string;
+  skills?: string | string[];
+  position_target?: string;
+  address?: string;
+  birth_place?: string;
+  birth_date?: string;
+  graduation_major?: string;
+  photo_ktp?: string;
+  photo_self?: string;
+  document_cv?: string;
+  document_ijazah?: string;
+  document_sertifikat?: string[];
+  answers?: {
+    id: number;
+    answer: string;
+    score: number;
+    question?: {
+      question: string;
+      type: string;
+      parent_id?: number | null;
+    };
+  }[];
+}
+
+function PelamarContent() {
+  const searchParams = useSearchParams();
+  const initialSearch = searchParams?.get('search') || '';
+  const initialCampaign = searchParams?.get('campaign') || 'Semua Posisi';
+  const [searchQuery, setSearchQuery] = useState(initialSearch);
+  const [scoreFilter, setScoreFilter] = useState('Semua Skor');
+  const [expFilter, setExpFilter] = useState('Semua Pengalaman');
+  const [campaignFilter, setCampaignFilter] = useState(initialCampaign);
+  const [priorityFilter, setPriorityFilter] = useState('Semua Prioritas');
+  
+  const [applicants, setApplicants] = useState<Applicant[]>([]);
+  const [filteredApplicants, setFilteredApplicants] = useState<Applicant[]>([]);
+  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 10;
+  
+  const [isAnswersModalOpen, setIsAnswersModalOpen] = useState(false);
+  const [isBiodataModalOpen, setIsBiodataModalOpen] = useState(false);
+  const [lightboxImage, setLightboxImage] = useState<string | null>(null);
+  const [barAnimation, setBarAnimation] = useState(false);
+  const [statusUpdating, setStatusUpdating] = useState<string | null>(null);
+  const [statusToast, setStatusToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
+  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  const [editForm, setEditForm] = useState<Record<string, string>>({});
+  const [editSaving, setEditSaving] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
+  const [bulkDeleting, setBulkDeleting] = useState(false);
+  const printRef = useRef<HTMLDivElement>(null);
+
+  // Sorting state
+  const [sortColumn, setSortColumn] = useState<'name' | 'email' | 'score' | 'status' | null>(null);
+  const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('desc');
+
+  const handleSort = (column: 'name' | 'email' | 'score' | 'status') => {
+    if (sortColumn === column) {
+      setSortDirection(prev => prev === 'asc' ? 'desc' : 'asc');
+    } else {
+      setSortColumn(column);
+      setSortDirection(column === 'score' ? 'desc' : 'asc');
+    }
+  };
+
+  const SortIcon = ({ column }: { column: string }) => {
+    if (sortColumn !== column) return <span className="material-symbols-outlined text-[14px] text-outline-variant/30 group-hover:text-primary/40 transition-colors">unfold_more</span>;
+    return <span className={`material-symbols-outlined text-[14px] text-primary transition-transform ${sortDirection === 'desc' ? 'rotate-180' : ''}`}>arrow_upward</span>;
+  };
+
+  // Auto-dismiss toast
+  useEffect(() => {
+    if (statusToast) {
+      const t = setTimeout(() => setStatusToast(null), 3000);
+      return () => clearTimeout(t);
+    }
+  }, [statusToast]);
+
+  const selectedApplicant = applicants.find(a => a.id === selectedId) || null;
+
+  // React to URL Search Param changes (from TopNav or Dashboard Links)
+  useEffect(() => {
+    const q = searchParams?.get('search');
+    if (q !== null && q !== undefined) setSearchQuery(q);
+    
+    const c = searchParams?.get('campaign');
+    if (c !== null && c !== undefined) setCampaignFilter(c);
+
+    const targetId = searchParams?.get('id');
+    if (targetId) {
+      setSelectedId(parseInt(targetId, 10));
+      setIsBiodataModalOpen(true);
+    }
+  }, [searchParams]);
+
+
+  // Trigger animation when selection changes
+  useEffect(() => {
+    setBarAnimation(false);
+    const timer = setTimeout(() => setBarAnimation(true), 100);
+    return () => clearTimeout(timer);
+  }, [selectedId]);
+
+  useEffect(() => {
+    fetchApplicants();
+  }, []);
+
+  // Realtime: listen for new applicants via Reverb WebSocket
+  useEffect(() => {
+    const channel = getApplicantsChannel();
+    if (!channel) return;
+
+    const handleApplicantApplied = (data: any) => {
+      if (data?.applicant) {
+        const newApplicant: Applicant = { ...data.applicant };
+        setApplicants(prev => {
+          // avoid duplicate
+          if (prev.some(a => a.id === newApplicant.id)) return prev;
+          return [newApplicant, ...prev];
+        });
+      }
+    };
+
+    channel.on('applicant.applied', handleApplicantApplied);
+
+    return () => {
+      channel?.subscription?.unbind('applicant.applied', handleApplicantApplied);
+    };
+  }, []);
+
+  async function fetchApplicants() {
+    try {
+      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:7100'}/api/applicants`, {
+        headers: { 'Accept': 'application/json' }
+      });
+      const result = await response.json();
+      const mapped = (result.data || []).map((app: any) => ({
+        ...app,
+      }));
+      setApplicants(mapped);
+      setFilteredApplicants(mapped);
+      if (mapped.length > 0) {
+        const focusId = searchParams?.get('focus');
+        if (focusId) {
+          const parsedFocus = parseInt(focusId, 10);
+          const exists = mapped.some((m: any) => m.id === parsedFocus);
+          setSelectedId(exists ? parsedFocus : mapped[0].id);
+        } else {
+          setSelectedId(mapped[0].id);
+        }
+      }
+    } catch (error) {
+      console.error('Gagal mengambil data pelamar:', error);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  // Get unique campaigns for filter dropdown
+  const uniqueCampaigns = Array.from(new Set(applicants.map(a => a.campaign?.title || 'General')));
+
+  // Auto-filtering effect
+  useEffect(() => {
+    let filtered = [...applicants];
+    
+    // Check Search Box
+    if (searchQuery.trim() !== '') {
+      const lowerQ = searchQuery.toLowerCase();
+      filtered = filtered.filter(a => 
+        a.name.toLowerCase().includes(lowerQ) || 
+        a.email.toLowerCase().includes(lowerQ) ||
+        (a.campaign?.title || '').toLowerCase().includes(lowerQ)
+      );
+    }
+
+    // Campaign Filter
+    if (campaignFilter !== 'Semua Posisi') {
+      filtered = filtered.filter(a => (a.campaign?.title || 'General') === campaignFilter);
+    }
+
+    // Priority Filter
+    if (priorityFilter !== 'Semua Prioritas') {
+      const pMap: Record<string, string> = {
+        'Tinggi': 'high',
+        'Sedang': 'medium',
+        'Rendah': 'low'
+      };
+      const filterVal = pMap[priorityFilter];
+      filtered = filtered.filter(a => (a.campaign?.priority || 'medium') === filterVal);
+    }
+
+    // Score Filter
+    if (scoreFilter === '80% - 100%') filtered = filtered.filter(a => a.score >= 80);
+    else if (scoreFilter === '60% - 79%') filtered = filtered.filter(a => a.score >= 60 && a.score < 80);
+    else if (scoreFilter === '< 60%') filtered = filtered.filter(a => a.score < 60);
+
+    // Experience Filter
+    if (expFilter !== 'Semua Pengalaman') {
+      filtered = filtered.filter(a => {
+        const expRaw = String(a.experience_years || a.metadata?.experience_years || '').toLowerCase();
+        let expNum = -1;
+        
+        // Handle various formats: "3", "3-5", "fresh-graduate", "0-2"
+        const parsed = parseInt(expRaw);
+        if (!isNaN(parsed)) {
+          expNum = parsed;
+        } else if (expRaw.includes('fresh') || expRaw.includes('0-2')) {
+          expNum = 0;
+        } else if (expRaw.includes('3-5')) {
+          expNum = 4;
+        } else if (expRaw.includes('6-10') || expRaw.includes('5+') || expRaw.includes('10+')) {
+          expNum = 8;
+        }
+
+        if (expFilter === '5+ Tahun') return expNum >= 5;
+        if (expFilter === '2-5 Tahun') return expNum >= 2 && expNum < 5;
+        if (expFilter === 'Lulusan Baru') return expNum < 2;
+        return true;
+      });
+    }
+
+    // Sorting
+    if (sortColumn) {
+      filtered.sort((a, b) => {
+        let valA: string | number = '';
+        let valB: string | number = '';
+        switch (sortColumn) {
+          case 'name':
+            valA = (a.name || '').toLowerCase();
+            valB = (b.name || '').toLowerCase();
+            break;
+          case 'email':
+            valA = (a.email || '').toLowerCase();
+            valB = (b.email || '').toLowerCase();
+            break;
+          case 'score':
+            valA = a.score ?? 0;
+            valB = b.score ?? 0;
+            break;
+          case 'status':
+            valA = (a.status || '').toLowerCase();
+            valB = (b.status || '').toLowerCase();
+            break;
+        }
+        if (valA < valB) return sortDirection === 'asc' ? -1 : 1;
+        if (valA > valB) return sortDirection === 'asc' ? 1 : -1;
+        return 0;
+      });
+    }
+
+    setFilteredApplicants(filtered);
+  }, [searchQuery, scoreFilter, expFilter, campaignFilter, priorityFilter, applicants, sortColumn, sortDirection]);
+
+  const getInitials = (name: string) => {
+    return name ? name.split(' ').map(n => n[0]).join('').toUpperCase().substring(0, 2) : 'XX';
+  };
+
+  // Format ISO date to readable Indonesian format
+  const formatDate = (dateStr: string | undefined | null): string => {
+    if (!dateStr || dateStr === '-') return '-';
+    try {
+      const d = new Date(dateStr);
+      if (isNaN(d.getTime())) return dateStr;
+      return d.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+    } catch { return dateStr; }
+  };
+
+  // Pagination
+  const totalPages = Math.ceil(filteredApplicants.length / itemsPerPage);
+  const paginatedApplicants = filteredApplicants.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
+
+  // Reset page when filters change
+  useEffect(() => { setCurrentPage(1); }, [searchQuery, scoreFilter, expFilter, campaignFilter, priorityFilter]);
+
+  // Safe fallback for skills
+  const getDerivedSkills = (app: Applicant) => {
+    // 1. Check if skills exist in metadata JSON
+    if (app.metadata?.skills && Array.isArray(app.metadata.skills)) return app.metadata.skills;
+    
+    // 2. Check if skills exist in the main database column (usually as a JSON string)
+    if (app.skills) {
+      try {
+        const parsed = typeof app.skills === 'string' ? JSON.parse(app.skills) : app.skills;
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      } catch (e) {
+        // If it's a comma-separated string instead of JSON
+        if (typeof app.skills === 'string' && app.skills.includes(',')) {
+          return app.skills.split(',').map(s => s.trim());
+        }
+      }
+    }
+    
+    // 3. Fallback: extract broad generic/manufacturing keywords from dynamic_answers and text data
+    const keywords = [
+      'Management', 'Communication', 'Leadership', 'Quality Control', 'GMP', 'HACCP', 
+      'Data Analysis', 'Administration', 'Operations', 'Finance', 'Engineering', 
+      'Maintenance', 'Marketing', 'Sales', 'Logistik', 'Produksi'
+    ];
+    const derived: string[] = [];
+    
+    const allText = JSON.stringify(app.answers || {}).toLowerCase() + 
+                    (app.current_job_title || '').toLowerCase();
+
+    keywords.forEach(k => {
+      if (allText.includes(k.toLowerCase())) derived.push(k);
+    });
+    
+    return derived.length > 0 ? derived : ['General Profiling'];
+  };
+
+  if (loading) {
+    return (
+      <div className="pt-4 flex flex-col gap-8 lg:flex-row animate-pulse">
+        <section className="flex-1 space-y-6">
+          <div className="h-20 bg-surface-container-high rounded-2xl w-full"></div>
+          <div className="grid gap-4">
+            {[...Array(5)].map((_, i) => (
+              <div key={i} className="h-24 bg-surface-container-low rounded-xl w-full"></div>
+            ))}
+          </div>
+        </section>
+        <aside className="w-full lg:w-[400px]">
+          <div className="h-[600px] bg-surface-container-low rounded-3xl w-full"></div>
+        </aside>
+      </div>
+    );
+  }
+
+  // Helper: Status badge styling
+  const getStatusBadge = (status: string) => {
+    const s = (status || '').toLowerCase();
+    if (s.includes('review') || s.includes('diterima') || s.includes('accepted'))
+      return { bg: 'bg-emerald-50', text: 'text-emerald-700', dot: 'bg-emerald-500', border: 'border-emerald-200' };
+    if (s.includes('shortlist') || s.includes('interview'))
+      return { bg: 'bg-blue-50', text: 'text-blue-700', dot: 'bg-blue-500', border: 'border-blue-200' };
+    if (s.includes('pending') || s.includes('menunggu'))
+      return { bg: 'bg-amber-50', text: 'text-amber-700', dot: 'bg-amber-500', border: 'border-amber-200' };
+    if (s.includes('reject') || s.includes('ditolak') || s.includes('gagal'))
+      return { bg: 'bg-red-50', text: 'text-red-600', dot: 'bg-red-500', border: 'border-red-200' };
+    if (s.includes('new') || s.includes('baru') || s.includes('submitted'))
+      return { bg: 'bg-violet-50', text: 'text-violet-700', dot: 'bg-violet-500', border: 'border-violet-200' };
+    return { bg: 'bg-slate-50', text: 'text-slate-600', dot: 'bg-slate-400', border: 'border-slate-200' };
+  };
+
+  // Helper: Score color gradient
+  const getScoreColor = (score: number) => {
+    if (score >= 80) return { bg: 'bg-emerald-50', text: 'text-emerald-700', border: 'border-emerald-200', ring: 'ring-emerald-500' };
+    if (score >= 60) return { bg: 'bg-blue-50', text: 'text-blue-700', border: 'border-blue-200', ring: 'ring-blue-500' };
+    if (score >= 40) return { bg: 'bg-amber-50', text: 'text-amber-700', border: 'border-amber-200', ring: 'ring-amber-500' };
+    return { bg: 'bg-red-50', text: 'text-red-600', border: 'border-red-200', ring: 'ring-red-500' };
+  };
+
+  return (
+    <main className="min-h-screen">
+
+      {/* Dynamic Styling for Print & Transitions */}
+      <style jsx global>{`
+        @media print {
+          body { background: white !important; }
+          .no-print { display: none !important; }
+          .print-break-avoid { break-inside: avoid !important; }
+          @page { size: auto; margin: 15mm; }
+          header, nav, aside:not(.print-only) { display: none !important; }
+        }
+        .scale-up-center {
+          animation: scale-up-center 0.4s cubic-bezier(0.390, 0.575, 0.565, 1.000) both;
+        }
+        @keyframes scale-up-center {
+          0% { transform: scale(0.95); opacity: 0; }
+          100% { transform: scale(1); opacity: 1; }
+        }
+        @keyframes bar-fill {
+          from { width: 0%; }
+        }
+        .bar-animate {
+          animation: bar-fill 1.2s cubic-bezier(0.23, 1, 0.32, 1) forwards;
+        }
+        @keyframes score-pop {
+          0% { transform: scale(0.6); opacity: 0; }
+          60% { transform: scale(1.08); }
+          100% { transform: scale(1); opacity: 1; }
+        }
+        .score-pop { animation: score-pop 0.6s cubic-bezier(0.23, 1, 0.32, 1) both; }
+      `}</style>
+
+      {!isBiodataModalOpen ? (
+        <div className="pt-4 flex flex-col gap-6 lg:flex-row animate-in fade-in duration-500">
+          {/* Main List Section */}
+          <section className="flex-1 space-y-5 overflow-hidden min-w-0">
+            
+            {/* Stats Header Bar */}
+            <div className="flex items-center gap-3 no-print">
+              <div className="flex items-center gap-2 bg-primary/5 border border-primary/10 rounded-xl px-4 py-2.5">
+                <span className="material-symbols-outlined text-primary text-[20px]">group</span>
+                <div>
+                  <p className="text-[9px] font-bold text-primary/60 uppercase tracking-widest leading-none">Total Pelamar</p>
+                  <p className="text-lg font-black text-primary leading-tight">{filteredApplicants.length}</p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2 bg-emerald-50 border border-emerald-100 rounded-xl px-4 py-2.5">
+                <span className="material-symbols-outlined text-emerald-600 text-[20px]">trending_up</span>
+                <div>
+                  <p className="text-[9px] font-bold text-emerald-600/60 uppercase tracking-widest leading-none">Rata-rata Skor</p>
+                  <p className="text-lg font-black text-emerald-700 leading-tight">
+                    {filteredApplicants.length > 0 ? Math.round(filteredApplicants.reduce((a, b) => a + b.score, 0) / filteredApplicants.length) : 0}%
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2 bg-violet-50 border border-violet-100 rounded-xl px-4 py-2.5">
+                <span className="material-symbols-outlined text-violet-600 text-[20px]">workspace_premium</span>
+                <div>
+                  <p className="text-[9px] font-bold text-violet-600/60 uppercase tracking-widest leading-none">Skor Tinggi</p>
+                  <p className="text-lg font-black text-violet-700 leading-tight">
+                    {filteredApplicants.filter(a => a.score >= 80).length}
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* Filter Strip */}
+            <div className="flex flex-wrap items-center gap-4 bg-surface-container-lowest p-5 rounded-2xl ambient-shadow border border-outline-variant/15 no-print">
+              <div className="flex-1 min-w-[200px]">
+                <label className="block text-[9px] font-bold uppercase tracking-widest text-outline-variant mb-1 ml-1">Pencarian</label>
+                <div className="relative">
+                  <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-outline-variant/50 text-[18px]">search</span>
+                  <input 
+                    type="text" 
+                    placeholder="Cari nama, email, atau posisi..." 
+                    value={searchQuery}
+                    onChange={e => setSearchQuery(e.target.value)}
+                    className="w-full bg-surface-container-low border border-outline-variant/10 rounded-xl text-sm py-2.5 pl-10 pr-3 focus:ring-2 focus:ring-primary/20 focus:border-primary/30 transition-all placeholder:text-outline-variant/40"
+                  />
+                </div>
+              </div>
+              <div className="flex-1 min-w-[150px]">
+                <label className="block text-[9px] font-bold uppercase tracking-widest text-outline-variant mb-1 ml-1">Posisi</label>
+                <select value={campaignFilter} onChange={e => setCampaignFilter(e.target.value)} 
+                  className="w-full bg-surface-container-low border border-outline-variant/10 rounded-xl text-sm px-3 py-2.5 focus:ring-2 focus:ring-primary/20 transition-all">
+                  <option>Semua Posisi</option>
+                  {uniqueCampaigns.map(c => (<option key={c}>{c}</option>))}
+                </select>
+              </div>
+              <div className="flex-1 min-w-[130px]">
+                <label className="block text-[9px] font-bold uppercase tracking-widest text-outline-variant mb-1 ml-1">Skor</label>
+                <select value={scoreFilter} onChange={e => setScoreFilter(e.target.value)} 
+                  className="w-full bg-surface-container-low border border-outline-variant/10 rounded-xl text-sm px-3 py-2.5 focus:ring-2 focus:ring-primary/20 transition-all">
+                  <option>Semua Skor</option>
+                  <option>80% - 100%</option>
+                  <option>60% - 79%</option>
+                  <option>&lt; 60%</option>
+                </select>
+              </div>
+              <div className="flex-1 min-w-[130px]">
+                <label className="block text-[9px] font-bold uppercase tracking-widest text-outline-variant mb-1 ml-1">Prioritas</label>
+                <select value={priorityFilter} onChange={e => setPriorityFilter(e.target.value)} 
+                  className="w-full bg-surface-container-low border border-outline-variant/10 rounded-xl text-sm px-3 py-2.5 focus:ring-2 focus:ring-primary/20 transition-all">
+                  <option>Semua Prioritas</option>
+                  <option>Tinggi</option>
+                  <option>Sedang</option>
+                  <option>Rendah</option>
+                </select>
+              </div>
+              <div className="flex-1 min-w-[150px]">
+                <label className="block text-[9px] font-bold uppercase tracking-widest text-outline-variant mb-1 ml-1">Pengalaman</label>
+                <select value={expFilter} onChange={e => setExpFilter(e.target.value)} 
+                  className="w-full bg-surface-container-low border border-outline-variant/10 rounded-xl text-sm px-3 py-2.5 focus:ring-2 focus:ring-primary/20 transition-all">
+                  <option>Semua Pengalaman</option>
+                  <option>5+ Tahun</option>
+                  <option>2-5 Tahun</option>
+                  <option>Lulusan Baru</option>
+                </select>
+              </div>
+            </div>
+
+            {/* Applicants Table */}
+            <div className="bg-surface-container-lowest rounded-2xl ambient-shadow border border-outline-variant/15 flex flex-col max-h-[800px] h-[calc(100vh-16rem)]">
+              {/* Sticky Header */}
+              <div className="grid grid-cols-12 px-6 py-3 bg-surface-container-lowest/95 backdrop-blur-md border-b border-primary/10 items-center sticky top-0 z-20">
+                <div className="col-span-1 flex items-center justify-center">
+                  <input
+                    type="checkbox"
+                    checked={paginatedApplicants.length > 0 && paginatedApplicants.every(a => selectedIds.has(a.id))}
+                    onChange={(e) => {
+                      setSelectedIds(prev => {
+                        const next = new Set(prev);
+                        paginatedApplicants.forEach(a => e.target.checked ? next.add(a.id) : next.delete(a.id));
+                        return next;
+                      });
+                    }}
+                    className="w-3.5 h-3.5 rounded accent-primary cursor-pointer"
+                  />
+                </div>
+                <div onClick={() => handleSort('name')} className="col-span-11 md:col-span-4 text-[9px] font-extrabold uppercase tracking-[0.15em] text-primary/70 flex items-center gap-1 cursor-pointer select-none group hover:text-primary transition-colors">
+                  Pelamar <SortIcon column="name" />
+                </div>
+                <div onClick={() => handleSort('email')} className="hidden md:flex col-span-3 text-[9px] font-extrabold uppercase tracking-[0.15em] text-primary/70 items-center gap-1 cursor-pointer select-none group hover:text-primary transition-colors">
+                  Kontak <SortIcon column="email" />
+                </div>
+                <div onClick={() => handleSort('score')} className="hidden md:flex col-span-2 text-[9px] font-extrabold uppercase tracking-[0.15em] text-primary/70 items-center gap-1 justify-center cursor-pointer select-none group hover:text-primary transition-colors">
+                  Skor <SortIcon column="score" />
+                </div>
+                <div onClick={() => handleSort('status')} className="hidden md:flex col-span-2 text-[9px] font-extrabold uppercase tracking-[0.15em] text-primary/70 items-center gap-1 justify-end cursor-pointer select-none group hover:text-primary transition-colors">
+                  Status <SortIcon column="status" />
+                </div>
+              </div>
+              
+              {/* Scrollable Body */}
+              <div className="p-1.5 space-y-0.5 overflow-y-auto flex-1">
+                {paginatedApplicants.map((app) => {
+                  const statusStyle = getStatusBadge(app.status);
+                  const scoreStyle = getScoreColor(app.score);
+                  return (
+                    <div 
+                      key={app.id}
+                      onClick={() => setSelectedId(app.id)}
+                      className={`grid grid-cols-12 px-4 py-3 items-center rounded-xl cursor-pointer transition-all duration-200 group ${
+                        selectedId === app.id 
+                          ? 'bg-primary/[0.06] ring-1 ring-primary/20 shadow-sm' 
+                          : selectedIds.has(app.id)
+                            ? 'bg-red-50/50 ring-1 ring-red-200/40'
+                            : 'hover:bg-surface-container-high/40'
+                      }`}
+                    >
+                      <div className="col-span-1 flex items-center justify-center">
+                        <input
+                          type="checkbox"
+                          checked={selectedIds.has(app.id)}
+                          onClick={e => e.stopPropagation()}
+                          onChange={() => {
+                            setSelectedIds(prev => {
+                              const next = new Set(prev);
+                              next.has(app.id) ? next.delete(app.id) : next.add(app.id);
+                              return next;
+                            });
+                          }}
+                          className="w-3.5 h-3.5 rounded accent-primary cursor-pointer"
+                        />
+                      </div>
+                      <div className="col-span-11 md:col-span-4">
+                        <div className="font-semibold text-sm text-on-surface truncate">{app.name}</div>
+                        <div className="text-[10px] text-outline-variant font-medium truncate flex items-center gap-1">
+                          <span className="material-symbols-outlined text-[12px] text-outline-variant/50">work</span>
+                          {app.campaign?.title || 'General'}
+                        </div>
+                      </div>
+                      <div className="hidden md:block col-span-3 truncate min-w-0">
+                        <div className="text-[11px] text-on-surface-variant font-medium truncate">{app.email}</div>
+                        <div className="text-[10px] text-outline-variant/60 font-medium truncate">{app.phone || '-'}</div>
+                      </div>
+                      <div className="hidden md:block col-span-2 text-center">
+                        <span className={`inline-flex items-center px-2.5 py-1 rounded-lg text-[11px] font-black border ${scoreStyle.bg} ${scoreStyle.text} ${scoreStyle.border}`}>
+                          {app.score}%
+                        </span>
+                      </div>
+                      <div className="hidden md:block col-span-2 text-right">
+                        <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[9px] font-extrabold uppercase border ${statusStyle.bg} ${statusStyle.text} ${statusStyle.border}`}>
+                          <span className={`h-1.5 w-1.5 rounded-full ${statusStyle.dot} shrink-0`}></span>
+                          {app.status}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })}
+                {filteredApplicants.length === 0 && (
+                  <div className="py-16 text-center">
+                    <span className="material-symbols-outlined text-4xl text-outline-variant/30 mb-3 block">search_off</span>
+                    <p className="text-on-surface-variant text-sm font-medium">Tidak ditemukan pelamar dengan kriteria tersebut.</p>
+                    <p className="text-outline-variant text-xs mt-1">Coba ubah filter atau kata kunci pencarian.</p>
+                  </div>
+                )}
+              </div>
+
+              {/* Bulk Action Bar */}
+              {selectedIds.size > 0 && (
+                <div className="flex items-center justify-between px-6 py-3 bg-red-50 border-t border-red-200/50 animate-in slide-in-from-bottom duration-200">
+                  <div className="flex items-center gap-2">
+                    <span className="material-symbols-outlined text-[16px] text-red-500">check_box</span>
+                    <span className="text-[11px] font-bold text-red-700">{selectedIds.size} pelamar dipilih</span>
+                    <button
+                      onClick={() => setSelectedIds(new Set())}
+                      className="text-[10px] font-medium text-red-400 hover:text-red-600 underline ml-1"
+                    >
+                      Batal pilih
+                    </button>
+                  </div>
+                  <button
+                    disabled={bulkDeleting}
+                    onClick={async () => {
+                      if (!window.confirm(`Hapus ${selectedIds.size} pelamar yang dipilih? Tindakan ini tidak dapat dibatalkan.`)) return;
+                      setBulkDeleting(true);
+                      try {
+                        const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:7100'}/api/applicants/bulk-delete`, {
+                          method: 'POST',
+                          headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+                          body: JSON.stringify({ ids: Array.from(selectedIds) }),
+                        });
+                        if (res.ok) {
+                          setApplicants(prev => prev.filter(a => !selectedIds.has(a.id)));
+                          if (selectedId && selectedIds.has(selectedId)) setSelectedId(null);
+                          setStatusToast({ message: `${selectedIds.size} pelamar berhasil dihapus.`, type: 'success' });
+                          setSelectedIds(new Set());
+                        } else {
+                          setStatusToast({ message: 'Gagal menghapus data.', type: 'error' });
+                        }
+                      } catch {
+                        setStatusToast({ message: 'Koneksi gagal.', type: 'error' });
+                      } finally {
+                        setBulkDeleting(false);
+                      }
+                    }}
+                    className="flex items-center gap-1.5 px-4 py-2 bg-red-500 text-white text-[10px] font-black uppercase tracking-wider rounded-lg hover:bg-red-600 active:scale-95 transition-all shadow-sm disabled:opacity-60"
+                  >
+                    {bulkDeleting ? (
+                      <><span className="material-symbols-outlined text-[14px] animate-spin">progress_activity</span> Menghapus...</>
+                    ) : (
+                      <><span className="material-symbols-outlined text-[14px]">delete_sweep</span> Hapus Terpilih</>
+                    )}
+                  </button>
+                </div>
+              )}
+
+              {/* Pagination */}
+              {totalPages > 1 && (
+                <div className="flex items-center justify-between px-6 py-3 border-t border-outline-variant/10 bg-surface-container-low/30">
+                  <p className="text-[10px] text-outline-variant font-medium">
+                    Menampilkan {(currentPage - 1) * itemsPerPage + 1}–{Math.min(currentPage * itemsPerPage, filteredApplicants.length)} dari {filteredApplicants.length}
+                  </p>
+                  <div className="flex items-center gap-1">
+                    <button
+                      disabled={currentPage === 1}
+                      onClick={() => setCurrentPage(p => p - 1)}
+                      className="px-2.5 py-1.5 rounded-lg text-[10px] font-bold text-on-surface-variant hover:bg-surface-container-high disabled:opacity-30 disabled:cursor-default transition-all"
+                    >
+                      <span className="material-symbols-outlined text-[16px]">chevron_left</span>
+                    </button>
+                    {Array.from({ length: totalPages }, (_, i) => i + 1)
+                      .filter(p => p === 1 || p === totalPages || Math.abs(p - currentPage) <= 1)
+                      .reduce<(number | '...')[]>((acc, p, i, arr) => {
+                        if (i > 0 && p - (arr[i - 1] as number) > 1) acc.push('...');
+                        acc.push(p);
+                        return acc;
+                      }, [])
+                      .map((p, i) => (
+                        p === '...' ? (
+                          <span key={`dots-${i}`} className="px-1 text-outline-variant text-xs">…</span>
+                        ) : (
+                          <button
+                            key={p}
+                            onClick={() => setCurrentPage(p as number)}
+                            className={`min-w-[28px] py-1 rounded-lg text-[10px] font-bold transition-all ${
+                              currentPage === p
+                                ? 'bg-primary text-white shadow-sm'
+                                : 'text-on-surface-variant hover:bg-surface-container-high'
+                            }`}
+                          >
+                            {p}
+                          </button>
+                        )
+                      ))}
+                    <button
+                      disabled={currentPage === totalPages}
+                      onClick={() => setCurrentPage(p => p + 1)}
+                      className="px-2.5 py-1.5 rounded-lg text-[10px] font-bold text-on-surface-variant hover:bg-surface-container-high disabled:opacity-30 disabled:cursor-default transition-all"
+                    >
+                      <span className="material-symbols-outlined text-[16px]">chevron_right</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          </section>
+
+          {/* Right Preview Panel */}
+          <aside id="applicant-detail-pane" className="w-full lg:w-[380px] shrink-0 print:hidden">
+            {selectedApplicant ? (
+              <div key={selectedApplicant.id} className="bg-surface-container-lowest rounded-2xl shadow-xl border border-outline-variant/15 sticky top-20 scale-up-center overflow-hidden max-h-[calc(100vh-6rem)] overflow-y-auto">
+                
+                {/* Profile Header with gradient */}
+                <div className="relative bg-gradient-to-br from-primary/[0.08] via-primary/[0.03] to-transparent px-5 py-4">
+                  <div className="flex items-center gap-4">
+                    <div className="min-w-0 flex-1">
+                      <h4 className="text-base font-black text-on-surface tracking-tight leading-tight truncate">{selectedApplicant.name}</h4>
+                      <p className="text-[9px] font-bold text-primary mt-0.5 uppercase tracking-widest truncate">{selectedApplicant.campaign?.title || 'General'}</p>
+                    </div>
+                    <div className="shrink-0">
+                      {(() => { const st = getStatusBadge(selectedApplicant.status); return (
+                        <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[8px] font-extrabold uppercase border ${st.bg} ${st.text} ${st.border}`}>
+                          <span className={`h-1.5 w-1.5 rounded-full ${st.dot}`}></span>
+                          {selectedApplicant.status}
+                        </span>
+                      ); })()}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="px-5 pb-5 space-y-3.5">
+                  {/* Quick Info Grid */}
+                  <div className="grid grid-cols-2 gap-2">
+                    {[
+                      { icon: 'mail', label: 'Email', value: selectedApplicant.email },
+                      { icon: 'call', label: 'Telepon', value: selectedApplicant.phone || '-' },
+                      { icon: 'school', label: 'Pendidikan', value: (selectedApplicant.education || selectedApplicant.metadata?.education || '-') },
+                      { icon: 'work_history', label: 'Pengalaman', value: `${selectedApplicant.experience_years || selectedApplicant.metadata?.experience_years || '0'} Tahun` },
+                      { icon: 'location_on', label: 'Domisili', value: selectedApplicant.address || '-' },
+                      { icon: 'badge', label: 'Posisi Terakhir', value: selectedApplicant.current_job_title || '-' },
+                    ].map((item, i) => (
+                      <div key={i} className={`px-2.5 py-2 rounded-lg bg-surface-container-low/50 border border-outline-variant/8 ${i >= 4 ? 'col-span-2' : ''}`}>
+                        <div className="flex items-center gap-1 mb-0.5">
+                          <span className="material-symbols-outlined text-[11px] text-outline-variant/60">{item.icon}</span>
+                          <p className="text-[7px] font-bold text-outline-variant/70 uppercase tracking-widest">{item.label}</p>
+                        </div>
+                        <p className="text-[10px] font-semibold text-on-surface truncate" title={item.value}>{item.value}</p>
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* Score Section */}
+                  <div className="bg-gradient-to-br from-surface-container-low to-surface-container-lowest p-4 rounded-xl border border-outline-variant/10">
+                    <div className="flex justify-between items-center mb-3">
+                      <p className="text-[8px] font-bold text-outline-variant uppercase tracking-widest">Skor Kandidat</p>
+                      <span className={`text-2xl font-black ${getScoreColor(selectedApplicant.score).text} score-pop`}>
+                        {selectedApplicant.score}<span className="text-sm">%</span>
+                      </span>
+                    </div>
+                    <div className="space-y-2.5">
+                      {[
+                        { label: 'Technical', val: selectedApplicant.metadata?.score_breakdown?.dynamic_questions || 0, max: 40, gradient: 'from-blue-500 to-indigo-600' },
+                        { label: 'Experience', val: selectedApplicant.metadata?.score_breakdown?.experience || 0, max: 25, gradient: 'from-emerald-500 to-teal-600' },
+                        { label: 'Education', val: selectedApplicant.metadata?.score_breakdown?.education || 0, max: 15, gradient: 'from-violet-500 to-purple-600' },
+                        { label: 'Skills', val: selectedApplicant.metadata?.score_breakdown?.skills || 0, max: 20, gradient: 'from-amber-500 to-orange-600' },
+                      ].map((s, i) => (
+                        <div key={i}>
+                          <div className="flex justify-between text-[9px] font-bold mb-1">
+                            <span className="text-on-surface-variant uppercase tracking-wide">{s.label}</span>
+                            <span className="text-on-surface font-black">{s.val}<span className="text-outline-variant/50 font-medium">/{s.max}</span></span>
+                          </div>
+                          <div className="h-2 w-full bg-surface-container-high/80 rounded-full overflow-hidden">
+                            <div 
+                              className={`bg-gradient-to-r ${s.gradient} h-full rounded-full transition-all ease-out ${barAnimation ? 'bar-animate' : ''}`}
+                              style={{ width: barAnimation ? `${Math.min((s.val / s.max) * 100, 100)}%` : '0%' }}
+                            ></div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Skills Tags */}
+                  <div>
+                    <p className="text-[8px] font-bold text-outline-variant uppercase tracking-widest mb-2 flex items-center gap-1">
+                      <span className="material-symbols-outlined text-[11px]">psychology</span>
+                      Kompetensi
+                    </p>
+                    <div className="flex flex-wrap gap-1">
+                      {getDerivedSkills(selectedApplicant).slice(0, 6).map((s, i) => (
+                        <span key={i} className="px-2 py-0.5 bg-primary/[0.06] border border-primary/10 rounded text-[9px] font-bold text-primary/80">{s}</span>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Documents & Photos Section */}
+                  <div>
+                    <p className="text-[8px] font-bold text-outline-variant uppercase tracking-widest mb-2 flex items-center gap-1">
+                      <span className="material-symbols-outlined text-[11px]">folder_open</span>
+                      Dokumen & Foto
+                    </p>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      {[
+                        { key: 'photo_ktp', label: 'Foto KTP', icon: 'badge', isImage: true },
+                        { key: 'photo_self', label: 'Foto Diri', icon: 'person', isImage: true },
+                        { key: 'document_cv', label: 'CV', icon: 'description', isImage: false },
+                        { key: 'document_ijazah', label: 'Ijazah', icon: 'school', isImage: false },
+                        { key: 'document_sertifikat', label: 'Sertifikat', icon: 'workspace_premium', isImage: false },
+                      ].map((doc) => {
+                        const fileValue = (selectedApplicant as any)[doc.key];
+                        const hasFile = !!fileValue;
+                        const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:7100';
+                        const storageUrl = `${apiUrl}/storage/${fileValue}`;
+                        const downloadUrl = `${apiUrl}/api/applicants/${selectedApplicant.id}/documents/${doc.key}`;
+                        
+                        return (
+                          <div
+                            key={doc.key}
+                            className={`flex items-center gap-2 px-2.5 py-2 rounded-lg border transition-all ${
+                              hasFile 
+                                ? 'bg-surface-container-low/50 border-outline-variant/8 hover:border-primary/20 cursor-pointer group' 
+                                : 'bg-surface-container-low/20 border-outline-variant/5 opacity-40'
+                            }`}
+                          >
+                            <span className={`material-symbols-outlined text-[14px] ${hasFile ? 'text-primary/60' : 'text-outline-variant/30'}`}>{doc.icon}</span>
+                            <span className="text-[9px] font-semibold text-on-surface-variant flex-1 truncate">{doc.label}</span>
+                            {hasFile && (
+                              <div className="flex gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
+                                {doc.isImage ? (
+                                  <button
+                                    onClick={(e) => { e.stopPropagation(); setLightboxImage(storageUrl); }}
+                                    className="w-5 h-5 rounded flex items-center justify-center hover:bg-primary/10 text-primary/50 hover:text-primary"
+                                    title="Lihat"
+                                  >
+                                    <span className="material-symbols-outlined text-[11px]">visibility</span>
+                                  </button>
+                                ) : null}
+                                <a
+                                  href={downloadUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  onClick={(e) => e.stopPropagation()}
+                                  className="w-5 h-5 rounded flex items-center justify-center hover:bg-primary/10 text-primary/50 hover:text-primary"
+                                  title="Download"
+                                >
+                                  <span className="material-symbols-outlined text-[11px]">download</span>
+                                </a>
+                              </div>
+                            )}
+                            {!hasFile && <span className="text-[7px] text-outline-variant/40 font-medium">—</span>}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Status Action Buttons */}
+                  <div>
+                    <p className="text-[9px] font-bold text-outline-variant uppercase tracking-widest mb-2.5 flex items-center gap-1.5">
+                      <span className="material-symbols-outlined text-[13px]">swap_horiz</span>
+                      Ubah Status
+                    </p>
+                    <div className="grid grid-cols-3 gap-2">
+                      {[
+                        { label: 'Interview', value: 'interviewing', icon: 'groups', bg: 'bg-blue-50 hover:bg-blue-100', text: 'text-blue-700', border: 'border-blue-200', confirmMsg: '' },
+                        { label: 'Diterima', value: 'qualified', icon: 'check_circle', bg: 'bg-emerald-50 hover:bg-emerald-100', text: 'text-emerald-700', border: 'border-emerald-200', confirmMsg: '' },
+                        { label: 'Tolak', value: 'rejected', icon: 'cancel', bg: 'bg-red-50 hover:bg-red-100', text: 'text-red-600', border: 'border-red-200', confirmMsg: `Yakin ingin menolak ${selectedApplicant.name}?` },
+                      ].map((action) => (
+                        <button
+                          key={action.value}
+                          disabled={selectedApplicant.status === action.value || statusUpdating !== null}
+                          onClick={async () => {
+                            // Confirm for reject
+                            if (action.confirmMsg && !window.confirm(action.confirmMsg)) return;
+
+                            setStatusUpdating(action.value);
+                            try {
+                              const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:7100'}/api/applicants/${selectedApplicant.id}/status`, {
+                                method: 'PUT',
+                                headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+                                body: JSON.stringify({ status: action.value }),
+                              });
+                              if (res.ok) {
+                                setApplicants(prev => prev.map(a => a.id === selectedApplicant.id ? { ...a, status: action.value } : a));
+                                
+                                const labelMap: Record<string, string> = { interviewing: 'Interview', qualified: 'Diterima', rejected: 'Ditolak' };
+                                setStatusToast({ message: `Status diubah ke "${labelMap[action.value]}"`, type: 'success' });
+
+                                // Interview → open WhatsApp
+                                if (action.value === 'interviewing' && selectedApplicant.phone) {
+                                  const phone = selectedApplicant.phone.replace(/\D/g, '').replace(/^0/, '62');
+                                  const msg = encodeURIComponent(
+                                    `Halo ${selectedApplicant.name},\n\nTerima kasih telah melamar posisi *${selectedApplicant.campaign?.title || 'di perusahaan kami'}*.\n\nKami ingin mengundang Anda untuk sesi interview. Mohon konfirmasi ketersediaan waktu Anda.\n\nTerima kasih,\nHR Team - HBM`
+                                  );
+                                  window.open(`https://wa.me/${phone}?text=${msg}`, '_blank');
+                                }
+                              } else {
+                                setStatusToast({ message: 'Gagal mengubah status. Coba lagi.', type: 'error' });
+                              }
+                            } catch (err) {
+                              console.error('Gagal update status:', err);
+                              setStatusToast({ message: 'Koneksi gagal. Periksa jaringan Anda.', type: 'error' });
+                            } finally {
+                              setStatusUpdating(null);
+                            }
+                          }}
+                          className={`flex flex-col items-center gap-1 py-2.5 px-2 rounded-xl text-[9px] font-bold uppercase tracking-wider border transition-all ${
+                            selectedApplicant.status === action.value
+                              ? `${action.bg.split(' ')[0]} ${action.text} ${action.border} ring-2 ring-offset-1 ${action.border.replace('border-', 'ring-')} opacity-100 cursor-default`
+                              : `${action.bg} ${action.text} ${action.border} opacity-70 hover:opacity-100 active:scale-95`
+                          } ${statusUpdating === action.value ? 'animate-pulse pointer-events-none' : ''}`}
+                        >
+                          <span className="material-symbols-outlined text-[18px]">
+                            {statusUpdating === action.value ? 'progress_activity' : action.icon}
+                          </span>
+                          {action.label}
+                        </button>
+                      ))}
+                    </div>
+
+                    {/* Toast Notification */}
+                    {statusToast && (
+                      <div className={`mt-3 px-4 py-2.5 rounded-xl text-[10px] font-bold flex items-center gap-2 animate-in slide-in-from-bottom duration-300 ${
+                        statusToast.type === 'success' 
+                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' 
+                          : 'bg-red-50 text-red-600 border border-red-200'
+                      }`}>
+                        <span className="material-symbols-outlined text-[16px]">
+                          {statusToast.type === 'success' ? 'check_circle' : 'error'}
+                        </span>
+                        {statusToast.message}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* View Action Buttons */}
+                  <div className="flex gap-2">
+                    <button 
+                      onClick={() => setIsAnswersModalOpen(true)}
+                      className="flex-1 bg-surface-container-high/80 text-on-surface font-bold py-2.5 rounded-lg text-[9px] uppercase tracking-wider hover:bg-surface-container-highest transition-all flex items-center justify-center gap-1.5 border border-outline-variant/10"
+                    >
+                      <span className="material-symbols-outlined text-[14px]">quiz</span>
+                      Jawaban
+                    </button>
+                    <button 
+                      onClick={() => setIsBiodataModalOpen(true)}
+                      className="flex-1 bg-primary text-white font-black py-2.5 rounded-lg text-[9px] uppercase tracking-widest shadow-md shadow-primary/20 hover:shadow-lg active:scale-[0.99] transition-all flex items-center justify-center gap-1.5"
+                    >
+                      <span className="material-symbols-outlined text-[14px]">description</span>
+                      Biodata
+                    </button>
+                    <button 
+                      onClick={() => {
+                        setEditForm({
+                          name: selectedApplicant.name || '',
+                          email: selectedApplicant.email || '',
+                          phone: selectedApplicant.phone || '',
+                          birth_place: selectedApplicant.birth_place || '',
+                          birth_date: selectedApplicant.birth_date ? selectedApplicant.birth_date.split('T')[0] : '',
+                          address: selectedApplicant.address || '',
+                          education: selectedApplicant.education || '',
+                          experience_years: String(selectedApplicant.experience_years || '0'),
+                          current_job_title: selectedApplicant.current_job_title || '',
+                        });
+                        setIsEditModalOpen(true);
+                      }}
+                      className="px-3 py-2.5 bg-blue-50 text-blue-500 rounded-lg text-[9px] font-bold border border-blue-200 hover:bg-blue-100 hover:text-blue-600 active:scale-95 transition-all flex items-center justify-center"
+                      title="Edit Pelamar"
+                    >
+                      <span className="material-symbols-outlined text-[16px]">edit</span>
+                    </button>
+                    <button 
+                      onClick={async () => {
+                        if (!window.confirm(`Hapus data ${selectedApplicant.name}? Tindakan ini tidak dapat dibatalkan.`)) return;
+                        try {
+                          const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:7100'}/api/applicants/${selectedApplicant.id}`, {
+                            method: 'DELETE',
+                            headers: { 'Accept': 'application/json' },
+                          });
+                          if (res.ok) {
+                            setApplicants(prev => prev.filter(a => a.id !== selectedApplicant.id));
+                            setSelectedId(null);
+                            setStatusToast({ message: 'Data pelamar berhasil dihapus.', type: 'success' });
+                          } else {
+                            setStatusToast({ message: 'Gagal menghapus data.', type: 'error' });
+                          }
+                        } catch {
+                          setStatusToast({ message: 'Koneksi gagal.', type: 'error' });
+                        }
+                      }}
+                      className="px-3 py-2.5 bg-red-50 text-red-500 rounded-lg text-[9px] font-bold border border-red-200 hover:bg-red-100 hover:text-red-600 active:scale-95 transition-all flex items-center justify-center"
+                      title="Hapus Pelamar"
+                    >
+                      <span className="material-symbols-outlined text-[16px]">delete</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div className="bg-surface-container-lowest rounded-3xl border-2 border-dashed border-outline-variant/20 p-16 text-center sticky top-24">
+                <span className="material-symbols-outlined text-5xl text-outline-variant/20 mb-4 block">person_search</span>
+                <p className="text-on-surface-variant text-sm font-medium">Pilih pelamar dari tabel</p>
+                <p className="text-outline-variant text-xs mt-1">untuk melihat tinjauan detail.</p>
+              </div>
+            )}
+          </aside>
+        </div>
+      ) : (
+        /* Full-page Detail View */
+        <div className="fixed inset-0 z-[100] bg-white overflow-y-auto animate-in slide-in-from-bottom duration-500 print:static print:inset-auto print:overflow-visible">
+          <div className="max-w-4xl mx-auto py-12 px-8 print:py-6 print:px-0 print:max-w-none">
+            {selectedApplicant && (
+              <>
+                {/* Fixed Control Bar */}
+                <div className="flex justify-between items-center mb-12 print:hidden bg-gradient-to-r from-slate-50 to-slate-100/50 p-5 rounded-2xl border border-slate-200/50">
+                  <button onClick={() => setIsBiodataModalOpen(false)} className="flex items-center gap-2 text-xs font-black text-slate-600 bg-white px-5 py-2.5 rounded-xl shadow-sm border border-slate-200/80 hover:bg-slate-50 hover:shadow-md transition-all">
+                    <span className="material-symbols-outlined text-[18px]">arrow_back</span> KEMBALI
+                  </button>
+                  <button onClick={() => window.print()} className="bg-slate-900 text-white px-8 py-3 rounded-xl text-xs font-black shadow-xl flex items-center gap-2 hover:bg-slate-800 transition-all">
+                    <span className="material-symbols-outlined text-[18px]">print</span> CETAK / PDF
+                  </button>
+                </div>
+
+                {/* Header Information */}
+                <div className="flex justify-between items-start border-b-2 border-slate-200 pb-10 mb-12 print:pb-6 print:mb-6">
+                  <div className="flex gap-8 items-center">
+                    <div className="w-28 h-28 print:w-20 print:h-20 bg-gradient-to-br from-slate-100 to-slate-50 rounded-2xl overflow-hidden border-2 border-slate-200 shadow-lg shrink-0">
+                      {selectedApplicant.photo_self ? (
+                        <img src={`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:7100'}/storage/${selectedApplicant.photo_self}`} className="w-full h-full object-cover" />
+                      ) : (
+                        <div className="w-full h-full flex items-center justify-center text-4xl font-black text-slate-300">{getInitials(selectedApplicant.name)}</div>
+                      )}
+                    </div>
+                    <div>
+                      <h1 className="text-2xl print:text-xl font-black tracking-tight text-slate-900 mb-1.5 print:mb-1">{selectedApplicant.name.toUpperCase()}</h1>
+                      <p className="text-xs font-black text-primary uppercase tracking-[0.15em]">{selectedApplicant.campaign?.title || 'GENERAL APPLICANT'}</p>
+                      <div className="flex items-center gap-3 mt-4">
+                        <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold text-slate-500 bg-slate-50 px-2 py-1 rounded-lg border border-slate-200">
+                          <span className="material-symbols-outlined text-[12px]">mail</span>
+                          {selectedApplicant.email}
+                        </span>
+                        <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold text-slate-500 bg-slate-50 px-2 py-1 rounded-lg border border-slate-200">
+                          <span className="material-symbols-outlined text-[12px]">call</span>
+                          {selectedApplicant.phone}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                  <div className={`p-4 rounded-2xl text-center min-w-[120px] print:min-w-[100px] border-2 ${getScoreColor(selectedApplicant.score).bg} ${getScoreColor(selectedApplicant.score).border} shrink-0`}>
+                    <p className="text-[8px] font-black text-slate-400 uppercase tracking-widest mb-1 print:mb-0.5">TOTAL SCORE</p>
+                    <p className={`text-4xl print:text-3xl font-black ${getScoreColor(selectedApplicant.score).text}`}>{selectedApplicant.score}</p>
+                    <p className="text-[9px] font-bold text-slate-400 mt-1">/ 100</p>
+                  </div>
+                </div>
+
+                {/* Body Content */}
+                <div className="grid grid-cols-3 gap-12 print:gap-8">
+                  <div className="col-span-2 space-y-10 print:space-y-6">
+                    <section>
+                      <h2 className="text-[10px] font-black uppercase tracking-[0.15em] text-slate-400 border-b border-slate-100 pb-2 mb-4 flex items-center gap-2">
+                        <span className="material-symbols-outlined text-[14px]">person</span>
+                        Profile Summary
+                      </h2>
+                      <div className="grid grid-cols-2 gap-x-8 gap-y-5">
+                        {[
+                          { icon: 'cake', l: 'Tempat, Tgl Lahir', v: `${selectedApplicant.birth_place || '-'}, ${formatDate(selectedApplicant.birth_date)}` },
+                          { icon: 'location_on', l: 'Alamat Domisili', v: selectedApplicant.address || '-' },
+                          { icon: 'school', l: 'Pendidikan', v: (selectedApplicant.education || '-').toUpperCase() },
+                          { icon: 'work_history', l: 'Pengalaman', v: `${selectedApplicant.experience_years || 0} Tahun` },
+                          { icon: 'badge', l: 'Posisi Terakhir', v: selectedApplicant.current_job_title || '-' },
+                          { icon: 'verified', l: 'Status', v: selectedApplicant.status || '-' },
+                        ].map((item, i) => (
+                          <div key={i} className="break-inside-avoid-page flex items-start gap-2">
+                            <span className="material-symbols-outlined text-[14px] text-slate-300 mt-0.5 shrink-0">{item.icon}</span>
+                            <div>
+                              <p className="text-[8px] font-bold text-slate-400 uppercase mb-0.5 tracking-wider">{item.l}</p>
+                              <p className="text-xs font-semibold text-slate-800">{item.v}</p>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </section>
+
+
+
+                    <section>
+                      <h2 className="text-[10px] font-black uppercase tracking-[0.15em] text-slate-400 border-b border-slate-100 pb-2 mb-4 flex items-center gap-2">
+                        <span className="material-symbols-outlined text-[14px]">analytics</span>
+                        Competency Analysis
+                      </h2>
+                      <div className="grid grid-cols-2 gap-6">
+                        {[
+                          { label: 'Technical', val: selectedApplicant.metadata?.score_breakdown?.dynamic_questions || 0, max: 40, gradient: 'from-blue-500 to-indigo-600' },
+                          { label: 'Experience', val: selectedApplicant.metadata?.score_breakdown?.experience || 0, max: 25, gradient: 'from-emerald-500 to-teal-600' },
+                          { label: 'Education', val: selectedApplicant.metadata?.score_breakdown?.education || 0, max: 15, gradient: 'from-violet-500 to-purple-600' },
+                          { label: 'Skills', val: selectedApplicant.metadata?.score_breakdown?.skills || 0, max: 20, gradient: 'from-amber-500 to-orange-600' },
+                        ].map((s, i) => (
+                          <div key={i} className="bg-white p-3 rounded-xl border border-slate-100">
+                            <div className="flex justify-between text-[9px] font-black mb-1.5 uppercase">
+                              <span className="text-slate-500">{s.label}</span>
+                              <span className="text-slate-800">{s.val}/{s.max}</span>
+                            </div>
+                            <div className="h-2.5 w-full bg-slate-100 rounded-full overflow-hidden">
+                              <div className={`bg-gradient-to-r ${s.gradient} h-full rounded-full transition-all duration-1000`} style={{ width: `${Math.min((s.val / s.max) * 100, 100)}%` }}></div>
+                            </div>
+                            <p className="text-[10px] font-bold text-slate-400 mt-1.5 text-right">{Math.round((s.val / s.max) * 100)}%</p>
+                          </div>
+                        ))}
+                      </div>
+                    </section>
+                  </div>
+
+                  <div className="col-span-1 space-y-10 print:space-y-6">
+                    <section>
+                      <h2 className="text-[10px] font-black uppercase tracking-[0.15em] text-slate-400 border-b border-slate-100 pb-2 mb-4 flex items-center gap-2">
+                        <span className="material-symbols-outlined text-[14px]">psychology</span>
+                        Skills & Verification
+                      </h2>
+                      <div className="flex flex-wrap gap-1.5 mb-8">
+                        {getDerivedSkills(selectedApplicant).map((s, i) => (
+                          <span key={i} className="px-2.5 py-1 bg-primary/5 border border-primary/10 rounded-lg text-[9px] font-bold text-primary/80">{s}</span>
+                        ))}
+                      </div>
+                      
+                      <div className="space-y-4 print:hidden">
+                        {selectedApplicant.photo_ktp && (
+                          <div className="aspect-video bg-slate-100 rounded-xl overflow-hidden border border-slate-200 cursor-pointer hover:shadow-lg transition-all" onClick={() => setLightboxImage(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:7100'}/storage/${selectedApplicant.photo_ktp}`)}>
+                            <img src={`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:7100'}/storage/${selectedApplicant.photo_ktp}`} className="w-full h-full object-cover grayscale hover:grayscale-0 transition-all" />
+                          </div>
+                        )}
+                        <p className="text-[10px] font-bold text-center text-slate-400">DOKUMEN KTP TERAMPIR</p>
+                      </div>
+
+                      {/* Other Documents */}
+                      <div className="space-y-3 pt-6 print:hidden">
+                        <h3 className="text-[9px] font-black uppercase tracking-widest text-slate-400 mb-2">Dokumen Pendukung</h3>
+                        
+                        {/* CV */}
+                        {selectedApplicant.document_cv && (
+                          <a href={`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:7100'}/storage/${selectedApplicant.document_cv}`} target="_blank" rel="noreferrer" className="flex items-center gap-3 p-3 bg-white border border-slate-100 rounded-xl hover:border-primary/30 hover:bg-primary/5 transition-all group">
+                            <div className="w-8 h-8 rounded-lg bg-red-100 flex items-center justify-center text-red-600 group-hover:bg-primary/10 group-hover:text-primary">
+                              <span className="material-symbols-outlined text-lg">description</span>
+                            </div>
+                            <div className="flex-1">
+                              <p className="text-xs font-bold text-slate-800">CV / Resume</p>
+                              <p className="text-[10px] text-slate-400 text-truncate max-w-[150px]">Pilih untuk mengunduh</p>
+                            </div>
+                            <span className="material-symbols-outlined text-slate-300 text-sm group-hover:text-primary">download</span>
+                          </a>
+                        )}
+
+                        {/* Ijazah */}
+                        {selectedApplicant.document_ijazah && (
+                          <a href={`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:7100'}/storage/${selectedApplicant.document_ijazah}`} target="_blank" rel="noreferrer" className="flex items-center gap-3 p-3 bg-white border border-slate-100 rounded-xl hover:border-primary/30 hover:bg-primary/5 transition-all group">
+                            <div className="w-8 h-8 rounded-lg bg-blue-100 flex items-center justify-center text-blue-600 group-hover:bg-primary/10 group-hover:text-primary">
+                              <span className="material-symbols-outlined text-lg">workspace_premium</span>
+                            </div>
+                            <div className="flex-1">
+                              <p className="text-xs font-bold text-slate-800">Ijazah Terakhir</p>
+                              <p className="text-[10px] text-slate-400 text-truncate max-w-[150px]">Pilih untuk mengunduh</p>
+                            </div>
+                            <span className="material-symbols-outlined text-slate-300 text-sm group-hover:text-primary">download</span>
+                          </a>
+                        )}
+
+                        {/* Sertifikat (Multiple) */}
+                        {selectedApplicant.document_sertifikat && Array.isArray(selectedApplicant.document_sertifikat) && selectedApplicant.document_sertifikat.length > 0 && (
+                          <div className="space-y-2">
+                            {selectedApplicant.document_sertifikat.map((cert: string, idx: number) => (
+                              <a key={idx} href={`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:7100'}/storage/${cert}`} target="_blank" rel="noreferrer" className="flex items-center gap-3 p-3 bg-white border border-slate-100 rounded-xl hover:border-primary/30 hover:bg-primary/5 transition-all group">
+                                <div className="w-8 h-8 rounded-lg bg-amber-100 flex items-center justify-center text-amber-600 group-hover:bg-primary/10 group-hover:text-primary">
+                                  <span className="material-symbols-outlined text-lg">history_edu</span>
+                                </div>
+                                <div className="flex-1">
+                                  <p className="text-xs font-bold text-slate-800">Sertifikat {idx + 1}</p>
+                                  <p className="text-[10px] text-slate-400 text-truncate max-w-[150px]">Pilih untuk mengunduh</p>
+                                </div>
+                                <span className="material-symbols-outlined text-slate-300 text-sm group-hover:text-primary">download</span>
+                              </a>
+                            ))}
+                          </div>
+                        )}
+                        
+                        {!selectedApplicant.document_cv && !selectedApplicant.document_ijazah && (!selectedApplicant.document_sertifikat || selectedApplicant.document_sertifikat.length === 0) && (
+                           <div className="text-center p-4 bg-slate-50 border border-slate-100 rounded-xl">
+                              <span className="material-symbols-outlined text-slate-300 text-2xl mb-1">sentiment_dissatisfied</span>
+                              <p className="text-[10px] text-slate-400 font-medium tracking-wide">TIDAK ADA DOKUMEN PENDUKUNG</p>
+                           </div>
+                        )}
+                      </div>
+                    </section>
+                  </div>
+                </div>
+                
+              </>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Questionnaire Answers Modal */}
+      {isAnswersModalOpen && selectedApplicant && (
+        <div className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-black/60 backdrop-blur-md animate-in fade-in duration-300">
+          <div className="bg-white w-full max-w-4xl max-h-[85vh] rounded-3xl flex flex-col overflow-hidden shadow-2xl scale-up-center">
+            <div className="px-10 py-7 border-b border-slate-100 flex justify-between items-center bg-gradient-to-r from-slate-50 to-white">
+              <div>
+                <h3 className="font-black text-xl text-slate-900">Review Jawaban</h3>
+                <p className="text-[11px] font-bold text-primary mt-1 uppercase tracking-widest">{selectedApplicant.name}</p>
+              </div>
+              <button onClick={() => setIsAnswersModalOpen(false)} className="w-10 h-10 bg-slate-100 rounded-xl flex items-center justify-center hover:bg-slate-200 transition-all">
+                <span className="material-symbols-outlined text-slate-500 text-[20px]">close</span>
+              </button>
+            </div>
+            <div className="p-8 overflow-y-auto space-y-4">
+              {(selectedApplicant.answers || []).length > 0 ? (
+                selectedApplicant.answers?.map((ans, idx) => (
+                  <div key={ans.id} className="bg-slate-50 p-6 rounded-2xl border border-slate-100">
+                    <p className="text-[9px] font-black text-primary mb-2 uppercase tracking-widest">Pertanyaan {idx + 1}</p>
+                    <h4 className="font-bold text-slate-800 mb-3 text-sm">{ans.question?.question}</h4>
+                    <div className="bg-white p-4 rounded-xl border border-slate-100 text-sm leading-relaxed text-slate-700">
+                      {ans.answer || <span className="italic text-slate-400">Tidak ada jawaban.</span>}
+                    </div>
+                  </div>
+                ))
+              ) : (
+                <div className="py-16 text-center">
+                  <span className="material-symbols-outlined text-4xl text-slate-200 mb-3 block">quiz</span>
+                  <p className="text-slate-400 text-sm font-medium">Belum ada jawaban kuesioner tambahan.</p>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Lightbox for zooming KTP/Foto Diri */}
+      {lightboxImage && (
+        <div 
+          className="fixed inset-0 z-[120] bg-black/90 backdrop-blur-md flex items-center justify-center p-4 cursor-zoom-out animate-in fade-in"
+          onClick={() => setLightboxImage(null)}
+        >
+          <img 
+            src={lightboxImage} 
+            alt="Enlarged" 
+            className="max-w-full max-h-full object-contain drop-shadow-2xl rounded-lg" 
+          />
+          <button className="absolute top-6 right-6 text-white bg-white/20 hover:bg-white/40 rounded-full w-12 h-12 flex items-center justify-center transition-colors">
+            <span className="material-symbols-outlined text-2xl">close</span>
+          </button>
+        </div>
+      )}
+
+      {/* Edit Applicant Modal */}
+      {isEditModalOpen && selectedApplicant && (
+        <div className="fixed inset-0 z-[110] flex items-center justify-center bg-black/50 backdrop-blur-sm animate-in fade-in" onClick={() => setIsEditModalOpen(false)}>
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg mx-4 max-h-[90vh] overflow-y-auto animate-in zoom-in-95 duration-200" onClick={e => e.stopPropagation()}>
+            <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100">
+              <h3 className="text-sm font-black text-slate-800 uppercase tracking-wider flex items-center gap-2">
+                <span className="material-symbols-outlined text-[18px] text-primary">edit_note</span>
+                Edit Data Pelamar
+              </h3>
+              <button onClick={() => setIsEditModalOpen(false)} className="p-1.5 hover:bg-slate-100 rounded-lg transition-colors">
+                <span className="material-symbols-outlined text-[20px] text-slate-400">close</span>
+              </button>
+            </div>
+            <form onSubmit={async (e) => {
+              e.preventDefault();
+              setEditSaving(true);
+              try {
+                const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:7100'}/api/applicants/${selectedApplicant.id}`, {
+                  method: 'PUT',
+                  headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+                  body: JSON.stringify(editForm),
+                });
+                if (res.ok) {
+                  const json = await res.json();
+                  setApplicants(prev => prev.map(a => a.id === selectedApplicant.id ? { ...a, ...json.data } : a));
+                  setIsEditModalOpen(false);
+                  setStatusToast({ message: 'Data berhasil diperbarui.', type: 'success' });
+                } else {
+                  const err = await res.json().catch(() => null);
+                  setStatusToast({ message: err?.message || 'Gagal menyimpan.', type: 'error' });
+                }
+              } catch {
+                setStatusToast({ message: 'Koneksi gagal.', type: 'error' });
+              } finally {
+                setEditSaving(false);
+              }
+            }} className="p-6 space-y-4">
+              {[
+                { key: 'name', label: 'Nama Lengkap', type: 'text', icon: 'person' },
+                { key: 'email', label: 'Email', type: 'email', icon: 'mail' },
+                { key: 'phone', label: 'No. Telepon', type: 'text', icon: 'call' },
+                { key: 'birth_place', label: 'Tempat Lahir', type: 'text', icon: 'location_city' },
+                { key: 'birth_date', label: 'Tanggal Lahir', type: 'date', icon: 'cake' },
+                { key: 'address', label: 'Alamat', type: 'text', icon: 'location_on' },
+                { key: 'education', label: 'Pendidikan', type: 'text', icon: 'school' },
+                { key: 'experience_years', label: 'Pengalaman (Tahun)', type: 'number', icon: 'work_history' },
+                { key: 'current_job_title', label: 'Posisi Terakhir', type: 'text', icon: 'badge' },
+              ].map(field => (
+                <div key={field.key}>
+                  <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
+                    <span className="material-symbols-outlined text-[14px] text-slate-400">{field.icon}</span>
+                    {field.label}
+                  </label>
+                  <input
+                    type={field.type}
+                    value={editForm[field.key] || ''}
+                    onChange={e => setEditForm(prev => ({ ...prev, [field.key]: e.target.value }))}
+                    className="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-sm text-slate-800 font-medium focus:ring-2 focus:ring-primary/20 focus:border-primary/40 transition-all bg-slate-50/50 placeholder:text-slate-300"
+                  />
+                </div>
+              ))}
+
+              <div className="flex gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setIsEditModalOpen(false)}
+                  className="flex-1 py-2.5 rounded-xl text-[10px] font-bold uppercase tracking-wider text-slate-500 bg-slate-100 hover:bg-slate-200 transition-all"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  disabled={editSaving}
+                  className="flex-1 py-2.5 rounded-xl text-[10px] font-black uppercase tracking-widest text-white bg-primary shadow-md shadow-primary/20 hover:shadow-lg active:scale-[0.99] transition-all disabled:opacity-60 flex items-center justify-center gap-2"
+                >
+                  {editSaving ? (
+                    <><span className="material-symbols-outlined text-[14px] animate-spin">progress_activity</span> Menyimpan...</>
+                  ) : (
+                    <><span className="material-symbols-outlined text-[14px]">save</span> Simpan Perubahan</>
+                  )}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </main>
+  );
+}
+
+
+
+// Wrap with Suspense to allow useSearchParams properly
+export default function PelamarDashboard() {
+  return (
+    <Suspense fallback={<div className="p-8 text-center text-outline-variant text-sm">Memuat halaman...</div>}>
+      <PelamarContent />
+    </Suspense>
+  );
+}

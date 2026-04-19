@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+
+<html class="light" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Application - Background Details</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&amp;family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    "colors": {
+                        "on-primary-container": "#004eaa",
+                        "inverse-surface": "#0c0f10",
+                        "secondary-dim": "#515359",
+                        "on-tertiary-container": "#47445f",
+                        "tertiary": "#5f5c78",
+                        "on-secondary-fixed-variant": "#5a5b61",
+                        "on-tertiary": "#fcf7ff",
+                        "surface-container-highest": "#dbe4e7",
+                        "surface-container": "#eaeff1",
+                        "tertiary-dim": "#53506b",
+                        "surface-dim": "#d1dce0",
+                        "on-surface-variant": "#586064",
+                        "primary-container": "#d8e2ff",
+                        "tertiary-fixed": "#d3ceef",
+                        "tertiary-container": "#d3ceef",
+                        "surface-container-low": "#f1f4f6",
+                        "error": "#9f403d",
+                        "secondary-fixed-dim": "#d4d4db",
+                        "outline": "#737c7f",
+                        "primary-dim": "#004fab",
+                        "inverse-primary": "#4d8eff",
+                        "on-tertiary-fixed-variant": "#504e69",
+                        "tertiary-fixed-dim": "#c5c0e0",
+                        "primary-fixed-dim": "#c3d4ff",
+                        "on-primary": "#f7f7ff",
+                        "on-primary-fixed-variant": "#0057bd",
+                        "secondary-fixed": "#e2e2e9",
+                        "on-background": "#2b3437",
+                        "on-tertiary-fixed": "#34314b",
+                        "on-error-container": "#752121",
+                        "surface-container-high": "#e2e9ec",
+                        "primary": "#005ac2",
+                        "inverse-on-surface": "#9b9d9e",
+                        "on-primary-fixed": "#003c86",
+                        "surface-variant": "#dbe4e7",
+                        "surface-bright": "#f8f9fa",
+                        "surface-tint": "#005ac2",
+                        "on-surface": "#2b3437",
+                        "on-error": "#fff7f6",
+                        "secondary": "#5e5f65",
+                        "on-secondary-container": "#505157",
+                        "error-dim": "#4e0309",
+                        "surface-container-lowest": "#ffffff",
+                        "background": "#f8f9fa",
+                        "surface": "#f8f9fa",
+                        "on-secondary-fixed": "#3e3f45",
+                        "secondary-container": "#e2e2e9",
+                        "primary-fixed": "#d8e2ff",
+                        "on-secondary": "#f9f8ff",
+                        "outline-variant": "#abb3b7",
+                        "error-container": "#fe8983"
+                    },
+                    "borderRadius": {
+                        "DEFAULT": "0.25rem",
+                        "lg": "0.5rem",
+                        "xl": "0.75rem",
+                        "full": "9999px"
+                    },
+                    "fontFamily": {
+                        "headline": ["Manrope"],
+                        "body": ["Inter"],
+                        "label": ["Inter"]
+                    }
+                },
+            },
+        }
+    </script>
+<style>
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+        }
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.8);
+            backdrop-filter: blur(12px);
+        }
+        .ambient-shadow {
+            box-shadow: 0 4px 20px rgba(0, 90, 194, 0.04), 0 12px 40px rgba(43, 52, 55, 0.06);
+        }
+        .cta-gradient {
+            background: linear-gradient(135deg, #005ac2 0%, #004fab 100%);
+        }
+    </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-surface font-body text-on-surface min-h-screen flex flex-col">
+<header class="fixed top-0 w-full z-50 bg-white/80 backdrop-blur-xl border-b border-slate-200/20 shadow-sm flex justify-between items-center px-6 h-16">
+<div class="text-xl font-bold text-slate-900 font-headline">Executive Recruiter</div>
+<div class="flex items-center gap-4">
+<button class="p-2 text-slate-500 hover:text-blue-500 transition-colors">
+<span class="material-symbols-outlined">notifications</span>
+</button>
+<div class="w-8 h-8 rounded-full overflow-hidden bg-surface-container">
+<img alt="HR Manager Profile" data-alt="Professional headshot of a middle-aged female executive with a friendly expression in a modern office setting, soft natural lighting" src="https://lh3.googleusercontent.com/aida-public/AB6AXuC66t2WfLZ31g0AnqOt-nkDmSe306M9PtaQe0e2mMdd0wB-5Zs9ysdJvMuvqtX7330zT6y22Sq1-0kASnq61ou-uKPT1mHNYP-cI9c61kaDG7MjE9pAr_73J4ucarDoTx1oOq7AO7c4bhs0GD7YDv-Z6PBr2fsGUWhDsrdFsWN_izaz6n-9JVXE8Uyuu97THasZOi0MgIIBO3mlTrFErmDydeFk4zQ8Zr121DLhrQ2oRkyIgpXabWyU54eJgNydx-KBRbYRs23kYQ"/>
+</div>
+</div>
+</header>
+<main class="flex-grow pt-24 pb-32 px-4 md:px-8 max-w-4xl mx-auto w-full">
+<!-- Progress Stepper -->
+<section class="mb-12">
+<div class="flex justify-between items-end mb-4">
+<div>
+<h1 class="font-headline text-3xl font-extrabold tracking-tight text-on-surface mb-1">Background Details</h1>
+<p class="text-on-surface-variant text-sm">Step 2 of 4: Experience &amp; Education</p>
+</div>
+<div class="text-right hidden md:block">
+<span class="text-primary font-bold text-lg">50%</span>
+<p class="text-[10px] uppercase tracking-widest text-on-surface-variant font-semibold">Completion</p>
+</div>
+</div>
+<div class="h-2 w-full bg-surface-container-high rounded-full overflow-hidden flex gap-1 p-0.5">
+<div class="h-full w-1/4 bg-primary rounded-full transition-all duration-500"></div>
+<div class="h-full w-1/4 bg-primary rounded-full transition-all duration-500"></div>
+<div class="h-full w-1/4 bg-primary-fixed-dim rounded-full"></div>
+<div class="h-full w-1/4 bg-primary-fixed-dim rounded-full"></div>
+</div>
+</section>
+<!-- Form Content -->
+<form class="space-y-8">
+<div class="grid grid-cols-1 md:grid-cols-12 gap-8">
+<!-- Left Column: Primary Inputs -->
+<div class="md:col-span-7 space-y-8">
+<div class="bg-surface-container-lowest p-8 rounded-xl ambient-shadow">
+<div class="space-y-6">
+<!-- Education Dropdown -->
+<div class="group">
+<label class="block text-sm font-medium text-on-surface-variant mb-2 ml-1" for="education">Highest Level of Education</label>
+<div class="relative">
+<select class="block w-full h-14 px-4 bg-surface-container-low border-none rounded-lg text-on-surface focus:ring-2 focus:ring-primary/20 focus:bg-surface-container-lowest transition-all appearance-none cursor-pointer" id="education" name="education">
+<option disabled="" selected="" value="">Select your qualification</option>
+<option value="high-school">High School Diploma</option>
+<option value="associate">Associate Degree</option>
+<option value="bachelor">Bachelor's Degree</option>
+<option value="master">Master's Degree</option>
+<option value="doctorate">Doctorate (PhD)</option>
+<option value="other">Professional Certification</option>
+</select>
+<div class="absolute inset-y-0 right-0 flex items-center pr-4 pointer-events-none text-on-surface-variant">
+<span class="material-symbols-outlined">expand_more</span>
+</div>
+</div>
+</div>
+<!-- Experience Dropdown -->
+<div class="group">
+<label class="block text-sm font-medium text-on-surface-variant mb-2 ml-1" for="experience">Total Years of Experience</label>
+<div class="relative">
+<select class="block w-full h-14 px-4 bg-surface-container-low border-none rounded-lg text-on-surface focus:ring-2 focus:ring-primary/20 focus:bg-surface-container-lowest transition-all appearance-none cursor-pointer" id="experience" name="experience">
+<option disabled="" selected="" value="">Select range</option>
+<option value="0-2">0 - 2 years</option>
+<option value="3-5">3 - 5 years</option>
+<option value="6-10">6 - 10 years</option>
+<option value="11-15">11 - 15 years</option>
+<option value="15+">15+ years</option>
+</select>
+<div class="absolute inset-y-0 right-0 flex items-center pr-4 pointer-events-none text-on-surface-variant">
+<span class="material-symbols-outlined">work_history</span>
+</div>
+</div>
+</div>
+<!-- Last Position Text Input -->
+<div class="group">
+<label class="block text-sm font-medium text-on-surface-variant mb-2 ml-1" for="last_position">Last or Current Job Title</label>
+<div class="relative">
+<input class="block w-full h-14 px-4 bg-surface-container-low border-none rounded-lg text-on-surface placeholder:text-outline/50 focus:ring-2 focus:ring-primary/20 focus:bg-surface-container-lowest transition-all" id="last_position" name="last_position" placeholder="e.g. Senior Project Manager" type="text"/>
+<div class="absolute inset-y-0 right-0 flex items-center pr-4 pointer-events-none text-on-surface-variant">
+<span class="material-symbols-outlined">badge</span>
+</div>
+</div>
+</div>
+</div>
+</div>
+<div class="bg-tertiary-container/30 p-6 rounded-xl flex items-start gap-4">
+<span class="material-symbols-outlined text-tertiary mt-1">info</span>
+<div>
+<h4 class="font-headline font-bold text-on-tertiary-container mb-1">Why this matters</h4>
+<p class="text-sm text-on-tertiary-container/80 leading-relaxed">Our premium sourcing engine uses these data points to match you with executive roles that fit your seniority level and educational background perfectly.</p>
+</div>
+</div>
+</div>
+<!-- Right Column: Context/Editorial -->
+<aside class="md:col-span-5 space-y-6">
+<div class="relative h-64 rounded-2xl overflow-hidden ambient-shadow group">
+<img alt="Modern Office" class="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:scale-105" data-alt="Modern minimalist office interior with clean lines, large windows, and designer furniture in soft natural light" src="https://lh3.googleusercontent.com/aida-public/AB6AXuAUxqo0bixMvclaZHLqhZxrFLDxcvf6TvejGd6xSYnbJ_7wC5-wMsDtZtb1_MSljnUp0Pvq85lARI0-0qKlkQGCKhDYbwq8vQMK-WMtb4tso7280Y7RYeEm26qgMw6h5umDrm3zdHd8kxu-v7c1H-Pzvv469m46XqUzdVTiZ7qdKg0dbwGC3XdggpyBDhon-UwEZ7U-4teO-famhi6RENf5wqpkQgQ_WaqnQQFXrFac5Pj8tsyjmdUIDTVm8Eqmu8moykg3E9-qsw"/>
+<div class="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent flex items-end p-6">
+<p class="text-white text-sm font-medium italic">"Precision in your background leads to excellence in your placement."</p>
+</div>
+</div>
+<div class="bg-surface-container p-6 rounded-2xl">
+<h3 class="font-headline font-bold text-on-surface mb-4">Quick Tips</h3>
+<ul class="space-y-4">
+<li class="flex items-start gap-3">
+<span class="material-symbols-outlined text-primary text-xl">check_circle</span>
+<p class="text-sm text-on-surface-variant">Include the exact title listed on your most recent contract.</p>
+</li>
+<li class="flex items-start gap-3">
+<span class="material-symbols-outlined text-primary text-xl">check_circle</span>
+<p class="text-sm text-on-surface-variant">Years of experience should include relevant internships for junior roles.</p>
+</li>
+</ul>
+</div>
+</aside>
+</div>
+</form>
+</main>
+<!-- Sticky Bottom Navigation -->
+<footer class="fixed bottom-0 w-full bg-white/90 backdrop-blur-lg border-t border-slate-100 shadow-[0_-4px_20px_rgba(0,90,194,0.05)] z-40">
+<div class="max-w-4xl mx-auto px-6 h-20 flex items-center justify-between">
+<button class="flex items-center gap-2 text-on-surface-variant font-medium hover:text-primary transition-colors py-2 px-4 rounded-lg">
+<span class="material-symbols-outlined">arrow_back</span>
+<span>Previous Step</span>
+</button>
+<div class="flex items-center gap-4">
+<span class="text-xs text-on-surface-variant uppercase tracking-widest font-bold hidden sm:inline">Automatic Saving...</span>
+<button class="cta-gradient text-on-primary h-12 px-10 rounded-lg font-bold shadow-md hover:shadow-lg transition-all active:scale-95 flex items-center gap-2">
+<span>Next</span>
+<span class="material-symbols-outlined">arrow_forward</span>
+</button>
+</div>
+</div>
+</footer>
+</body></html>

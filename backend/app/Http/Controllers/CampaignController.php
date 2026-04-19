@@ -1,0 +1,127 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use Illuminate\Http\Request;
+
+use App\Models\Campaign;
+use Illuminate\Http\JsonResponse;
+
+class CampaignController extends Controller
+{
+    /**
+     * Display a listing of the campaigns.
+     */
+    public function index(): JsonResponse
+    {
+        $campaigns = Campaign::with(['minEducation'])->withCount('applicants')->orderBy('created_at', 'desc')->get();
+        return response()->json([
+            'status' => 'success',
+            'data' => $campaigns
+        ]);
+    }
+
+    /**
+     * Store a newly created campaign in storage.
+     */
+    public function store(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'title' => 'required|string|max:255',
+            'department' => 'required|string|max:255',
+            'location' => 'required|string|max:255',
+            'seniority' => 'required|string|max:255',
+            'target_salary' => 'nullable|string|max:255',
+            'description' => 'nullable|string',
+            'required_skills' => 'nullable|array',
+            'required_skills.*' => 'string',
+            'barcode_expiry_type' => 'nullable|string|in:limited,unlimited',
+            'expires_at' => 'nullable|date',
+            'min_education_id' => 'nullable|exists:education_levels,id',
+        ]);
+
+        // Generate a unique token
+        $token = strtoupper(substr($validated['department'], 0, 3)) . '-' . date('Y') . '-' . strtoupper(bin2hex(random_bytes(3)));
+
+        $campaign = Campaign::create(array_merge($validated, [
+            'token' => $token,
+            'status' => 'active',
+            'priority' => 'medium',
+            'launched_at' => now(),
+        ]));
+
+        return response()->json([
+            'status' => 'success',
+            'message' => 'Kampanye berhasil dibuat',
+            'data' => $campaign
+        ], 201);
+    }
+
+    /**
+     * Display the specified campaign by its public token.
+     */
+    public function showByToken(string $token): JsonResponse
+    {
+        $campaign = Campaign::with(['questions', 'minEducation'])
+            ->where('token', $token)
+            ->where('status', 'active')
+            ->firstOrFail();
+
+        // Validate expiration
+        if ($campaign->barcode_expiry_type === 'limited' && $campaign->expires_at && $campaign->expires_at->isPast()) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Tautan lamaran ini telah kedaluwarsa.'
+            ], 410); // 410 Gone
+        }
+
+        return response()->json([
+            'status' => 'success',
+            'data' => $campaign
+        ]);
+    }
+
+    /**
+     * Update the specified campaign in storage.
+     */
+    public function update(Request $request, string $id): JsonResponse
+    {
+        $campaign = Campaign::findOrFail($id);
+
+        $validated = $request->validate([
+            'title' => 'sometimes|string|max:255',
+            'department' => 'sometimes|string|max:255',
+            'location' => 'sometimes|string|max:255',
+            'status' => 'sometimes|string|in:active,draft,closed',
+            'priority' => 'sometimes|string|in:high,medium,low',
+            'description' => 'nullable|string',
+            'required_skills' => 'nullable|array',
+            'required_skills.*' => 'string',
+            'barcode_expiry_type' => 'sometimes|string|in:limited,unlimited',
+            'expires_at' => 'nullable|date',
+            'min_education_id' => 'nullable|exists:education_levels,id',
+        ]);
+
+        $campaign->update($validated);
+
+        return response()->json([
+            'status' => 'success',
+            'message' => 'Kampanye berhasil diperbarui',
+            'data' => $campaign
+        ]);
+    }
+
+    /**
+     * Remove the specified campaign from storage.
+     */
+    public function destroy(string $id): JsonResponse
+    {
+        $campaign = Campaign::findOrFail($id);
+        $campaign->delete();
+
+        return response()->json([
+            'status' => 'success',
+            'message' => 'Kampanye berhasil dihapus'
+        ]);
+    }
+}

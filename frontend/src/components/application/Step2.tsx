@@ -1,0 +1,397 @@
+import { useState, useEffect } from 'react';
+import ImageCropModal from './ImageCropModal';
+
+interface Step2Props {
+  formData: any;
+  updateFormData: (data: any) => void;
+  campaign?: any;
+}
+
+export default function Step2({ formData, updateFormData, campaign }: Step2Props) {
+  const [previews, setPreviews] = useState<{ [key: string]: string }>({});
+  const [cropModal, setCropModal] = useState<{ field: string; src: string } | null>(null);
+
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
+    updateFormData({ [e.target.name]: e.target.value });
+  };
+
+  /** Opens crop modal after file selection */
+  const handlePhotoSelect = (e: React.ChangeEvent<HTMLInputElement>, fieldName: string) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) return;
+
+    const objectUrl = URL.createObjectURL(file);
+    setCropModal({ field: fieldName, src: objectUrl });
+
+    // Reset input so user can re-select same file if needed
+    e.target.value = '';
+  };
+
+  /** Called when crop is confirmed */
+  const handleCropComplete = (croppedFile: File) => {
+    const field = cropModal!.field;
+    updateFormData({ [field]: croppedFile });
+
+    // Revoke old preview if any
+    if (previews[field]) URL.revokeObjectURL(previews[field]);
+
+    const newPreviewUrl = URL.createObjectURL(croppedFile);
+    setPreviews(prev => ({ ...prev, [field]: newPreviewUrl }));
+    setCropModal(null);
+  };
+
+  /** Called when crop is cancelled */
+  const handleCropCancel = () => {
+    if (cropModal?.src) URL.revokeObjectURL(cropModal.src);
+    setCropModal(null);
+  };
+
+  /** Re-open crop modal for already uploaded photo (edit mode) */
+  const handleEditPhoto = (fieldName: string) => {
+    const file = formData[fieldName];
+    if (file && file instanceof File) {
+      const objectUrl = URL.createObjectURL(file);
+      setCropModal({ field: fieldName, src: objectUrl });
+    }
+  };
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>, fieldName: string) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      updateFormData({ [fieldName]: file });
+    }
+  };
+
+  useEffect(() => {
+    // Generate previews for existing image files
+    ['photo_ktp', 'photo_self'].forEach(field => {
+      const file = formData[field];
+      if (file && file instanceof File && file.type.startsWith('image/')) {
+        setPreviews(prev => ({ ...prev, [field]: URL.createObjectURL(file) }));
+      }
+    });
+    return () => {
+      Object.values(previews).forEach(url => URL.revokeObjectURL(url));
+    };
+  }, []);
+
+  const [educationOptions, setEducationOptions] = useState<any[]>([]);
+
+  useEffect(() => {
+    const fetchEdu = async () => {
+      try {
+        const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:7100'}/api/master/education-levels?per_page=100`);
+        const json = await res.json();
+        if (json.status === 'success') {
+          // Map to standard format for selection
+          const mapped = json.data.data.map((item: any) => ({
+            value: item.id,
+            label: item.name,
+            icon: item.level >= 3 ? 'workspace_premium' : 'school'
+          }));
+          setEducationOptions(mapped);
+        }
+      } catch (err) {
+        console.error('Failed to fetch education levels:', err);
+      }
+    };
+    fetchEdu();
+  }, []);
+
+  const experienceOptions = [
+    { value: 'fresh-graduate', label: 'Fresh Graduate', sub: 'Belum ada pengalaman' },
+    { value: '0-2', label: '0 – 2 tahun', sub: 'Entry level' },
+    { value: '3-5', label: '3 – 5 tahun', sub: 'Mid level' },
+    { value: '6-10', label: '6 – 10 tahun', sub: 'Senior level' },
+    { value: '11-15', label: '11 – 15 tahun', sub: 'Expert' },
+    { value: '15+', label: '15+ tahun', sub: 'Veteran' },
+  ];
+
+  return (
+    <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500 w-full max-w-2xl mx-auto">
+      {/* Crop Modal */}
+      {cropModal && (
+        <ImageCropModal
+          imageSrc={cropModal.src}
+          onComplete={handleCropComplete}
+          onCancel={handleCropCancel}
+          aspect={cropModal.field === 'photo_self' ? 3 / 4 : 16 / 10}
+          title={cropModal.field === 'photo_self' ? 'Atur Foto Diri' : 'Atur Foto KTP'}
+        />
+      )}
+
+      <div className="text-center mb-8">
+        <h2 className="text-2xl font-headline font-bold text-on-surface mb-2">Latar Belakang Profesional</h2>
+        <p className="text-on-surface-variant text-sm">Sistem kami menggunakan data ini untuk mencocokkan kualifikasi Anda secara cerdas.</p>
+      </div>
+
+      <div className="space-y-8">
+        {/* Education Level - Card Selection */}
+        <div>
+          <label className="block text-sm font-semibold text-on-surface-variant mb-3 ml-1">Pendidikan Terakhir</label>
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+            {educationOptions.map(opt => (
+              <button
+                key={opt.value}
+                type="button"
+                onClick={() => updateFormData({ education_level_id: opt.value })}
+                className={`flex flex-col items-center gap-1.5 p-4 rounded-xl border-2 transition-all duration-200 text-center ${
+                  formData.education_level_id === opt.value
+                    ? 'border-primary bg-primary/5 ring-1 ring-primary/20 shadow-sm'
+                    : 'border-outline-variant/10 bg-surface-container-low hover:border-outline-variant/30 hover:bg-surface-container-high/50'
+                }`}
+              >
+                <span className={`material-symbols-outlined text-xl ${formData.education_level_id === opt.value ? 'text-primary' : 'text-outline-variant/60'}`}>{opt.icon}</span>
+                <span className={`text-xs font-bold ${formData.education_level_id === opt.value ? 'text-primary' : 'text-on-surface'}`}>{opt.label}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Graduation Major */}
+        <div className="group">
+          <label className="block text-sm font-semibold text-on-surface-variant mb-2 ml-1" htmlFor="graduation_major">
+            Lulusan (Jurusan & Institusi)
+          </label>
+          <div className="relative bg-surface-container-low rounded-2xl transition-all duration-300 focus-within:ring-2 focus-within:ring-primary/40 focus-within:bg-surface-container-lowest overflow-hidden">
+            <div className="absolute inset-y-0 left-4 flex items-center pointer-events-none text-on-surface-variant/50">
+              <span className="material-symbols-outlined">school</span>
+            </div>
+            <input
+              type="text"
+              id="graduation_major"
+              name="graduation_major"
+              value={formData.graduation_major || ''}
+              onChange={handleChange}
+              placeholder="Contoh: Teknik Mesin - Universitas Gadjah Mada"
+              className="w-full bg-transparent border-none py-5 pl-12 pr-6 text-on-surface font-medium placeholder:text-on-surface-variant/30 focus:ring-0 text-lg"
+              required
+            />
+          </div>
+        </div>
+
+        {/* Experience Level - Card Selection */}
+        <div>
+          <label className="block text-sm font-semibold text-on-surface-variant mb-3 ml-1">Total Pengalaman Kerja</label>
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+            {experienceOptions.map(opt => (
+              <button
+                key={opt.value}
+                type="button"
+                onClick={() => updateFormData({ experience_years: opt.value })}
+                className={`flex flex-col items-start gap-0.5 p-4 rounded-xl border-2 transition-all duration-200 text-left ${
+                  formData.experience_years === opt.value
+                    ? 'border-primary bg-primary/5 ring-1 ring-primary/20 shadow-sm'
+                    : 'border-outline-variant/10 bg-surface-container-low hover:border-outline-variant/30 hover:bg-surface-container-high/50'
+                }`}
+              >
+                <span className={`text-sm font-bold ${formData.experience_years === opt.value ? 'text-primary' : 'text-on-surface'}`}>{opt.label}</span>
+                <span className={`text-[10px] ${formData.experience_years === opt.value ? 'text-primary/60' : 'text-outline-variant'}`}>{opt.sub}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Current Job Title */}
+        <div className="group">
+          <label className="block text-sm font-semibold text-on-surface-variant mb-2 ml-1" htmlFor="current_job_title">
+            Jabatan Terakhir atau Saat Ini
+            <span className="text-[10px] text-outline ml-2 font-normal italic">(Kosongi jika Anda Fresh Graduate)</span>
+          </label>
+          <div className="relative bg-surface-container-low rounded-2xl transition-all duration-300 focus-within:ring-2 focus-within:ring-primary/40 focus-within:bg-surface-container-lowest overflow-hidden">
+            <div className="absolute inset-y-0 left-4 flex items-center pointer-events-none text-on-surface-variant/50">
+              <span className="material-symbols-outlined">badge</span>
+            </div>
+            <input
+              type="text"
+              id="current_job_title"
+              name="current_job_title"
+              value={formData.current_job_title || ''}
+              onChange={handleChange}
+              placeholder="Contoh: Senior Project Manager"
+              className="w-full bg-transparent border-none py-5 pl-12 pr-6 text-on-surface font-medium placeholder:text-on-surface-variant/30 focus:ring-0 text-lg"
+            />
+          </div>
+        </div>
+
+        {/* Upload Foto Wajib */}
+        <div className="pt-4">
+          <h3 className="text-sm font-semibold text-on-surface-variant mb-3 ml-1">Upload Foto (Wajib)</h3>
+          <div className="grid grid-cols-1 sm:grid-cols-5 gap-4">
+            {/* Foto Diri - Portrait (3:4) — takes 2 cols, taller */}
+            <div className="sm:col-span-2 relative bg-surface-container-low rounded-2xl border-2 border-dashed border-outline-variant/20 hover:border-primary/40 transition-all overflow-hidden h-52 sm:h-72">
+              {previews.photo_self ? (
+                <>
+                  <img src={previews.photo_self} alt="Preview Diri" className="w-full h-full object-cover" />
+                  <div className="absolute inset-0 bg-black/0 hover:bg-black/40 transition-all flex items-center justify-center gap-2 opacity-0 hover:opacity-100">
+                    <button
+                      type="button"
+                      onClick={() => handleEditPhoto('photo_self')}
+                      className="w-10 h-10 rounded-xl bg-white/90 flex items-center justify-center shadow-lg hover:scale-105 transition-transform"
+                      title="Edit / Crop"
+                    >
+                      <span className="material-symbols-outlined text-on-surface text-lg">crop</span>
+                    </button>
+                    <label className="w-10 h-10 rounded-xl bg-white/90 flex items-center justify-center shadow-lg hover:scale-105 transition-transform cursor-pointer" title="Ganti Foto">
+                      <input type="file" accept="image/jpeg,image/png" onChange={(e) => handlePhotoSelect(e, 'photo_self')} className="hidden" />
+                      <span className="material-symbols-outlined text-on-surface text-lg">swap_horiz</span>
+                    </label>
+                  </div>
+                  <div className="absolute top-2 left-2 bg-primary/80 text-white text-[9px] font-bold px-2 py-0.5 rounded-md uppercase tracking-wider">Foto Diri</div>
+                </>
+              ) : (
+                <label className="flex flex-col items-center justify-center h-full cursor-pointer gap-2 p-4">
+                  <input type="file" accept="image/jpeg,image/png" onChange={(e) => handlePhotoSelect(e, 'photo_self')} className="hidden" required={!formData.photo_self} />
+                  <div className="w-14 h-14 rounded-xl bg-primary/8 flex items-center justify-center">
+                    <span className="material-symbols-outlined text-3xl text-primary/60">photo_camera</span>
+                  </div>
+                  <p className="text-sm font-bold text-on-surface">Foto Diri</p>
+                  <p className="text-[10px] text-outline-variant text-center">Pasfoto portrait<br/>JPG/PNG maks. 3MB</p>
+                </label>
+              )}
+            </div>
+
+            {/* Foto KTP - Landscape — takes 3 cols */}
+            <div className="sm:col-span-3 flex flex-col gap-4">
+              <div className="relative bg-surface-container-low rounded-2xl border-2 border-dashed border-outline-variant/20 hover:border-primary/40 transition-all overflow-hidden h-44 flex-shrink-0">
+                {previews.photo_ktp ? (
+                  <>
+                    <img src={previews.photo_ktp} alt="Preview KTP" className="w-full h-full object-cover" />
+                    <div className="absolute inset-0 bg-black/0 hover:bg-black/40 transition-all flex items-center justify-center gap-2 opacity-0 hover:opacity-100">
+                      <button
+                        type="button"
+                        onClick={() => handleEditPhoto('photo_ktp')}
+                        className="w-10 h-10 rounded-xl bg-white/90 flex items-center justify-center shadow-lg hover:scale-105 transition-transform"
+                        title="Edit / Crop"
+                      >
+                        <span className="material-symbols-outlined text-on-surface text-lg">crop</span>
+                      </button>
+                      <label className="w-10 h-10 rounded-xl bg-white/90 flex items-center justify-center shadow-lg hover:scale-105 transition-transform cursor-pointer" title="Ganti Foto">
+                        <input type="file" accept="image/jpeg,image/png" onChange={(e) => handlePhotoSelect(e, 'photo_ktp')} className="hidden" />
+                        <span className="material-symbols-outlined text-on-surface text-lg">swap_horiz</span>
+                      </label>
+                    </div>
+                    <div className="absolute top-2 left-2 bg-primary/80 text-white text-[9px] font-bold px-2 py-0.5 rounded-md uppercase tracking-wider">KTP</div>
+                  </>
+                ) : (
+                  <label className="flex flex-col items-center justify-center h-full cursor-pointer gap-2 p-4">
+                    <input type="file" accept="image/jpeg,image/png" onChange={(e) => handlePhotoSelect(e, 'photo_ktp')} className="hidden" required={!formData.photo_ktp} />
+                    <div className="w-12 h-12 rounded-xl bg-primary/8 flex items-center justify-center">
+                      <span className="material-symbols-outlined text-2xl text-primary/60">badge</span>
+                    </div>
+                    <p className="text-sm font-bold text-on-surface">Foto KTP</p>
+                    <p className="text-[10px] text-outline-variant">JPG/PNG maks. 3MB</p>
+                  </label>
+                )}
+              </div>
+              {/* Helper text below KTP */}
+              <div className="flex gap-2.5 items-start p-3 rounded-xl bg-surface-container-low/50 border border-outline-variant/8">
+                <span className="material-symbols-outlined text-outline-variant/50 text-lg mt-0.5">info</span>
+                <p className="text-[11px] text-outline-variant leading-relaxed">Pastikan foto KTP jelas, tidak buram, dan seluruh informasi terbaca. Foto diri sebaiknya berlatar belakang polos.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Upload Dokumen Opsional */}
+        <div className="pt-2">
+          <h3 className="text-sm font-semibold text-on-surface-variant mb-1 ml-1">Upload Dokumen Tambahan</h3>
+          <p className="text-[11px] text-outline-variant mb-3 ml-1 italic">Opsional — Lampirkan untuk memperkuat peluang Anda. (PDF/JPG/PNG maks. 5MB)</p>
+          
+          <div className="space-y-2">
+            {/* CV */}
+            <div className="relative bg-surface-container-low rounded-xl hover:bg-surface-container-high/50 transition-all p-3.5 flex items-center gap-3 overflow-hidden group cursor-pointer border border-outline-variant/8 hover:border-primary/20">
+              <input type="file" accept=".pdf,image/jpeg,image/png" onChange={(e) => handleFileChange(e, 'document_cv')} className="absolute inset-0 opacity-0 cursor-pointer z-10" />
+              <div className={`w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0 ${formData.document_cv ? 'bg-primary/10' : 'bg-surface-container'}`}>
+                <span className={`material-symbols-outlined text-xl ${formData.document_cv ? 'text-primary' : 'text-outline-variant/50'}`}>
+                  {formData.document_cv ? 'check_circle' : 'description'}
+                </span>
+              </div>
+              <div className="flex-1 truncate">
+                <p className="text-sm font-bold text-on-surface">CV / Resume</p>
+                <p className="text-[10px] text-outline-variant truncate">{formData.document_cv?.name || 'Belum dipilih — klik untuk upload'}</p>
+              </div>
+              <span className="material-symbols-outlined text-outline-variant/30 text-lg">upload</span>
+            </div>
+
+            {/* Ijazah */}
+            <div className="relative bg-surface-container-low rounded-xl hover:bg-surface-container-high/50 transition-all p-3.5 flex items-center gap-3 overflow-hidden group cursor-pointer border border-outline-variant/8 hover:border-primary/20">
+              <input type="file" accept=".pdf,image/jpeg,image/png" onChange={(e) => handleFileChange(e, 'document_ijazah')} className="absolute inset-0 opacity-0 cursor-pointer z-10" />
+              <div className={`w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0 ${formData.document_ijazah ? 'bg-primary/10' : 'bg-surface-container'}`}>
+                <span className={`material-symbols-outlined text-xl ${formData.document_ijazah ? 'text-primary' : 'text-outline-variant/50'}`}>
+                  {formData.document_ijazah ? 'check_circle' : 'workspace_premium'}
+                </span>
+              </div>
+              <div className="flex-1 truncate">
+                <p className="text-sm font-bold text-on-surface">Ijazah Terakhir</p>
+                <p className="text-[10px] text-outline-variant truncate">{formData.document_ijazah?.name || 'Belum dipilih — klik untuk upload'}</p>
+              </div>
+              <span className="material-symbols-outlined text-outline-variant/30 text-lg">upload</span>
+            </div>
+
+            {/* Sertifikat - Multiple */}
+            <div className="space-y-2">
+              <div className="relative bg-surface-container-low rounded-xl hover:bg-surface-container-high/50 transition-all p-3.5 flex items-center gap-3 overflow-hidden group cursor-pointer border border-outline-variant/8 hover:border-primary/20">
+                <input 
+                  type="file" 
+                  accept=".pdf,image/jpeg,image/png" 
+                  multiple
+                  onChange={(e) => {
+                    const files = Array.from(e.target.files || []);
+                    if (files.length > 0) {
+                      const currentRaw = formData.document_sertifikat;
+                      const current = Array.isArray(currentRaw) ? currentRaw : (currentRaw ? [currentRaw] : []);
+                      updateFormData({ document_sertifikat: [...current, ...files] });
+                    }
+                    e.target.value = '';
+                  }} 
+                  className="absolute inset-0 opacity-0 cursor-pointer z-10" 
+                />
+                <div className={`w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0 ${(formData.document_sertifikat?.length > 0) ? 'bg-primary/10' : 'bg-surface-container'}`}>
+                  <span className={`material-symbols-outlined text-xl ${(formData.document_sertifikat?.length > 0) ? 'text-primary' : 'text-outline-variant/50'}`}>
+                    {(formData.document_sertifikat?.length > 0) ? 'check_circle' : 'history_edu'}
+                  </span>
+                </div>
+                <div className="flex-1 truncate">
+                  <p className="text-sm font-bold text-on-surface">Sertifikat Pendukung</p>
+                  <p className="text-[10px] text-outline-variant truncate">
+                    {(formData.document_sertifikat?.length > 0)
+                      ? `${formData.document_sertifikat.length} file terpilih — klik untuk tambah lagi`
+                      : 'Belum dipilih — bisa upload lebih dari 1 file'}
+                  </p>
+                </div>
+                <span className="material-symbols-outlined text-outline-variant/30 text-lg">add_circle</span>
+              </div>
+
+              {/* List of uploaded sertifikat files */}
+              {formData.document_sertifikat?.length > 0 && (
+                <div className="space-y-1 pl-1">
+                  {formData.document_sertifikat.map((file: File, idx: number) => (
+                    <div key={`${file.name}-${idx}`} className="flex items-center gap-2 py-1.5 px-3 rounded-lg bg-surface-container-lowest border border-outline-variant/5">
+                      <span className="material-symbols-outlined text-primary/50 text-sm">attachment</span>
+                      <span className="text-xs font-medium text-on-surface flex-1 truncate">{file.name}</span>
+                      <span className="text-[9px] text-outline-variant">{(file.size / 1024).toFixed(0)} KB</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const updated = [...formData.document_sertifikat];
+                          updated.splice(idx, 1);
+                          updateFormData({ document_sertifikat: updated });
+                        }}
+                        className="w-6 h-6 rounded-md flex items-center justify-center text-outline-variant hover:text-error hover:bg-error/10 transition-all"
+                        title="Hapus file"
+                      >
+                        <span className="material-symbols-outlined text-sm">close</span>
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

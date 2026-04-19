@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+
+<html class="light" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Executive Recruiter - Step 3: Skills &amp; Questions</title>
+<!-- Fonts -->
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Manrope:wght@600;700;800&amp;display=swap" rel="stylesheet"/>
+<!-- Material Symbols -->
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<!-- Tailwind CSS -->
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+      tailwind.config = {
+        darkMode: "class",
+        theme: {
+          extend: {
+            "colors": {
+                    "on-primary-container": "#004eaa",
+                    "inverse-surface": "#0c0f10",
+                    "secondary-dim": "#515359",
+                    "on-tertiary-container": "#47445f",
+                    "tertiary": "#5f5c78",
+                    "on-secondary-fixed-variant": "#5a5b61",
+                    "on-tertiary": "#fcf7ff",
+                    "surface-container-highest": "#dbe4e7",
+                    "surface-container": "#eaeff1",
+                    "tertiary-dim": "#53506b",
+                    "surface-dim": "#d1dce0",
+                    "on-surface-variant": "#586064",
+                    "primary-container": "#d8e2ff",
+                    "tertiary-fixed": "#d3ceef",
+                    "tertiary-container": "#d3ceef",
+                    "surface-container-low": "#f1f4f6",
+                    "error": "#9f403d",
+                    "secondary-fixed-dim": "#d4d4db",
+                    "outline": "#737c7f",
+                    "primary-dim": "#004fab",
+                    "inverse-primary": "#4d8eff",
+                    "on-tertiary-fixed-variant": "#504e69",
+                    "tertiary-fixed-dim": "#c5c0e0",
+                    "primary-fixed-dim": "#c3d4ff",
+                    "on-primary": "#f7f7ff",
+                    "on-primary-fixed-variant": "#0057bd",
+                    "secondary-fixed": "#e2e2e9",
+                    "on-background": "#2b3437",
+                    "on-tertiary-fixed": "#34314b",
+                    "on-error-container": "#752121",
+                    "surface-container-high": "#e2e9ec",
+                    "primary": "#005ac2",
+                    "inverse-on-surface": "#9b9d9e",
+                    "on-primary-fixed": "#003c86",
+                    "surface-variant": "#dbe4e7",
+                    "surface-bright": "#f8f9fa",
+                    "surface-tint": "#005ac2",
+                    "on-surface": "#2b3437",
+                    "on-error": "#fff7f6",
+                    "secondary": "#5e5f65",
+                    "on-secondary-container": "#505157",
+                    "error-dim": "#4e0309",
+                    "surface-container-lowest": "#ffffff",
+                    "background": "#f8f9fa",
+                    "surface": "#f8f9fa",
+                    "on-secondary-fixed": "#3e3f45",
+                    "secondary-container": "#e2e2e9",
+                    "primary-fixed": "#d8e2ff",
+                    "on-secondary": "#f9f8ff",
+                    "outline-variant": "#abb3b7",
+                    "error-container": "#fe8983"
+            },
+            "borderRadius": {
+                    "DEFAULT": "0.25rem",
+                    "lg": "0.5rem",
+                    "xl": "0.75rem",
+                    "full": "9999px"
+            },
+            "fontFamily": {
+                    "headline": ["Manrope"],
+                    "body": ["Inter"],
+                    "label": ["Inter"]
+            }
+          },
+        },
+      }
+    </script>
+<style>
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+        }
+        .step-active { width: 100%; transition: width 1s ease-in-out; }
+        .glass-card {
+            background: rgba(255, 255, 255, 0.8);
+            backdrop-filter: blur(12px);
+        }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+    </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-surface font-body text-on-surface">
+<!-- Top Navigation Anchor (Suppressing Global Nav for Transactional Journey) -->
+<header class="fixed top-0 w-full z-50 bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl border-b border-slate-200/20 shadow-sm px-6 h-16 flex items-center justify-between">
+<div class="flex items-center gap-4">
+<span class="text-xl font-bold text-slate-900 font-headline tracking-tight">Executive Recruiter</span>
+</div>
+<div class="flex items-center gap-6">
+<div class="hidden md:flex gap-6">
+<span class="font-['Manrope'] font-semibold tracking-tight text-slate-500">Dashboard</span>
+<span class="font-['Manrope'] font-semibold tracking-tight text-blue-600 border-b-2 border-blue-600 pb-1">Applicants</span>
+<span class="font-['Manrope'] font-semibold tracking-tight text-slate-500">Campaigns</span>
+</div>
+<div class="flex items-center gap-4">
+<span class="material-symbols-outlined text-slate-500">notifications</span>
+<img alt="HR Manager" class="w-8 h-8 rounded-full border border-surface-container-high shadow-sm" data-alt="Professional portrait of an executive manager in a modern office with soft natural lighting and a confident smile" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDJsY_dYtqL81qX8S02uRDmXxlDLHCs7HIlAE6zi0Ajta159FBd8bAEalOLNO-7iwoUtl4XCLKW6gskGyLkyIB-eOMqo9wJFhbuPPSmbV2SdqsrQgHYkzgegolDut3yPGbAMYwaRNIc33iT7jCNJ003X34nMW8fftfAw9L9j1DizAVeZPGT5inoErmimldYdKBRxnAZu2IEtYCFfnwsDRvWCoLvjoIptVyrRTeNFPbJqXjng5dEcFrWEZG2gDwBMvtr0HsluZKa5w"/>
+</div>
+</div>
+</header>
+<main class="pt-24 pb-32 px-4 max-w-4xl mx-auto min-h-screen">
+<!-- Progress Stepper Component -->
+<div class="mb-12">
+<div class="flex justify-between items-end mb-4">
+<div class="space-y-1">
+<span class="text-primary font-bold font-headline text-sm tracking-wider uppercase">Step 3 of 4</span>
+<h1 class="text-3xl font-extrabold font-headline text-on-surface tracking-tight">Expertise &amp; Fit</h1>
+</div>
+<div class="text-right hidden sm:block">
+<p class="text-on-surface-variant text-sm">Estimated time: 3 mins</p>
+</div>
+</div>
+<!-- Soft Progress Indicator (Design System 5) -->
+<div class="flex gap-2 h-1.5 w-full">
+<div class="flex-1 bg-primary rounded-full"></div>
+<div class="flex-1 bg-primary rounded-full"></div>
+<div class="flex-1 bg-primary-fixed-dim rounded-full relative overflow-hidden">
+<div class="absolute inset-0 bg-primary w-1/2"></div>
+</div>
+<div class="flex-1 bg-surface-container-high rounded-full"></div>
+</div>
+</div>
+<div class="grid grid-cols-1 md:grid-cols-12 gap-8">
+<!-- Main Form Canvas -->
+<div class="md:col-span-8 space-y-8">
+<!-- Section 1: Multiple Choice (Asymmetric Layout Hint) -->
+<section class="space-y-6">
+<div class="flex items-center gap-3">
+<div class="w-1.5 h-6 bg-primary rounded-full"></div>
+<h2 class="text-xl font-bold font-headline">Behavioral Assessment</h2>
+</div>
+<div class="bg-surface-container-lowest p-6 rounded-xl shadow-[0_4px_20px_rgba(0,90,194,0.04)] border border-transparent">
+<p class="text-on-surface font-medium mb-6">How do you typically manage cross-functional stakeholder expectations during a product pivot?</p>
+<div class="space-y-3">
+<label class="group flex items-center p-4 bg-surface-container-low rounded-lg cursor-pointer hover:bg-primary-container transition-colors duration-200">
+<input class="w-5 h-5 text-primary border-outline-variant focus:ring-primary/40 bg-white" name="pivot_mgt" type="radio"/>
+<span class="ml-4 text-on-surface group-hover:text-on-primary-container transition-colors">Data-driven negotiation and roadmap realignment.</span>
+</label>
+<label class="group flex items-center p-4 bg-surface-container-low rounded-lg cursor-pointer hover:bg-primary-container transition-colors duration-200">
+<input class="w-5 h-5 text-primary border-outline-variant focus:ring-primary/40 bg-white" name="pivot_mgt" type="radio"/>
+<span class="ml-4 text-on-surface group-hover:text-on-primary-container transition-colors">Individual stakeholder interviews to build consensus.</span>
+</label>
+<label class="group flex items-center p-4 bg-surface-container-low rounded-lg cursor-pointer hover:bg-primary-container transition-colors duration-200">
+<input class="w-5 h-5 text-primary border-outline-variant focus:ring-primary/40 bg-white" name="pivot_mgt" type="radio"/>
+<span class="ml-4 text-on-surface group-hover:text-on-primary-container transition-colors">Direct leadership directive with clear OKR updates.</span>
+</label>
+</div>
+</div>
+</section>
+<!-- Section 2: Skills Selection (Bento-lite style) -->
+<section class="space-y-6">
+<div class="flex items-center gap-3">
+<div class="w-1.5 h-6 bg-primary rounded-full"></div>
+<h2 class="text-xl font-bold font-headline">Core Tech Stack</h2>
+</div>
+<div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+<!-- Skill Chip -->
+<label class="relative flex flex-col items-center justify-center p-4 rounded-xl border border-outline-variant/10 bg-surface-container-lowest hover:bg-surface-container-low transition-all cursor-pointer group">
+<input class="absolute top-3 right-3 rounded text-primary focus:ring-primary/40 border-outline-variant/30" type="checkbox"/>
+<span class="material-symbols-outlined text-primary mb-2 text-3xl">cloud_done</span>
+<span class="text-sm font-semibold font-headline">AWS / Azure</span>
+</label>
+<label class="relative flex flex-col items-center justify-center p-4 rounded-xl border border-outline-variant/10 bg-surface-container-lowest hover:bg-surface-container-low transition-all cursor-pointer group">
+<input class="absolute top-3 right-3 rounded text-primary focus:ring-primary/40 border-outline-variant/30" type="checkbox"/>
+<span class="material-symbols-outlined text-primary mb-2 text-3xl">database</span>
+<span class="text-sm font-semibold font-headline">PostgreSQL</span>
+</label>
+<label class="relative flex flex-col items-center justify-center p-4 rounded-xl border border-outline-variant/10 bg-surface-container-lowest hover:bg-surface-container-low transition-all cursor-pointer group">
+<input class="absolute top-3 right-3 rounded text-primary focus:ring-primary/40 border-outline-variant/30" type="checkbox"/>
+<span class="material-symbols-outlined text-primary mb-2 text-3xl">monitoring</span>
+<span class="text-sm font-semibold font-headline">Data Dog</span>
+</label>
+<label class="relative flex flex-col items-center justify-center p-4 rounded-xl border border-outline-variant/10 bg-surface-container-lowest hover:bg-surface-container-low transition-all cursor-pointer group">
+<input class="absolute top-3 right-3 rounded text-primary focus:ring-primary/40 border-outline-variant/30" type="checkbox"/>
+<span class="material-symbols-outlined text-primary mb-2 text-3xl">hub</span>
+<span class="text-sm font-semibold font-headline">Kubernetes</span>
+</label>
+<label class="relative flex flex-col items-center justify-center p-4 rounded-xl border border-outline-variant/10 bg-surface-container-lowest hover:bg-surface-container-low transition-all cursor-pointer group">
+<input checked="" class="absolute top-3 right-3 rounded text-primary focus:ring-primary/40 border-outline-variant/30" type="checkbox"/>
+<span class="material-symbols-outlined text-primary mb-2 text-3xl">terminal</span>
+<span class="text-sm font-semibold font-headline">Node.js</span>
+</label>
+<label class="relative flex flex-col items-center justify-center p-4 rounded-xl border border-outline-variant/10 bg-surface-container-lowest hover:bg-surface-container-low transition-all cursor-pointer group">
+<input class="absolute top-3 right-3 rounded text-primary focus:ring-primary/40 border-outline-variant/30" type="checkbox"/>
+<span class="material-symbols-outlined text-primary mb-2 text-3xl">security</span>
+<span class="text-sm font-semibold font-headline">OAuth 2.0</span>
+</label>
+</div>
+</section>
+<!-- Section 3: Open Text (Editorial Authority) -->
+<section class="space-y-6">
+<div class="flex items-center gap-3">
+<div class="w-1.5 h-6 bg-primary rounded-full"></div>
+<h2 class="text-xl font-bold font-headline">The Professional "Why"</h2>
+</div>
+<div class="space-y-4">
+<div class="flex flex-col gap-2">
+<label class="text-sm font-medium text-on-surface-variant ml-1">Describe a complex technical challenge you solved (Max 500 words)</label>
+<textarea class="w-full bg-surface-container-low border-none rounded-xl p-4 focus:ring-2 focus:ring-primary/20 focus:bg-white transition-all text-on-surface placeholder:text-outline-variant" placeholder="Start typing your response..." rows="6"></textarea>
+</div>
+</div>
+</section>
+</div>
+<!-- Side Sidebar / Metadata (Asymmetric Layout) -->
+<aside class="md:col-span-4 space-y-6">
+<div class="glass-card p-6 rounded-2xl border border-outline-variant/10 sticky top-24">
+<h3 class="font-headline font-bold text-lg mb-4">Position Highlights</h3>
+<div class="space-y-4">
+<div class="flex items-start gap-3">
+<span class="material-symbols-outlined text-primary">payments</span>
+<div>
+<p class="text-xs text-on-surface-variant font-medium">Budget Range</p>
+<p class="font-semibold">$180k - $220k</p>
+</div>
+</div>
+<div class="flex items-start gap-3">
+<span class="material-symbols-outlined text-primary">distance</span>
+<div>
+<p class="text-xs text-on-surface-variant font-medium">Location</p>
+<p class="font-semibold">Remote (USA Preferred)</p>
+</div>
+</div>
+<div class="flex items-start gap-3">
+<span class="material-symbols-outlined text-primary">verified_user</span>
+<div>
+<p class="text-xs text-on-surface-variant font-medium">Seniority</p>
+<span class="inline-flex mt-1 items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-tertiary-container text-on-tertiary-container uppercase tracking-tight">
+                                    L6 Principal
+                                </span>
+</div>
+</div>
+</div>
+<hr class="my-6 border-outline-variant/10"/>
+<div class="space-y-3">
+<p class="text-sm italic text-on-surface-variant">"We're looking for architects who think in systems, not just code."</p>
+<div class="flex items-center gap-2">
+<img class="w-6 h-6 rounded-full" data-alt="Close-up of a middle-aged tech executive with glasses and a friendly, intelligent expression" src="https://lh3.googleusercontent.com/aida-public/AB6AXuB2DFzpqjg4YBGmZ52ocqMuPqijIk7m71HkoAnOLUAv-JffCCAQOhWWGR-bvPiMbUBZ3pjPqMztNMvvVVb3-OiHImDXeJCWa8EV-Q7uOhpg8IJp5jA5x17maeS2KSdFdMSNus9n1OQ0JWVD89corJNdSV0FO0cNe_Um5Dhn545rpChKNmY80RCIrrath0BnoHhmTLFHgDyLqpurn13UGWJYCqwFc-nKBa_4q4SXZEwieaq67dkYGjhNGvYowbl1EXgaiOSzrBbSHQ"/>
+<span class="text-xs font-bold">— Marcus Thorne, CTO</span>
+</div>
+</div>
+</div>
+</aside>
+</div>
+</main>
+<!-- Sticky Bottom Navigation (Next Button) -->
+<footer class="fixed bottom-0 left-0 w-full bg-white/90 backdrop-blur-xl border-t border-slate-100 py-4 px-6 md:px-12 z-40">
+<div class="max-w-4xl mx-auto flex items-center justify-between">
+<button class="flex items-center gap-2 text-primary font-bold hover:text-primary-dim transition-colors group px-4 py-2">
+<span class="material-symbols-outlined group-hover:-translate-x-1 transition-transform">arrow_back</span>
+<span>Previous Step</span>
+</button>
+<div class="flex items-center gap-4">
+<p class="hidden sm:block text-sm text-on-surface-variant font-medium">Your progress is saved automatically</p>
+<button class="bg-gradient-to-br from-primary to-primary-dim text-on-primary font-bold py-3 px-10 rounded-lg shadow-lg hover:shadow-primary/20 hover:scale-[1.02] active:scale-95 transition-all flex items-center gap-2">
+<span>Continue to Step 4</span>
+<span class="material-symbols-outlined text-sm">arrow_forward</span>
+</button>
+</div>
+</div>
+</footer>
+<!-- Mobile Bottom NavBar (Suppressed for transactional journey, only visible if user escapes flow) -->
+<div class="hidden">
+<!-- Replaced by Sticky Next Button for this specific task context -->
+</div>
+</body></html>

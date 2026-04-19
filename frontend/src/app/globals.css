@@ -1,0 +1,172 @@
+@import "tailwindcss";
+
+@theme {
+  /* ========================================
+     HBM Corporation — Design System Tokens
+     Palette: Professional Blue (M3-inspired)
+     ======================================== */
+
+  /* Primary */
+  --color-primary: #005ac2;
+  --color-primary-dim: #004a9e;
+  --color-on-primary: #ffffff;
+  --color-primary-container: #d6e3ff;
+  --color-on-primary-container: #001b3e;
+
+  /* Secondary */
+  --color-secondary: #555f71;
+  --color-on-secondary: #ffffff;
+  --color-secondary-container: #d9e3f8;
+  --color-on-secondary-container: #121c2b;
+
+  /* Tertiary */
+  --color-tertiary: #6e5676;
+  --color-on-tertiary: #ffffff;
+  --color-tertiary-container: #f7d8ff;
+  --color-on-tertiary-container: #27132f;
+
+  /* Error */
+  --color-error: #ba1a1a;
+  --color-on-error: #ffffff;
+  --color-error-container: #ffdad6;
+  --color-on-error-container: #410002;
+
+  /* Success (custom extension) */
+  --color-success: #1b6d2f;
+  --color-on-success: #ffffff;
+
+  /* Surface & Background */
+  --color-background: #f8f9ff;
+  --color-on-background: #191c20;
+  --color-surface: #f8f9ff;
+  --color-on-surface: #191c20;
+  --color-surface-variant: #dfe2eb;
+  --color-on-surface-variant: #43474e;
+
+  --color-surface-container-lowest: #ffffff;
+  --color-surface-container-low: #f2f3fa;
+  --color-surface-container: #eceff6;
+  --color-surface-container-high: #e6e8f0;
+  --color-surface-container-highest: #e1e2ea;
+  --color-surface-bright: #f8f9ff;
+
+  /* Outline */
+  --color-outline: #73777f;
+  --color-outline-variant: #c3c6cf;
+
+  /* Inverse */
+  --color-inverse-surface: #2e3036;
+  --color-inverse-on-surface: #eff0f7;
+  --color-inverse-primary: #aac7ff;
+
+  /* Fixed Colors (for progress bars etc) */
+  --color-primary-fixed-dim: #aac7ff;
+
+  /* Typography */
+  --font-headline: var(--font-manrope), sans-serif;
+  --font-body: var(--font-inter), sans-serif;
+  --font-label: var(--font-inter), sans-serif;
+
+  /* Border Radius */
+  --radius-lg: 0.5rem;
+  --radius-xl: 1rem;
+  --radius-xxl: 1.5rem;
+
+  /* Animations */
+  --transition-premium: 300ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+:root {
+  --background: #f8f9ff;
+  --foreground: #191c20;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  @apply font-body antialiased;
+}
+
+/* ============================================
+   Custom Components & Effects
+   ============================================ */
+
+/* Primary CTA — guaranteed white text on blue */
+.signature-texture-cta {
+  background: linear-gradient(135deg, #005ac2 0%, #004a9e 60%, #003d82 100%);
+  color: #ffffff;
+  position: relative;
+  overflow: hidden;
+}
+
+.signature-texture-cta::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.12) 0%, rgba(255, 255, 255, 0) 100%);
+  pointer-events: none;
+}
+
+/* Alias for SuccessPage button — same as texture-cta */
+.signature-gradient {
+  background: linear-gradient(135deg, #005ac2 0%, #004a9e 60%, #003d82 100%);
+  color: #ffffff;
+}
+
+/* Glass Morphism */
+.glass-card {
+  backdrop-filter: blur(16px);
+  background-color: rgba(255, 255, 255, 0.82);
+}
+
+/* Soft ambient shadow */
+.ambient-shadow {
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.04),
+    0 4px 16px rgba(0, 0, 0, 0.06),
+    0 12px 40px rgba(0, 90, 194, 0.04);
+}
+
+/* Focus states */
+.ghost-border-focus {
+  @apply transition-all duration-200 outline-none;
+}
+
+.ghost-border-focus:focus {
+  @apply ring-2 ring-primary/40;
+}
+
+/* Texture Overlays */
+.signature-noise {
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
+  opacity: 0.03;
+  mix-blend-mode: soft-light;
+  pointer-events: none;
+}
+
+/* Custom scrollbar for modals */
+.custom-scrollbar::-webkit-scrollbar {
+  width: 6px;
+}
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: var(--color-outline-variant);
+  border-radius: 100px;
+}
+
+/* Fade-in and scale-up for modals */
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes scale-up {
+  from { opacity: 0; transform: scale(0.96); }
+  to { opacity: 1; transform: scale(1); }
+}
+.animate-fade-in { animation: fade-in 200ms ease-out; }
+.animate-scale-up { animation: scale-up 300ms cubic-bezier(0.4, 0, 0.2, 1); }

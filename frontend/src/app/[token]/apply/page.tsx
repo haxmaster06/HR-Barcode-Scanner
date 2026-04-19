@@ -1,0 +1,256 @@
+'use client';
+
+import { use } from 'react';
+import NextImage from 'next/image';
+import Link from 'next/link';
+import Swal from 'sweetalert2';
+import { useMultiStepForm } from '@/hooks/useMultiStepForm';
+import Step1 from '@/components/application/Step1';
+import Step2 from '@/components/application/Step2';
+import Step3 from '@/components/application/Step3';
+import Step4 from '@/components/application/Step4';
+import SuccessPage from '@/components/application/SuccessPage';
+import { useState, useEffect } from 'react';
+
+export default function ApplicationPage({ params }: { params: Promise<{ token: string }> }) {
+  const { token } = use(params);
+  const totalSteps = 4;
+  const { currentStep, setCurrentStep, formData, updateFormData, nextStep, prevStep, isFirstStep, isLastStep, clearStorage, isLoaded } = useMultiStepForm(totalSteps, `hbm_applicant_form_${token}`);
+  const [isSubmitted, setIsSubmitted] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [campaign, setCampaign] = useState<any>(null);
+
+  useEffect(() => {
+    const fetchCampaign = async () => {
+      try {
+        const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:7100'}/api/campaigns/${token}`);
+        if (response.ok) {
+          const result = await response.json();
+          setCampaign(result.data);
+        }
+      } catch (err) {
+        console.error('Failed to fetch campaign:', err);
+      }
+    };
+    fetchCampaign();
+  }, [token]);
+
+  const stepsTitle = [
+    'Informasi Pribadi',
+    'Latar Belakang Profesional',
+    'Keahlian & Keterampilan',
+    'Review Final',
+  ];
+
+  const handleSubmit = async () => {
+    setIsSubmitting(true);
+    try {
+      const data = new FormData();
+      
+      // Append basic info
+      Object.keys(formData).forEach(key => {
+        if (key !== 'dynamic_answers' && key !== 'files') {
+           if (Array.isArray(formData[key])) {
+             // Handle array (like multiple sertifikat files)
+             formData[key].forEach((item: any) => {
+               data.append(`${key}[]`, item);
+             });
+           } else {
+             data.append(key, formData[key]);
+           }
+        }
+      });
+
+      // Append dynamic answers (json)
+      if (formData.dynamic_answers) {
+        data.append('dynamic_answers', JSON.stringify(formData.dynamic_answers));
+      }
+
+      // Append files
+      if (formData.files) {
+        Object.keys(formData.files).forEach(questionId => {
+          const file = formData.files[questionId];
+          if (file) {
+            data.append(`files[${questionId}]`, file);
+          }
+        });
+      }
+
+      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:7100'}/api/campaigns/${token}/apply`, {
+        method: 'POST',
+        headers: {
+          'Accept': 'application/json',
+          // Note: Browser will automatically set the correct Content-Type with boundary for FormData
+        },
+        body: data,
+      });
+
+      if (response.ok) {
+        setIsSubmitted(true);
+        clearStorage(); // Empty the draft so it doesn't stay around after submitting
+      } else {
+        const error = await response.json();
+        
+        let errorBody = 'Silakan periksa kembali beberapa input yang bertanda merah atau belum lengkap.';
+        if (error.errors) {
+            const errorList = Object.values(error.errors).flat().map((msg: any) => `<li>${msg}</li>`).join('');
+            errorBody = `<ul style="text-align: left; padding-left: 20px; font-size: 14px;">${errorList}</ul>`;
+        }
+
+        Swal.fire({
+          icon: 'error',
+          title: 'Oops, Data Belum Lengkap',
+          html: errorBody,
+          confirmButtonColor: '#005AC2',
+          confirmButtonText: 'Periksa Kembali'
+        });
+      }
+    } catch (err) {
+      console.error('Submission error:', err);
+      Swal.fire({
+        icon: 'error',
+        title: 'Koneksi Terputus',
+        text: 'Kesalahan jaringan. Silakan cek sinyal Anda dan coba lagi.',
+        confirmButtonColor: '#005AC2'
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleNext = () => {
+    if (isLastStep) {
+      handleSubmit();
+    } else {
+      nextStep();
+    }
+  };
+
+  const renderStep = () => {
+    if (isSubmitted) return <SuccessPage />;
+
+    switch (currentStep) {
+      case 1:
+        return <Step1 formData={formData} updateFormData={updateFormData} campaign={campaign} />;
+      case 2:
+        return <Step2 formData={formData} updateFormData={updateFormData} campaign={campaign} />;
+      case 3:
+        return <Step3 formData={formData} updateFormData={updateFormData} campaign={campaign} nextStep={nextStep} prevStep={prevStep} />;
+      case 4:
+        return <Step4 formData={formData} setStep={(s) => setCurrentStep(s)} campaign={campaign} />;
+      default:
+        return <Step1 formData={formData} updateFormData={updateFormData} campaign={campaign} />;
+    }
+  };
+
+  return (
+    <div className="bg-background text-on-background font-body min-h-screen flex flex-col">
+      {/* Top Navigation */}
+      <nav className="fixed top-0 w-full z-50 glass-card border-b border-outline-variant/30 shadow-sm flex justify-between items-center px-6 h-16">
+        <div className="flex items-center gap-4">
+          <NextImage src="/logo-hbm.png" alt="HBM Logo" width={32} height={32} className="object-contain" />
+          <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-4">
+            <span className="text-lg font-bold text-on-surface font-headline tracking-tight leading-tight">HBM Recruitment</span>
+            {campaign && (
+              <span className="hidden sm:inline-block px-2 py-0.5 bg-primary-container text-on-primary-container text-[10px] font-bold rounded uppercase">
+                {campaign.title}
+              </span>
+            )}
+          </div>
+        </div>
+        <div className="flex items-center gap-4">
+          <Link 
+            href={`/${token}`}
+            className="text-on-surface-variant hover:text-primary transition-colors text-sm font-medium"
+          >
+            Batalkan Lamaran
+          </Link>
+        </div>
+      </nav>
+
+      <main className={`flex-grow pt-24 pb-32 px-4 sm:px-6 lg:px-8 mx-auto w-full transition-all duration-500 ${currentStep === 4 ? 'max-w-5xl' : 'max-w-3xl'}`}>
+        {/* Progress Stepper */}
+        <div className="mb-12">
+          {!isSubmitted && (
+            <>
+              <div className="flex justify-between items-end mb-4">
+                <div>
+                  <span className="text-primary font-bold font-headline text-sm tracking-wider uppercase">
+                    Tahap {currentStep} dari {totalSteps}
+                  </span>
+                  <h1 className="text-3xl font-extrabold text-on-surface font-headline tracking-tight mt-1">
+                    {stepsTitle[currentStep - 1]}
+                  </h1>
+                </div>
+                <div className="hidden sm:block text-right">
+                  {currentStep < totalSteps && (
+                    <span className="text-on-surface-variant text-sm font-medium">
+                      Berikutnya: {stepsTitle[currentStep]}
+                    </span>
+                  )}
+                </div>
+              </div>
+              
+              {/* Soft Progress Indicator */}
+              <div className="flex gap-2 h-1.5 w-full">
+                {[...Array(totalSteps)].map((_, i) => (
+                  <div
+                    key={i}
+                    className={`flex-1 rounded-full transition-all duration-500 ${
+                      i + 1 <= currentStep ? 'bg-primary' : 'bg-primary-container'
+                    }`}
+                  ></div>
+                ))}
+              </div>
+            </>
+          )}
+        </div>
+
+        {/* Application Form Canvas */}
+        {renderStep()}
+      </main>
+
+      {/* Sticky Bottom Navigation Bar */}
+      {!isSubmitted && (
+        <footer className="fixed bottom-0 left-0 w-full z-50 glass-card border-t border-outline-variant/30 px-6 py-6 sm:py-8 shadow-[0_-4px_20px_rgba(0,90,194,0.05)]">
+          <div className={`mx-auto flex items-center justify-between gap-6 transition-all duration-500 ${currentStep === 4 ? 'max-w-5xl' : 'max-w-3xl'}`}>
+            <button
+              onClick={prevStep}
+              disabled={isFirstStep || isSubmitting}
+              className={`hidden sm:flex items-center gap-2 font-semibold px-4 py-2 transition-all ${
+                isFirstStep ? 'text-outline opacity-30' : 'text-on-surface-variant hover:text-primary'
+              }`}
+            >
+              <span className="material-symbols-outlined text-[20px]">arrow_back</span>
+              <span>Kembali</span>
+            </button>
+            
+            <div className="flex-grow sm:flex-grow-0 flex items-center gap-4 w-full sm:w-auto">
+              <button
+                onClick={handleNext}
+                disabled={isSubmitting}
+                className={`flex-1 sm:flex-none signature-texture-cta font-bold py-4 px-12 rounded-2xl shadow-lg hover:shadow-primary/20 transition-all active:scale-[0.98] flex items-center justify-center gap-3 relative overflow-hidden group ${isSubmitting ? 'opacity-70 cursor-not-allowed' : ''}`}
+              >
+                <div className="absolute inset-0 border-t border-white/10 rounded-2xl pointer-events-none"></div>
+                {isSubmitting ? (
+                  <span className="animate-pulse">Memproses...</span>
+                ) : (
+                  <>
+                    <span className="font-headline text-lg tracking-tight">
+                      {isLastStep ? 'Kirim Lamaran Sekarang' : 'Simpan & Lanjutkan'}
+                    </span>
+                    <span className="material-symbols-outlined text-[20px]">arrow_forward</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        </footer>
+      )}
+
+      {/* Background Decorative Elements */}
+      <div className="fixed top-0 right-0 -z-10 w-1/3 h-1/2 bg-primary/5 blur-[120px] rounded-full translate-x-1/2 -translate-y-1/4"></div>
+      <div className="fixed bottom-0 left-0 -z-10 w-1/4 h-1/3 bg-tertiary/5 blur-[100px] rounded-full -translate-x-1/4 translate-y-1/4"></div>
+    </div>
+  );
+}

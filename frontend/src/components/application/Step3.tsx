@@ -1,0 +1,423 @@
+'use client';
+
+import { useState, useEffect } from 'react';
+
+interface Question {
+  id: number;
+  question: string;
+  type: string;
+  parent_id: number | null;
+  logic_rules: {
+    trigger_value: string | string[];
+  } | null;
+  options: string[] | null;
+  weight: number;
+  step: number;
+}
+
+interface Step3Props {
+  formData: any;
+  updateFormData: (data: any) => void;
+  campaign: any;
+  nextStep?: () => void;
+  prevStep?: () => void;
+}
+
+export default function Step3({ formData, updateFormData, campaign, nextStep, prevStep }: Step3Props) {
+  const [currentQIndex, setCurrentQIndex] = useState(0);
+  const [cheatWarnings, setCheatWarnings] = useState(formData.integrity_warnings || 0);
+  const [showCheatModal, setShowCheatModal] = useState(false);
+  const [cheatReason, setCheatReason] = useState("");
+  
+  const dynamicQuestions = campaign?.questions || [];
+
+  // --- ANTI-CHEAT ENGINE ---
+  const recordCheating = (reason: string) => {
+    setCheatReason(reason);
+    setShowCheatModal(true);
+    const nextWarnings = cheatWarnings + 1;
+    setCheatWarnings(nextWarnings);
+    updateFormData({ integrity_warnings: nextWarnings });
+  };
+
+  useEffect(() => {
+    const handleVisibilityChange = () => {
+      if (document.hidden) {
+        // Tab switching detected
+        recordCheating("Sistem mendeteksi Anda meninggalkan halaman tes (Tab Switching).");
+      }
+    };
+    
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    return () => document.removeEventListener("visibilitychange", handleVisibilityChange);
+  }, []);
+  
+  const handlePasteBlock = (e: React.ClipboardEvent) => {
+    e.preventDefault();
+    recordCheating("Tindakan Paste diblokir. Harap ketik jawaban Anda secara manual.");
+  };
+
+  const handleContextMenuBlock = (e: React.MouseEvent) => {
+    e.preventDefault();
+  };
+  // -------------------------
+
+  const handleAnswerChange = (questionId: number, value: any) => {
+    const currentAnswers = formData.dynamic_answers || {};
+    updateFormData({
+      dynamic_answers: {
+        ...currentAnswers,
+        [questionId]: value
+      }
+    });
+  };
+
+  const handleCheckboxChange = (questionId: number, option: string) => {
+    const currentAnswers = formData.dynamic_answers || {};
+    const currentList = currentAnswers[questionId] || [];
+    
+    let newList;
+    if (currentList.includes(option)) {
+      newList = currentList.filter((o: string) => o !== option);
+    } else {
+      newList = [...currentList, option];
+    }
+    
+    handleAnswerChange(questionId, newList);
+  };
+
+  const handleFileChange = (questionId: number, file: File | null) => {
+    if (file && file.size > 5 * 1024 * 1024) {
+      alert("Ukuran file maksimal 5MB!");
+      return;
+    }
+    const currentFiles = formData.files || {};
+    updateFormData({
+      files: {
+        ...currentFiles,
+        [questionId]: file
+      }
+    });
+  };
+
+  // Visibility Logic
+  const isQuestionVisible = (q: Question): boolean => {
+    if (!q.parent_id) return true;
+
+    const parent = dynamicQuestions.find((p: Question) => p.id === q.parent_id);
+    if (!parent) return false;
+
+    if (!isQuestionVisible(parent)) return false;
+
+    const parentAnswer = formData.dynamic_answers?.[parent.id];
+    const trigger = q.logic_rules?.trigger_value;
+
+    if (!parentAnswer || !trigger) return false;
+
+    if (Array.isArray(parentAnswer)) {
+      return parentAnswer.includes(trigger as string);
+    }
+
+    return String(parentAnswer).toLowerCase() === String(trigger).toLowerCase();
+  };
+
+  const visibleQuestions = dynamicQuestions.filter(isQuestionVisible);
+  const q = visibleQuestions[currentQIndex];
+
+  const handleNextQ = () => {
+    if (currentQIndex < visibleQuestions.length - 1) {
+      setCurrentQIndex(currentQIndex + 1);
+    } else {
+      if (nextStep) nextStep();
+    }
+  };
+
+  const handlePrevQ = () => {
+    if (currentQIndex > 0) {
+      setCurrentQIndex(currentQIndex - 1);
+    } else {
+      if (prevStep) prevStep();
+    }
+  };
+
+  const inputPremiumClass = "w-full bg-surface-container-low border-2 border-transparent rounded-xl p-4 focus:ring-4 focus:ring-primary/5 focus:bg-surface-container-lowest focus:border-primary/20 transition-all duration-300 text-on-surface text-sm font-medium outline-none";
+
+  return (
+    <div 
+      className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500 w-full max-w-2xl mx-auto"
+      onContextMenu={handleContextMenuBlock} // Prevent right click globally in this step
+    >
+      {/* Hide parent footer because we use an internal one for Q-pagination */}
+      <style jsx global>{`
+        footer { display: none !important; }
+        .step3-footer { display: flex !important; }
+      `}</style>
+      
+      {/* Anti-Cheat Modal */}
+      {showCheatModal && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-background/80 backdrop-blur-sm animate-in fade-in">
+          <div className="bg-surface-container-lowest p-8 rounded-3xl max-w-md w-full shadow-2xl border-2 border-error/20 text-center animate-in zoom-in-95">
+            <div className="w-16 h-16 bg-error/10 text-error rounded-full flex items-center justify-center mx-auto mb-6">
+              <span className="material-symbols-outlined text-4xl">warning</span>
+            </div>
+            <h3 className="text-xl font-headline font-black text-on-surface mb-2">Peringatan Integritas</h3>
+            <p className="text-sm text-on-surface-variant font-medium mb-6">
+              {cheatReason}
+            </p>
+            <div className="bg-surface-container-low p-3 rounded-xl mb-6 border border-outline-variant/20">
+               <span className="text-[10px] font-black uppercase tracking-widest text-outline">Tercatat: {cheatWarnings} Peringatan</span>
+            </div>
+            <button
+              onClick={() => setShowCheatModal(false)}
+              className="w-full py-3 bg-error text-on-error rounded-xl font-bold uppercase tracking-wider text-xs hover:bg-error/90 active:scale-95 transition-all"
+            >
+              Saya Mengerti
+            </button>
+          </div>
+        </div>
+      )}
+
+      <div className="text-center mb-6">
+        <h2 className="text-2xl font-headline font-bold text-on-surface mb-2">Keahlian & Keterampilan</h2>
+        <p className="text-on-surface-variant text-sm">Jawab pertanyaan berikut secara akurat sesuai pengalaman Anda.</p>
+        
+        {/* Progress text for internal questions */}
+        {visibleQuestions.length > 0 && (
+          <div className="mt-4 inline-flex items-center gap-2 flex-wrap justify-center">
+            <div className="px-3 py-1 bg-surface-container rounded-full text-xs font-bold text-primary">
+              <span>Bagian {currentQIndex + 1} dari {visibleQuestions.length}</span>
+            </div>
+            {cheatWarnings > 0 && (
+              <div className="px-3 py-1 bg-error/10 border border-error/20 rounded-full text-[10px] font-black uppercase text-error tracking-widest flex items-center gap-1">
+                <span className="material-symbols-outlined text-[12px]">security</span>
+                <span>Proctoring Active</span>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
+      <div className="space-y-8">
+        {visibleQuestions.length > 0 && q ? (
+          <div key={q.id} className="bg-surface-container-lowest p-6 md:p-10 rounded-2xl ambient-shadow border border-outline-variant/20 animate-in fade-in zoom-in-95 duration-300">
+            <div className="mb-6">
+              {/* Added select-none to prevent highlighting/copying the question text */}
+              <h3 className="text-lg md:text-xl font-bold font-headline leading-relaxed text-on-background select-none pointer-events-none">{q.question}</h3>
+              {q.parent_id && (
+                <span className="inline-block mt-2 text-[9px] font-bold text-primary uppercase tracking-widest bg-primary/5 px-2 py-0.5 rounded border border-primary/10">Pertanyaan Lanjutan</span>
+              )}
+            </div>
+            
+            <div>
+              {/* Short Text */}
+              {q.type === 'text' && (
+                <input
+                  type="text"
+                  value={formData.dynamic_answers?.[q.id] || ''}
+                  onChange={(e) => handleAnswerChange(q.id, e.target.value)}
+                  onPaste={handlePasteBlock}
+                  onDrop={(e) => e.preventDefault()}
+                  autoComplete="off"
+                  spellCheck="false"
+                  className={inputPremiumClass}
+                  placeholder="Ketik jawaban Anda..."
+                />
+              )}
+
+              {/* Long Paragraph */}
+              {q.type === 'textarea' && (
+                <textarea
+                  value={formData.dynamic_answers?.[q.id] || ''}
+                  onChange={(e) => handleAnswerChange(q.id, e.target.value)}
+                  onPaste={handlePasteBlock}
+                  onDrop={(e) => e.preventDefault()}
+                  autoComplete="off"
+                  spellCheck="false"
+                  rows={4}
+                  className={`${inputPremiumClass} resize-none`}
+                  placeholder="Berikan penjelasan detail..."
+                ></textarea>
+              )}
+
+              {/* Multiple Choice */}
+              {q.type === 'multiple_choice' && (
+                <div className="space-y-3">
+                  {q.options?.map((option: string) => (
+                    <label key={option} className={`group flex items-center p-4 rounded-xl cursor-pointer transition-all duration-200 border ${formData.dynamic_answers?.[q.id] === option ? 'bg-primary/5 border-primary/30 ring-1 ring-primary/20' : 'bg-surface-container-low border-transparent hover:border-outline-variant'}`}>
+                      <input
+                        type="radio"
+                        name={`q-${q.id}`}
+                        value={option}
+                        checked={formData.dynamic_answers?.[q.id] === option}
+                        onChange={() => handleAnswerChange(q.id, option)}
+                        className="w-5 h-5 text-primary border-outline-variant focus:ring-primary/40"
+                      />
+                      <span className={`ml-4 transition-colors font-medium text-sm select-none ${formData.dynamic_answers?.[q.id] === option ? 'text-primary' : 'text-on-surface'}`}>{option}</span>
+                    </label>
+                  ))}
+                </div>
+              )}
+
+              {/* Dropdown */}
+              {q.type === 'dropdown' && (
+                <select 
+                  value={formData.dynamic_answers?.[q.id] || ''}
+                  onChange={(e) => handleAnswerChange(q.id, e.target.value)}
+                  className={`${inputPremiumClass} bg-surface-container-low`}
+                >
+                  <option value="">Pilih opsi...</option>
+                  {q.options?.map((option: string) => (
+                    <option key={option} value={option}>{option}</option>
+                  ))}
+                </select>
+              )}
+
+              {/* Checkboxes */}
+              {q.type === 'checkbox' && (
+                <div className="grid grid-cols-1 gap-3">
+                  {q.options?.map((option: string) => (
+                    <label 
+                      key={option}
+                      className={`relative flex items-center p-4 rounded-xl border transition-all cursor-pointer group ${
+                        (formData.dynamic_answers?.[q.id] || []).includes(option) 
+                        ? 'bg-primary-container border-primary shadow-sm' 
+                        : 'border-outline-variant/10 bg-surface-container-low hover:border-outline-variant'
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={(formData.dynamic_answers?.[q.id] || []).includes(option)}
+                        onChange={() => handleCheckboxChange(q.id, option)}
+                        className="rounded w-5 h-5 text-primary focus:ring-primary/40 border-outline-variant/30"
+                      />
+                      <span className={`ml-3 text-sm font-semibold font-headline select-none ${(formData.dynamic_answers?.[q.id] || []).includes(option) ? 'text-primary' : 'text-on-surface'}`}>{option}</span>
+                    </label>
+                  ))}
+                </div>
+              )}
+
+              {/* Rating / Linear Scale */}
+              {q.type === 'rating' && (
+                <div className="flex flex-col gap-4">
+                  <div className="flex justify-between items-center px-2 select-none">
+                     <span className="text-xs font-bold text-outline">Sangat Rendah (1)</span>
+                     <span className="text-xs font-bold text-outline">Sangat Tinggi (10)</span>
+                  </div>
+                  <div className="grid grid-cols-5 md:flex md:gap-2 gap-1">
+                    {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(val => (
+                      <button
+                        key={val}
+                        type="button"
+                        onClick={() => handleAnswerChange(q.id, val)}
+                        className={`aspect-square md:flex-1 md:aspect-auto md:h-12 flex items-center justify-center rounded-xl text-sm font-black transition-all ${
+                          formData.dynamic_answers?.[q.id] === val 
+                          ? 'bg-primary text-on-primary shadow-lg scale-110 z-10' 
+                          : 'bg-surface-container-low text-on-surface-variant hover:bg-surface-container-high'
+                        }`}
+                      >
+                        {val}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Date Input */}
+              {q.type === 'date' && (
+                <div className="relative group">
+                  <span className="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-primary opacity-50 group-focus-within:opacity-100 transition-opacity">calendar_today</span>
+                  <input
+                    type="date"
+                    value={formData.dynamic_answers?.[q.id] || ''}
+                    onChange={(e) => handleAnswerChange(q.id, e.target.value)}
+                    className={`${inputPremiumClass} pl-12`}
+                  />
+                </div>
+              )}
+
+              {/* Time Input */}
+              {q.type === 'time' && (
+                 <div className="relative group">
+                  <span className="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-primary opacity-50 group-focus-within:opacity-100 transition-opacity">schedule</span>
+                  <input
+                    type="time"
+                    value={formData.dynamic_answers?.[q.id] || ''}
+                    onChange={(e) => handleAnswerChange(q.id, e.target.value)}
+                    className={`${inputPremiumClass} pl-12`}
+                  />
+                 </div>
+              )}
+
+              {/* File Upload */}
+              {q.type === 'file' && (
+                <div className="space-y-3">
+                  <div className="relative">
+                    <input
+                      type="file"
+                      onChange={(e) => handleFileChange(q.id, e.target.files?.[0] || null)}
+                      className="hidden"
+                      id={`file-${q.id}`}
+                    />
+                    <label 
+                      htmlFor={`file-${q.id}`}
+                      className={`w-full flex flex-col items-center justify-center border-2 border-dashed rounded-3xl p-8 cursor-pointer transition-all ${
+                        formData.files?.[q.id] 
+                        ? 'border-primary bg-primary/5' 
+                        : 'border-outline-variant/30 bg-surface-container-low/50 hover:bg-surface-container-low'
+                      }`}
+                    >
+                      <span className="material-symbols-outlined text-4xl text-primary mb-3">upload_file</span>
+                      {formData.files?.[q.id] ? (
+                        <div className="text-center">
+                          <p className="font-bold text-on-surface text-sm">{formData.files[q.id].name}</p>
+                          <p className="text-[10px] text-primary font-black uppercase tracking-widest mt-1">File Terpilih</p>
+                        </div>
+                      ) : (
+                        <div className="text-center">
+                          <p className="font-bold text-on-surface text-sm">Klik untuk Browse atau Drop File</p>
+                          <p className="text-[10px] text-outline font-bold uppercase tracking-widest mt-1">Max capacity 5MB</p>
+                        </div>
+                      )}
+                    </label>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        ) : (
+          <div className="text-center py-20 bg-surface-container-low/50 rounded-[2.5rem] border-2 border-dashed border-outline-variant/30">
+            <div className="w-16 h-16 bg-surface-container rounded-full flex items-center justify-center mx-auto mb-4">
+              <span className="material-symbols-outlined text-4xl text-outline-variant">description</span>
+            </div>
+            <h4 className="font-headline font-bold text-on-surface">Data Kualifikasi Tambahan</h4>
+            <p className="text-on-surface-variant text-sm mt-1">Tidak ada pertanyaan khusus untuk saat ini.</p>
+          </div>
+        )}
+      </div>
+
+      {/* Internal Footer specifically for Step 3, positioned fixed like the parent */}
+      <footer className="step3-footer fixed bottom-0 left-0 w-full z-50 glass-card border-t border-outline-variant/30 px-6 py-6 sm:py-8 shadow-[0_-4px_20px_rgba(0,90,194,0.05)] text-left">
+        <div className="max-w-3xl mx-auto w-full flex items-center justify-between gap-6">
+          <button
+            onClick={handlePrevQ}
+            className="flex items-center gap-2 font-semibold px-4 py-2 transition-all text-on-surface-variant hover:text-primary"
+          >
+            <span className="material-symbols-outlined text-[20px]">arrow_back</span>
+            <span className="hidden sm:inline">Sebelumnya</span>
+          </button>
+          
+          <div className="flex-grow sm:flex-grow-0 flex items-center gap-4 w-full sm:w-auto">
+            <button
+              onClick={handleNextQ}
+              className="flex-1 sm:flex-none signature-texture-cta font-bold py-4 px-12 rounded-2xl shadow-lg hover:shadow-primary/20 transition-all active:scale-[0.98] flex items-center justify-center gap-3 relative overflow-hidden group"
+            >
+              <div className="absolute inset-0 border-t border-white/10 rounded-2xl pointer-events-none"></div>
+              <span className="font-headline text-lg tracking-tight">Selanjutnya</span>
+              <span className="material-symbols-outlined text-[20px]">arrow_forward</span>
+            </button>
+          </div>
+        </div>
+      </footer>
+    </div>
+  );
+}

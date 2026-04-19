@@ -37,6 +37,7 @@ class CampaignController extends Controller
             'required_skills.*' => 'string',
             'barcode_expiry_type' => 'nullable|string|in:limited,unlimited',
             'expires_at' => 'nullable|date',
+            'closed_at' => 'nullable|date',
             'min_education_id' => 'nullable|exists:education_levels,id',
         ]);
 
@@ -99,6 +100,7 @@ class CampaignController extends Controller
             'required_skills.*' => 'string',
             'barcode_expiry_type' => 'sometimes|string|in:limited,unlimited',
             'expires_at' => 'nullable|date',
+            'closed_at' => 'nullable|date',
             'min_education_id' => 'nullable|exists:education_levels,id',
         ]);
 

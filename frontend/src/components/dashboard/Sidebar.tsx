@@ -65,7 +65,7 @@ export default function Sidebar() {
         
         <div className="mt-8 px-1">
           <Link
-            href="/dashboard/campaigns/new"
+            href="/dashboard/campaigns?create=true"
             title={isMinimized ? "Buat Kampanye" : undefined}
             className={`w-full signature-texture-cta py-3 rounded-xl font-headline font-bold text-sm shadow-lg hover:scale-[1.02] active:scale-95 transition-all flex items-center justify-center gap-2 ${isMinimized ? 'px-0' : ''}`}
           >

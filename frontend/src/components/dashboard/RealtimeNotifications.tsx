@@ -28,7 +28,7 @@ export default function RealtimeNotifications() {
     if (!channel) return;
 
     const handleApplicantApplied = (data: any) => {
-      console.log('New application received:', data);
+      // console.log('New application received:', data);
       
       const newToast: Toast = {
         id: Math.random().toString(36).substring(2, 9),

@@ -138,7 +138,7 @@ export default function BerandaPage() {
           </p>
         </div>
         <Link
-          href="/dashboard/campaigns/new"
+          href="/dashboard/campaigns?create=true"
           className="hidden md:flex items-center gap-2 px-5 py-2.5 bg-gradient-to-r from-indigo-600 to-blue-600 text-white rounded-xl text-sm font-bold shadow-lg shadow-indigo-200 hover:shadow-indigo-300 hover:scale-[1.02] active:scale-[0.98] transition-all"
         >
           <span className="material-symbols-outlined text-lg">add_circle</span>
@@ -338,7 +338,7 @@ export default function BerandaPage() {
               <div className="col-span-2 py-12 text-center bg-slate-50 rounded-xl border border-dashed border-slate-200">
                 <span className="material-symbols-outlined text-4xl text-slate-300 mb-2 block">campaign</span>
                 <p className="text-slate-400 text-sm font-medium">Belum ada kampanye aktif.</p>
-                <Link href="/dashboard/campaigns/new" className="text-indigo-600 text-xs font-bold mt-2 inline-block hover:underline">Buat Kampanye Baru</Link>
+                <Link href="/dashboard/campaigns?create=true" className="text-indigo-600 text-xs font-bold mt-2 inline-block hover:underline">Buat Kampanye Baru</Link>
               </div>
             )}
           </div>

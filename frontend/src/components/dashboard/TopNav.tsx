@@ -70,8 +70,6 @@ export default function TopNav() {
     if (!channel) return;
 
     const handleApplicantApplied = (data: any) => {
-        console.log('[TopNav] Event Terdeteksi!!!', data);
-        
         // Fetch fresh notifications from the API when event detected to ensure
         // DB generated notification ID is correct.
         fetchInitialNotifications();

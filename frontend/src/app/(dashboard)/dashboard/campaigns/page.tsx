@@ -1,8 +1,11 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, Suspense } from 'react';
+import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
+import Swal from 'sweetalert2';
 import QuestionBuilder from '@/components/dashboard/QuestionBuilder';
+import CampaignCreateModal from '@/components/dashboard/CampaignCreateModal';
 import { QRCodeCanvas } from 'qrcode.react';
 
 interface Campaign {
@@ -17,9 +20,10 @@ interface Campaign {
   location: string;
   barcode_expiry_type?: string;
   expires_at?: string;
+  closed_at?: string;
 }
 
-export default function KampanyePage() {
+function CampaignList() {
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [selectedCampaign, setSelectedCampaign] = useState<Campaign | null>(null);
   const [loading, setLoading] = useState(true);
@@ -30,27 +34,37 @@ export default function KampanyePage() {
   
   // Pagination State
   const [currentPage, setCurrentPage] = useState(1);
+  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const itemsPerPage = 7; // keep it 7 or 8 so less scrolling
 
-  useEffect(() => {
-    async function fetchCampaigns() {
-      try {
-        const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:7100'}/api/campaigns`, {
-          headers: { 'Accept': 'application/json' }
-        });
-        const result = await response.json();
-        if (result.status === 'success') {
-          setCampaigns(result.data);
-          if (result.data.length > 0) {
-            setSelectedCampaign(result.data[0]);
-          }
+  const fetchCampaigns = async () => {
+    try {
+      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:7100'}/api/campaigns`, {
+        headers: { 'Accept': 'application/json' }
+      });
+      const result = await response.json();
+      if (result.status === 'success') {
+        setCampaigns(result.data);
+        if (result.data.length > 0 && !selectedCampaign) {
+          setSelectedCampaign(result.data[0]);
         }
-      } catch (error) {
-        console.error('Gagal mengambil data kampanye:', error);
-      } finally {
-        setLoading(false);
       }
+    } catch (error) {
+      console.error('Gagal mengambil data kampanye:', error);
+    } finally {
+      setLoading(false);
     }
+  };
+
+  // Handle ?create=true query param
+  const searchParams = useSearchParams();
+  useEffect(() => {
+    if (searchParams.get('create') === 'true') {
+      setIsCreateModalOpen(true);
+    }
+  }, [searchParams]);
+
+  useEffect(() => {
     fetchCampaigns();
   }, []);
 
@@ -66,6 +80,18 @@ export default function KampanyePage() {
   useEffect(() => {
     setCurrentPage(1);
   }, [searchQuery, statusFilter]);
+
+  // Prevent background scroll when builder modal is open
+  useEffect(() => {
+    if (isBuilderOpen) {
+      document.body.style.overflow = 'hidden';
+    } else {
+      document.body.style.overflow = 'auto';
+    }
+    return () => {
+      document.body.style.overflow = 'auto';
+    };
+  }, [isBuilderOpen]);
 
   const handleDelete = async (id: number) => {
     if (!confirm('Apakah Anda yakin ingin menghapus kampanye ini? Data pelamar yang terkait juga mungkin akan terhapus.')) return;
@@ -97,10 +123,58 @@ export default function KampanyePage() {
       const result = await response.json();
       if (result.status === 'success') {
         setCampaigns(prev => prev.map(c => c.id === campaign.id ? { ...c, title: newTitle } : c));
-        setSelectedCampaign(prev => prev?.id === campaign.id ? { ...prev, title: newTitle } : prev);
+        if (selectedCampaign?.id === campaign.id) {
+          setSelectedCampaign({ ...campaign, title: newTitle });
+        }
       }
     } catch (error) {
-      console.error('Gagal mengedit kampanye:', error);
+      console.error('Gagal mengubah nama:', error);
+    }
+  };
+
+  const handleEditDeadline = async (campaign: Campaign) => {
+    const defaultDate = campaign.closed_at ? campaign.closed_at.slice(0, 10) : '';
+    
+    const { value: formValues } = await Swal.fire({
+      title: 'Ubah Batas Akhir',
+      html: `
+        <div style="margin-bottom: 1rem; text-align: center; font-size: 14px; opacity: 0.8;">Kosongkan form jika kampanye ini tanpa batas waktu (Selamanya).</div>
+        <input type="date" id="swal-input1" class="swal2-input" value="${defaultDate}" style="width: 80%; max-width: 300px;">
+      `,
+      focusConfirm: false,
+      showCancelButton: true,
+      confirmButtonText: 'Simpan',
+      cancelButtonText: 'Batal',
+      confirmButtonColor: '#4f46e5',
+      preConfirm: () => {
+        return (document.getElementById('swal-input1') as HTMLInputElement).value;
+      }
+    });
+
+    if (formValues === undefined) return;
+    const newDeadline = formValues as string;
+    
+    if (newDeadline === defaultDate) return;
+
+    try {
+      const payloadDate = newDeadline.trim() === '' ? null : newDeadline.trim();
+      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:7100'}/api/campaigns/${campaign.id}`, {
+        method: 'PUT',
+        headers: { 'Accept': 'application/json', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ closed_at: payloadDate })
+      });
+      const result = await response.json();
+      if (result.status === 'success') {
+        setCampaigns(prev => prev.map(c => c.id === campaign.id ? { ...c, closed_at: payloadDate || undefined } : c));
+        if (selectedCampaign?.id === campaign.id) {
+          setSelectedCampaign({ ...campaign, closed_at: payloadDate || undefined });
+        }
+      } else {
+        alert('Gagal menyimpan perubahan');
+      }
+    } catch (error) {
+      console.error('Gagal memperbarui batas waktu:', error);
+      alert('Terjadi kesalahan jaringan.');
     }
   };
 
@@ -151,13 +225,13 @@ export default function KampanyePage() {
           <h1 className="text-3xl font-headline font-extrabold text-slate-800 tracking-tight mb-1">Kampanye Rekrutmen</h1>
           <p className="text-slate-500 text-sm">Kelola dan pantau seluruh talent pipeline premium Anda.</p>
         </div>
-        <Link
-          href="/dashboard/campaigns/new"
+        <button
+          onClick={() => setIsCreateModalOpen(true)}
           className="flex items-center gap-2 px-5 py-2.5 bg-gradient-to-r from-indigo-600 to-blue-600 text-white rounded-xl text-sm font-bold shadow-lg shadow-indigo-200 hover:shadow-indigo-300 hover:scale-[1.02] active:scale-[0.98] transition-all w-fit"
         >
           <span className="material-symbols-outlined text-lg">add_circle</span>
           Buat Kampanye
-        </Link>
+        </button>
       </header>
 
       {/* Filter Strip */}
@@ -252,7 +326,7 @@ export default function KampanyePage() {
               <div className="flex flex-col items-center justify-center py-16 text-center">
                 <span className="material-symbols-outlined text-4xl text-slate-300 mb-3">campaign</span>
                 <p className="text-slate-400 text-sm font-medium">Tidak ada kampanye ditemukan.</p>
-                <Link href="/dashboard/campaigns/new" className="text-indigo-600 text-xs font-bold mt-2 hover:underline">Buat Kampanye Baru</Link>
+                <button onClick={() => setIsCreateModalOpen(true)} className="text-indigo-600 text-xs font-bold mt-2 hover:underline">Buat Kampanye Baru</button>
               </div>
             )}
           </div>
@@ -331,8 +405,23 @@ export default function KampanyePage() {
                   </span>
                   <button 
                     onClick={() => {
-                      navigator.clipboard.writeText(typeof window !== 'undefined' ? `${window.location.origin}/${selectedCampaign.token}` : '');
-                      setCopyToast(true);
+                      const url = typeof window !== 'undefined' ? `${window.location.origin}/${selectedCampaign.token}` : '';
+                      if (navigator.clipboard && navigator.clipboard.writeText) {
+                        navigator.clipboard.writeText(url).then(() => setCopyToast(true));
+                      } else {
+                        // Fallback for non-HTTPS (HTTP)
+                        const textArea = document.createElement("textarea");
+                        textArea.value = url;
+                        document.body.appendChild(textArea);
+                        textArea.select();
+                        try {
+                          document.execCommand('copy');
+                          setCopyToast(true);
+                        } catch (err) {
+                          console.error('Gagal menyalin teks', err);
+                        }
+                        document.body.removeChild(textArea);
+                      }
                     }}
                     className="p-1.5 hover:bg-indigo-50 rounded-lg transition-colors flex-shrink-0"
                     title="Salin tautan"
@@ -354,27 +443,56 @@ export default function KampanyePage() {
                 </div>
 
                 {/* Expiry Status Area */}
-                <div className={`p-4 rounded-xl border flex items-center gap-3 ${
-                  selectedCampaign.barcode_expiry_type === 'limited' 
-                    ? (selectedCampaign.expires_at && new Date(selectedCampaign.expires_at) < new Date() 
-                        ? 'bg-rose-50 border-rose-100 text-rose-700' 
-                        : 'bg-amber-50 border-amber-100 text-amber-700')
-                    : 'bg-slate-50 border-slate-100 text-slate-600'
-                }`}>
-                  <span className="material-symbols-outlined text-[20px]">
-                    {selectedCampaign.barcode_expiry_type === 'limited' ? 'timer' : 'all_inclusive'}
-                  </span>
-                  <div className="flex-1">
-                    <p className="text-[10px] font-black uppercase tracking-widest opacity-60">Masa Berlaku Barcode</p>
-                    <p className="text-xs font-bold">
-                      {selectedCampaign.barcode_expiry_type === 'limited' 
-                        ? (selectedCampaign.expires_at 
-                            ? (new Date(selectedCampaign.expires_at) < new Date() 
-                                ? 'Sudah Kedaluwarsa' 
-                                : `Hingga ${new Date(selectedCampaign.expires_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}`)
-                            : 'Tidak Diatur')
-                        : 'Selamanya (Unlimited)'}
-                    </p>
+                <div className="flex flex-col gap-2">
+                  <div className={`p-4 rounded-xl border flex items-center gap-3 ${
+                    selectedCampaign.barcode_expiry_type === 'limited' 
+                      ? (selectedCampaign.expires_at && new Date(selectedCampaign.expires_at) < new Date() 
+                          ? 'bg-rose-50 border-rose-100 text-rose-700' 
+                          : 'bg-amber-50 border-amber-100 text-amber-700')
+                      : 'bg-slate-50 border-slate-100 text-slate-600'
+                  }`}>
+                    <span className="material-symbols-outlined text-[20px]">
+                      {selectedCampaign.barcode_expiry_type === 'limited' ? 'timer' : 'all_inclusive'}
+                    </span>
+                    <div className="flex-1">
+                      <p className="text-[10px] font-black uppercase tracking-widest opacity-60">Masa Berlaku Barcode</p>
+                      <p className="text-xs font-bold">
+                        {selectedCampaign.barcode_expiry_type === 'limited' 
+                          ? (selectedCampaign.expires_at 
+                              ? (new Date(selectedCampaign.expires_at) < new Date() 
+                                  ? 'Sudah Kedaluwarsa' 
+                                  : `Hingga ${new Date(selectedCampaign.expires_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}`)
+                              : 'Tidak Diatur')
+                          : 'Selamanya (Unlimited)'}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className={`p-4 rounded-xl border flex items-center gap-3 ${
+                    selectedCampaign.closed_at && new Date(selectedCampaign.closed_at) < new Date()
+                      ? 'bg-rose-50 border-rose-100 text-rose-700'
+                      : 'bg-slate-50 border-slate-100 text-slate-600'
+                  }`}>
+                    <span className="material-symbols-outlined text-[20px]">
+                      event
+                    </span>
+                    <div className="flex-1">
+                      <p className="text-[10px] font-black uppercase tracking-widest opacity-60">Batas Akhir Lamaran</p>
+                      <div className="flex items-center gap-2">
+                        <p className="text-xs font-bold">
+                          {selectedCampaign.closed_at 
+                            ? new Date(selectedCampaign.closed_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })
+                            : 'Tanpa Batas'}
+                        </p>
+                        <button 
+                          onClick={() => handleEditDeadline(selectedCampaign)}
+                          className="hover:text-primary transition-colors flex items-center justify-center p-1 rounded-md hover:bg-slate-200/50"
+                          title="Ubah Batas Waktu"
+                        >
+                          <span className="material-symbols-outlined text-[14px]">edit</span>
+                        </button>
+                      </div>
+                    </div>
                   </div>
                 </div>
 
@@ -473,6 +591,22 @@ export default function KampanyePage() {
           </div>
         </div>
       )}
+
+      <CampaignCreateModal
+        isOpen={isCreateModalOpen}
+        onClose={() => setIsCreateModalOpen(false)}
+        onSuccess={() => {
+          fetchCampaigns();
+        }}
+      />
     </div>
+  );
+}
+
+export default function KampanyePage() {
+  return (
+    <Suspense fallback={<div className="p-8 text-center text-slate-500">Memuat kampanye...</div>}>
+      <CampaignList />
+    </Suspense>
   );
 }

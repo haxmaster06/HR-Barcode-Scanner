@@ -30,6 +30,9 @@ COPY docker-nginx.conf /etc/nginx/http.d/default.conf
 # Install composer
 COPY --from=composer:latest /usr/bin/composer /usr/bin/composer
 
+# Install composer dependencies
+RUN composer install --no-interaction --no-dev --optimize-autoloader
+
 # Set permissions
 RUN chown -R www-data:www-data /var/www/storage /var/www/bootstrap/cache
 

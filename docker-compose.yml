@@ -26,7 +26,7 @@ services:
       - REVERB_PORT=9091
       - REVERB_SCHEME=http
     volumes:
-      - ./backend/storage:/var/www/storage
+      - /mnt/raw-backup/app_data_storage/hbm-hr-system:/var/www/storage/app/public
     depends_on:
       - mysql
 

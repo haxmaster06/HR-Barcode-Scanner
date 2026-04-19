@@ -1,0 +1,89 @@
+services:
+  # Backend API & Admin Dashboard Backend
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: hr-recruit-backend
+    restart: unless-stopped
+    ports:
+      - "9090:80"
+    environment:
+      - APP_ENV=production
+      - APP_DEBUG=false
+      - APP_URL=http://36.92.42.135:9090
+      - DB_CONNECTION=mysql
+      - DB_HOST=mysql
+      - DB_PORT=3306
+      - DB_DATABASE=hr_recruit_db
+      - DB_USERNAME=root
+      - DB_PASSWORD=secret_password
+      - BROADCAST_CONNECTION=reverb
+      - REVERB_APP_ID=856357
+      - REVERB_APP_KEY=hbm_talent_v1_key
+      - REVERB_APP_SECRET=hbm_talent_v1_secret
+      - REVERB_HOST=36.92.42.135
+      - REVERB_PORT=9091
+      - REVERB_SCHEME=http
+    volumes:
+      - ./backend/storage:/var/www/storage
+    depends_on:
+      - mysql
+
+  # Realtime Websocket Service (Reverb)
+  reverb:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: hr-recruit-reverb
+    restart: unless-stopped
+    command: ["php", "artisan", "reverb:start", "--host=0.0.0.0", "--port=6001", "--debug"]
+    ports:
+      - "9091:6001"
+    environment:
+      - APP_ENV=production
+      - DB_CONNECTION=mysql
+      - DB_HOST=mysql
+      - DB_PORT=3306
+      - DB_DATABASE=hr_recruit_db
+      - DB_USERNAME=root
+      - DB_PASSWORD=secret_password
+      - REVERB_APP_ID=856357
+      - REVERB_APP_KEY=hbm_talent_v1_key
+      - REVERB_APP_SECRET=hbm_talent_v1_secret
+      - REVERB_HOST=0.0.0.0 # Listen on all interfaces inside container
+      - REVERB_PORT=6001
+    depends_on:
+      - mysql
+
+  # Frontend Application
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        - NEXT_PUBLIC_API_URL=http://36.92.42.135:9090
+        - NEXT_PUBLIC_REVERB_APP_KEY=hbm_talent_v1_key
+        - NEXT_PUBLIC_REVERB_HOST=36.92.42.135
+        - NEXT_PUBLIC_REVERB_PORT=9091
+        - NEXT_PUBLIC_REVERB_SCHEME=http
+    container_name: hr-recruit-frontend
+    restart: unless-stopped
+    ports:
+      - "9080:3000"
+
+  # Database Service
+  mysql:
+    image: mysql:8.0
+    container_name: hr-recruit-mysql
+    restart: unless-stopped
+    ports:
+      - "9036:3306"
+    environment:
+      - MYSQL_DATABASE=hr_recruit_db
+      - MYSQL_ROOT_PASSWORD=secret_password
+    volumes:
+      - mysql_data:/var/lib/mysql
+
+volumes:
+  mysql_data:

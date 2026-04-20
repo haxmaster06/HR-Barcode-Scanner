@@ -11,6 +11,7 @@ interface Applicant {
   phone: string;
   score: number;
   status: string;
+  created_at?: string;
   campaign?: {
     title: string;
     priority?: string;
@@ -63,13 +64,20 @@ function PelamarContent() {
   const [expFilter, setExpFilter] = useState('Semua Pengalaman');
   const [campaignFilter, setCampaignFilter] = useState(initialCampaign);
   const [priorityFilter, setPriorityFilter] = useState('Semua Prioritas');
+  const [statusFilter, setStatusFilter] = useState('Semua Status');
+  const [eduFilter, setEduFilter] = useState('Semua Pendidikan');
+  const [dateFilter, setDateFilter] = useState('Semua Waktu');
   
   const [applicants, setApplicants] = useState<Applicant[]>([]);
-  const [filteredApplicants, setFilteredApplicants] = useState<Applicant[]>([]);
+  const [allCampaigns, setAllCampaigns] = useState<string[]>([]);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [currentPage, setCurrentPage] = useState(1);
-  const itemsPerPage = 10;
+  const [paginationData, setPaginationData] = useState<{
+    total: number;
+    last_page: number;
+    per_page: number;
+  } | null>(null);
   
   const [isAnswersModalOpen, setIsAnswersModalOpen] = useState(false);
   const [isBiodataModalOpen, setIsBiodataModalOpen] = useState(false);
@@ -145,7 +153,20 @@ function PelamarContent() {
   }, [selectedId]);
 
   useEffect(() => {
-    fetchApplicants();
+    // Fetch active campaigns for filter dropdown
+    const fetchCampaigns = async () => {
+      try {
+        const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:7100'}/api/campaigns`);
+        if (res.ok) {
+          const json = await res.json();
+          const items = json.data || [];
+          setAllCampaigns(items.map((c: any) => c.title));
+        }
+      } catch (err) {
+        console.error('Failed to fetch campaigns for filter:', err);
+      }
+    };
+    fetchCampaigns();
   }, []);
 
   // Realtime: listen for new applicants via Reverb WebSocket
@@ -171,25 +192,48 @@ function PelamarContent() {
     };
   }, []);
 
-  async function fetchApplicants() {
+  const fetchApplicants = useCallback(async (page = 1) => {
+    setLoading(true);
     try {
-      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:7100'}/api/applicants`, {
+      const params = new URLSearchParams();
+      params.append('page', String(page));
+      if (searchQuery) params.append('search', searchQuery);
+      if (campaignFilter !== 'Semua Posisi') params.append('campaign', campaignFilter);
+      if (statusFilter !== 'Semua Status') params.append('status', statusFilter);
+      if (scoreFilter !== 'Semua Skor') params.append('score_range', scoreFilter);
+      if (priorityFilter !== 'Semua Prioritas') params.append('priority', priorityFilter);
+      if (eduFilter !== 'Semua Pendidikan') params.append('education', eduFilter);
+      if (expFilter !== 'Semua Pengalaman') params.append('experience', expFilter);
+      if (dateFilter !== 'Semua Waktu') params.append('date_filter', dateFilter);
+      
+      if (sortColumn) {
+        params.append('sort_by', sortColumn);
+        params.append('order', sortDirection);
+      }
+
+      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:7100'}/api/applicants?${params.toString()}`, {
         headers: { 'Accept': 'application/json' }
       });
       const result = await response.json();
-      const mapped = (result.data || []).map((app: any) => ({
-        ...app,
-      }));
-      setApplicants(mapped);
-      setFilteredApplicants(mapped);
-      if (mapped.length > 0) {
+      
+      // Laravel pagination returns data in result.data
+      const data = result.data || [];
+      setApplicants(data);
+      setPaginationData({
+        total: result.total,
+        last_page: result.last_page,
+        per_page: result.per_page
+      });
+      setCurrentPage(result.current_page);
+
+      if (data.length > 0 && !selectedId) {
         const focusId = searchParams?.get('focus');
         if (focusId) {
           const parsedFocus = parseInt(focusId, 10);
-          const exists = mapped.some((m: any) => m.id === parsedFocus);
-          setSelectedId(exists ? parsedFocus : mapped[0].id);
+          const exists = data.some((m: any) => m.id === parsedFocus);
+          setSelectedId(exists ? parsedFocus : data[0].id);
         } else {
-          setSelectedId(mapped[0].id);
+          setSelectedId(data[0].id);
         }
       }
     } catch (error) {
@@ -197,103 +241,27 @@ function PelamarContent() {
     } finally {
       setLoading(false);
     }
-  }
+  }, [searchQuery, campaignFilter, statusFilter, scoreFilter, priorityFilter, eduFilter, expFilter, dateFilter, sortColumn, sortDirection, searchParams, selectedId]);
 
-  // Get unique campaigns for filter dropdown
-  const uniqueCampaigns = Array.from(new Set(applicants.map(a => a.campaign?.title || 'General')));
-
-  // Auto-filtering effect
+  // Initial fetch and fetch on filter change
   useEffect(() => {
-    let filtered = [...applicants];
-    
-    // Check Search Box
-    if (searchQuery.trim() !== '') {
-      const lowerQ = searchQuery.toLowerCase();
-      filtered = filtered.filter(a => 
-        a.name.toLowerCase().includes(lowerQ) || 
-        a.email.toLowerCase().includes(lowerQ) ||
-        (a.campaign?.title || '').toLowerCase().includes(lowerQ)
-      );
-    }
+    const timer = setTimeout(() => {
+      fetchApplicants(1);
+    }, 300); // Debounce search/filter changes
+    return () => clearTimeout(timer);
+  }, [searchQuery, campaignFilter, statusFilter, scoreFilter, priorityFilter, eduFilter, expFilter, dateFilter]);
 
-    // Campaign Filter
-    if (campaignFilter !== 'Semua Posisi') {
-      filtered = filtered.filter(a => (a.campaign?.title || 'General') === campaignFilter);
-    }
+  // Fetch when page or sort changes (instantly)
+  useEffect(() => {
+    fetchApplicants(currentPage);
+  }, [sortColumn, sortDirection]);
 
-    // Priority Filter
-    if (priorityFilter !== 'Semua Prioritas') {
-      const pMap: Record<string, string> = {
-        'Tinggi': 'high',
-        'Sedang': 'medium',
-        'Rendah': 'low'
-      };
-      const filterVal = pMap[priorityFilter];
-      filtered = filtered.filter(a => (a.campaign?.priority || 'medium') === filterVal);
-    }
+  const handlePageChange = (page: number) => {
+    setCurrentPage(page);
+    fetchApplicants(page);
+  };
 
-    // Score Filter
-    if (scoreFilter === '80% - 100%') filtered = filtered.filter(a => a.score >= 80);
-    else if (scoreFilter === '60% - 79%') filtered = filtered.filter(a => a.score >= 60 && a.score < 80);
-    else if (scoreFilter === '< 60%') filtered = filtered.filter(a => a.score < 60);
-
-    // Experience Filter
-    if (expFilter !== 'Semua Pengalaman') {
-      filtered = filtered.filter(a => {
-        const expRaw = String(a.experience_years || a.metadata?.experience_years || '').toLowerCase();
-        let expNum = -1;
-        
-        // Handle various formats: "3", "3-5", "fresh-graduate", "0-2"
-        const parsed = parseInt(expRaw);
-        if (!isNaN(parsed)) {
-          expNum = parsed;
-        } else if (expRaw.includes('fresh') || expRaw.includes('0-2')) {
-          expNum = 0;
-        } else if (expRaw.includes('3-5')) {
-          expNum = 4;
-        } else if (expRaw.includes('6-10') || expRaw.includes('5+') || expRaw.includes('10+')) {
-          expNum = 8;
-        }
-
-        if (expFilter === '5+ Tahun') return expNum >= 5;
-        if (expFilter === '2-5 Tahun') return expNum >= 2 && expNum < 5;
-        if (expFilter === 'Lulusan Baru') return expNum < 2;
-        return true;
-      });
-    }
-
-    // Sorting
-    if (sortColumn) {
-      filtered.sort((a, b) => {
-        let valA: string | number = '';
-        let valB: string | number = '';
-        switch (sortColumn) {
-          case 'name':
-            valA = (a.name || '').toLowerCase();
-            valB = (b.name || '').toLowerCase();
-            break;
-          case 'email':
-            valA = (a.email || '').toLowerCase();
-            valB = (b.email || '').toLowerCase();
-            break;
-          case 'score':
-            valA = a.score ?? 0;
-            valB = b.score ?? 0;
-            break;
-          case 'status':
-            valA = (a.status || '').toLowerCase();
-            valB = (b.status || '').toLowerCase();
-            break;
-        }
-        if (valA < valB) return sortDirection === 'asc' ? -1 : 1;
-        if (valA > valB) return sortDirection === 'asc' ? 1 : -1;
-        return 0;
-      });
-    }
-
-    setFilteredApplicants(filtered);
-  }, [searchQuery, scoreFilter, expFilter, campaignFilter, priorityFilter, applicants, sortColumn, sortDirection]);
-
+  // Get initials for avatar
   const getInitials = (name: string) => {
     return name ? name.split(' ').map(n => n[0]).join('').toUpperCase().substring(0, 2) : 'XX';
   };
@@ -308,16 +276,20 @@ function PelamarContent() {
     } catch { return dateStr; }
   };
 
-  // Pagination
-  const totalPages = Math.ceil(filteredApplicants.length / itemsPerPage);
-  const paginatedApplicants = filteredApplicants.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
+  const resetFilters = () => {
+    setSearchQuery('');
+    setCampaignFilter('Semua Posisi');
+    setStatusFilter('Semua Status');
+    setScoreFilter('Semua Skor');
+    setPriorityFilter('Semua Prioritas');
+    setEduFilter('Semua Pendidikan');
+    setExpFilter('Semua Pengalaman');
+    setDateFilter('Semua Waktu');
+    setCurrentPage(1);
+    // fetchApplicants(1) will be triggered by useEffect
+  };
 
-  // Reset page when filters change
-  useEffect(() => { setCurrentPage(1); }, [searchQuery, scoreFilter, expFilter, campaignFilter, priorityFilter]);
-
-
-
-  if (loading) {
+  if (loading && applicants.length === 0) {
     return (
       <div className="pt-4 flex flex-col gap-8 lg:flex-row animate-pulse">
         <section className="flex-1 space-y-6">
@@ -403,81 +375,130 @@ function PelamarContent() {
                 <span className="material-symbols-outlined text-primary text-[20px]">group</span>
                 <div>
                   <p className="text-[9px] font-bold text-primary/60 uppercase tracking-widest leading-none">Total Pelamar</p>
-                  <p className="text-lg font-black text-primary leading-tight">{filteredApplicants.length}</p>
+                  <p className="text-lg font-black text-primary leading-tight">{paginationData?.total || applicants.length}</p>
                 </div>
               </div>
               <div className="flex items-center gap-2 bg-emerald-50 border border-emerald-100 rounded-xl px-4 py-2.5">
                 <span className="material-symbols-outlined text-emerald-600 text-[20px]">trending_up</span>
                 <div>
-                  <p className="text-[9px] font-bold text-emerald-600/60 uppercase tracking-widest leading-none">Rata-rata Skor</p>
+                  <p className="text-[9px] font-bold text-emerald-600/60 uppercase tracking-widest leading-none">Rata-rata Skor (Hal Ini)</p>
                   <p className="text-lg font-black text-emerald-700 leading-tight">
-                    {filteredApplicants.length > 0 ? Math.round(filteredApplicants.reduce((a, b) => a + b.score, 0) / filteredApplicants.length) : 0}%
+                    {applicants.length > 0 ? Math.round(applicants.reduce((a, b) => a + b.score, 0) / applicants.length) : 0}%
                   </p>
                 </div>
               </div>
               <div className="flex items-center gap-2 bg-violet-50 border border-violet-100 rounded-xl px-4 py-2.5">
                 <span className="material-symbols-outlined text-violet-600 text-[20px]">workspace_premium</span>
                 <div>
-                  <p className="text-[9px] font-bold text-violet-600/60 uppercase tracking-widest leading-none">Skor Tinggi</p>
+                  <p className="text-[9px] font-bold text-violet-600/60 uppercase tracking-widest leading-none">Skor Tinggi (Hal Ini)</p>
                   <p className="text-lg font-black text-violet-700 leading-tight">
-                    {filteredApplicants.filter(a => a.score >= 80).length}
+                    {applicants.filter(a => a.score >= 80).length}
                   </p>
                 </div>
               </div>
             </div>
 
             {/* Filter Strip */}
-            <div className="flex flex-wrap items-center gap-4 bg-surface-container-lowest p-5 rounded-2xl ambient-shadow border border-outline-variant/15 no-print">
-              <div className="flex-1 min-w-[200px]">
-                <label className="block text-[9px] font-bold uppercase tracking-widest text-outline-variant mb-1 ml-1">Pencarian</label>
-                <div className="relative">
-                  <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-outline-variant/50 text-[18px]">search</span>
-                  <input 
-                    type="text" 
-                    placeholder="Cari nama, email, atau posisi..." 
-                    value={searchQuery}
-                    onChange={e => setSearchQuery(e.target.value)}
-                    className="w-full bg-surface-container-low border border-outline-variant/10 rounded-xl text-sm py-2.5 pl-10 pr-3 focus:ring-2 focus:ring-primary/20 focus:border-primary/30 transition-all placeholder:text-outline-variant/40"
-                  />
+            {/* Advanced Filters Grid */}
+            <div className="bg-surface-container-lowest p-6 rounded-2xl ambient-shadow border border-outline-variant/15 no-print">
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                {/* Search Box */}
+                <div className="lg:col-span-2">
+                  <label className="block text-[10px] font-bold uppercase tracking-wider text-outline-variant mb-2 ml-1">Pencarian Cepat</label>
+                  <div className="relative">
+                    <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-outline-variant/50 text-[18px]">search</span>
+                    <input 
+                      type="text" 
+                      placeholder="Cari nama atau email pelamar..." 
+                      value={searchQuery}
+                      onChange={e => setSearchQuery(e.target.value)}
+                      className="w-full bg-surface-container-low border border-outline-variant/10 rounded-xl text-sm py-2.5 pl-10 pr-3 focus:ring-2 focus:ring-primary/20 focus:border-primary/30 transition-all placeholder:text-outline-variant/40 shadow-sm"
+                    />
+                  </div>
                 </div>
-              </div>
-              <div className="flex-1 min-w-[150px]">
-                <label className="block text-[9px] font-bold uppercase tracking-widest text-outline-variant mb-1 ml-1">Posisi</label>
-                <select value={campaignFilter} onChange={e => setCampaignFilter(e.target.value)} 
-                  className="w-full bg-surface-container-low border border-outline-variant/10 rounded-xl text-sm px-3 py-2.5 focus:ring-2 focus:ring-primary/20 transition-all">
-                  <option>Semua Posisi</option>
-                  {uniqueCampaigns.map(c => (<option key={c}>{c}</option>))}
-                </select>
-              </div>
-              <div className="flex-1 min-w-[130px]">
-                <label className="block text-[9px] font-bold uppercase tracking-widest text-outline-variant mb-1 ml-1">Skor</label>
-                <select value={scoreFilter} onChange={e => setScoreFilter(e.target.value)} 
-                  className="w-full bg-surface-container-low border border-outline-variant/10 rounded-xl text-sm px-3 py-2.5 focus:ring-2 focus:ring-primary/20 transition-all">
-                  <option>Semua Skor</option>
-                  <option>80% - 100%</option>
-                  <option>60% - 79%</option>
-                  <option>&lt; 60%</option>
-                </select>
-              </div>
-              <div className="flex-1 min-w-[130px]">
-                <label className="block text-[9px] font-bold uppercase tracking-widest text-outline-variant mb-1 ml-1">Prioritas</label>
-                <select value={priorityFilter} onChange={e => setPriorityFilter(e.target.value)} 
-                  className="w-full bg-surface-container-low border border-outline-variant/10 rounded-xl text-sm px-3 py-2.5 focus:ring-2 focus:ring-primary/20 transition-all">
-                  <option>Semua Prioritas</option>
-                  <option>Tinggi</option>
-                  <option>Sedang</option>
-                  <option>Rendah</option>
-                </select>
-              </div>
-              <div className="flex-1 min-w-[150px]">
-                <label className="block text-[9px] font-bold uppercase tracking-widest text-outline-variant mb-1 ml-1">Pengalaman</label>
-                <select value={expFilter} onChange={e => setExpFilter(e.target.value)} 
-                  className="w-full bg-surface-container-low border border-outline-variant/10 rounded-xl text-sm px-3 py-2.5 focus:ring-2 focus:ring-primary/20 transition-all">
-                  <option>Semua Pengalaman</option>
-                  <option>5+ Tahun</option>
-                  <option>2-5 Tahun</option>
-                  <option>Lulusan Baru</option>
-                </select>
+
+                {/* Status Filter */}
+                <div>
+                  <label className="block text-[10px] font-bold uppercase tracking-wider text-outline-variant mb-2 ml-1">Status Pelamar</label>
+                  <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)} 
+                    className="w-full bg-surface-container-low border border-outline-variant/10 rounded-xl text-sm px-3 py-2.5 focus:ring-2 focus:ring-primary/20 transition-all shadow-sm cursor-pointer">
+                    <option>Semua Status</option>
+                    <option value="pending">Baru / Pending</option>
+                    <option value="reviewed">Direview</option>
+                    <option value="rejected">Ditolak</option>
+                  </select>
+                </div>
+
+                {/* Score Filter */}
+                <div>
+                  <label className="block text-[10px] font-bold uppercase tracking-wider text-outline-variant mb-2 ml-1">Kualitas (Skor)</label>
+                  <select value={scoreFilter} onChange={e => setScoreFilter(e.target.value)} 
+                    className="w-full bg-surface-container-low border border-outline-variant/10 rounded-xl text-sm px-3 py-2.5 focus:ring-2 focus:ring-primary/20 transition-all shadow-sm cursor-pointer">
+                    <option>Semua Skor</option>
+                    <option>Sangat Direkomendasikan (≥ 80%)</option>
+                    <option>Direkomendasikan (60% - 79%)</option>
+                    <option>Dipertimbangkan (40% - 59%)</option>
+                    <option>Tidak Disarankan (&lt; 40%)</option>
+                  </select>
+                </div>
+
+                {/* Campaign Filter */}
+                <div>
+                  <label className="block text-[10px] font-bold uppercase tracking-wider text-outline-variant mb-2 ml-1">Posisi Lowongan</label>
+                  <select value={campaignFilter} onChange={e => setCampaignFilter(e.target.value)} 
+                    className="w-full bg-surface-container-low border border-outline-variant/10 rounded-xl text-sm px-3 py-2.5 focus:ring-2 focus:ring-primary/20 transition-all shadow-sm cursor-pointer">
+                    <option>Semua Posisi</option>
+                    {allCampaigns.map(c => (<option key={c}>{c}</option>))}
+                  </select>
+                </div>
+
+                {/* Priority Filter */}
+                <div>
+                  <label className="block text-[10px] font-bold uppercase tracking-wider text-outline-variant mb-2 ml-1">Prioritas Posisi</label>
+                  <select value={priorityFilter} onChange={e => setPriorityFilter(e.target.value)} 
+                    className="w-full bg-surface-container-low border border-outline-variant/10 rounded-xl text-sm px-3 py-2.5 focus:ring-2 focus:ring-primary/20 transition-all shadow-sm cursor-pointer">
+                    <option>Semua Prioritas</option>
+                    <option>Tinggi</option>
+                    <option>Sedang</option>
+                    <option>Rendah</option>
+                  </select>
+                </div>
+
+                {/* Education Filter */}
+                <div>
+                  <label className="block text-[10px] font-bold uppercase tracking-wider text-outline-variant mb-2 ml-1">Pendidikan Terakhir</label>
+                  <select value={eduFilter} onChange={e => setEduFilter(e.target.value)} 
+                    className="w-full bg-surface-container-low border border-outline-variant/10 rounded-xl text-sm px-3 py-2.5 focus:ring-2 focus:ring-primary/20 transition-all shadow-sm cursor-pointer">
+                    <option>Semua Pendidikan</option>
+                    <option>Pascasarjana (S2/S3)</option>
+                    <option>Sarjana (S1/D4)</option>
+                    <option>Diploma (D1-D3)</option>
+                    <option>SMA/SMK</option>
+                  </select>
+                </div>
+
+                {/* Date Filter */}
+                <div>
+                  <label className="block text-[10px] font-bold uppercase tracking-wider text-outline-variant mb-2 ml-1">Kapan Melamar?</label>
+                  <select value={dateFilter} onChange={e => setDateFilter(e.target.value)} 
+                    className="w-full bg-surface-container-low border border-outline-variant/10 rounded-xl text-sm px-3 py-2.5 focus:ring-2 focus:ring-primary/20 transition-all shadow-sm cursor-pointer">
+                    <option>Semua Waktu</option>
+                    <option>Hari Ini</option>
+                    <option>Dalam 7 Hari</option>
+                    <option>Bulan Ini</option>
+                  </select>
+                </div>
+                
+                {/* Reset Action */}
+                <div className="flex items-end">
+                  <button 
+                    onClick={resetFilters}
+                    className="h-[42px] px-4 py-2 text-[11px] font-bold text-outline-variant hover:text-primary transition-colors flex items-center gap-2 border border-dashed border-outline-variant/30 rounded-xl w-full justify-center group"
+                  >
+                    <span className="material-symbols-outlined text-[16px] group-hover:rotate-180 transition-transform duration-500">restart_alt</span>
+                    Reset Filter
+                  </button>
+                </div>
               </div>
             </div>
 
@@ -488,11 +509,11 @@ function PelamarContent() {
                 <div className="col-span-1 flex items-center justify-center">
                   <input
                     type="checkbox"
-                    checked={paginatedApplicants.length > 0 && paginatedApplicants.every(a => selectedIds.has(a.id))}
+                    checked={applicants.length > 0 && applicants.every(a => selectedIds.has(a.id))}
                     onChange={(e) => {
                       setSelectedIds(prev => {
                         const next = new Set(prev);
-                        paginatedApplicants.forEach(a => e.target.checked ? next.add(a.id) : next.delete(a.id));
+                        applicants.forEach(a => e.target.checked ? next.add(a.id) : next.delete(a.id));
                         return next;
                       });
                     }}
@@ -515,7 +536,7 @@ function PelamarContent() {
               
               {/* Scrollable Body */}
               <div className="p-1.5 space-y-0.5 overflow-y-auto flex-1">
-                {paginatedApplicants.map((app) => {
+                {applicants.map((app) => {
                   const statusStyle = getStatusBadge(app.status);
                   const scoreStyle = getScoreColor(app.score);
                   return (
@@ -570,7 +591,7 @@ function PelamarContent() {
                     </div>
                   );
                 })}
-                {filteredApplicants.length === 0 && (
+                {applicants.length === 0 && (
                   <div className="py-16 text-center">
                     <span className="material-symbols-outlined text-4xl text-outline-variant/30 mb-3 block">search_off</span>
                     <p className="text-on-surface-variant text-sm font-medium">Tidak ditemukan pelamar dengan kriteria tersebut.</p>
@@ -578,6 +599,60 @@ function PelamarContent() {
                   </div>
                 )}
               </div>
+
+              {/* Pagination Controls */}
+              {paginationData && paginationData.last_page > 1 && (
+                <div className="px-6 py-3 border-t border-outline-variant/10 bg-surface-container-lowest/50 flex items-center justify-between no-print">
+                  <div className="text-[10px] font-bold text-outline-variant uppercase tracking-widest">
+                    Menampilkan {(currentPage - 1) * paginationData.per_page + 1} - {Math.min(currentPage * paginationData.per_page, paginationData.total)} dari {paginationData.total} Pelamar
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <button 
+                      disabled={currentPage === 1}
+                      onClick={() => handlePageChange(currentPage - 1)}
+                      className="p-1 px-2 rounded-lg hover:bg-surface-container-high disabled:opacity-30 transition-colors"
+                    >
+                      <span className="material-symbols-outlined text-[18px]">chevron_left</span>
+                    </button>
+                    
+                    {[...Array(paginationData.last_page)].map((_, i) => {
+                      const pageNum = i + 1;
+                      // Logic to show only some page numbers if there are too many
+                      if (
+                        paginationData.last_page > 7 && 
+                        pageNum !== 1 && 
+                        pageNum !== paginationData.last_page && 
+                        Math.abs(pageNum - currentPage) > 1
+                      ) {
+                        if (Math.abs(pageNum - currentPage) === 2) return <span key={pageNum} className="px-1 text-outline-variant">...</span>;
+                        return null;
+                      }
+                      
+                      return (
+                        <button
+                          key={pageNum}
+                          onClick={() => handlePageChange(pageNum)}
+                          className={`w-7 h-7 flex items-center justify-center rounded-lg text-[11px] font-bold transition-all ${
+                            currentPage === pageNum 
+                              ? 'bg-primary text-white shadow-sm ring-2 ring-primary/20' 
+                              : 'hover:bg-surface-container-high text-on-surface-variant'
+                          }`}
+                        >
+                          {pageNum}
+                        </button>
+                      );
+                    })}
+
+                    <button 
+                      disabled={currentPage === paginationData.last_page}
+                      onClick={() => handlePageChange(currentPage + 1)}
+                      className="p-1 px-2 rounded-lg hover:bg-surface-container-high disabled:opacity-30 transition-colors"
+                    >
+                      <span className="material-symbols-outlined text-[18px]">chevron_right</span>
+                    </button>
+                  </div>
+                </div>
+              )}
 
               {/* Bulk Action Bar */}
               {selectedIds.size > 0 && (
@@ -628,54 +703,7 @@ function PelamarContent() {
                 </div>
               )}
 
-              {/* Pagination */}
-              {totalPages > 1 && (
-                <div className="flex items-center justify-between px-6 py-3 border-t border-outline-variant/10 bg-surface-container-low/30">
-                  <p className="text-[10px] text-outline-variant font-medium">
-                    Menampilkan {(currentPage - 1) * itemsPerPage + 1}–{Math.min(currentPage * itemsPerPage, filteredApplicants.length)} dari {filteredApplicants.length}
-                  </p>
-                  <div className="flex items-center gap-1">
-                    <button
-                      disabled={currentPage === 1}
-                      onClick={() => setCurrentPage(p => p - 1)}
-                      className="px-2.5 py-1.5 rounded-lg text-[10px] font-bold text-on-surface-variant hover:bg-surface-container-high disabled:opacity-30 disabled:cursor-default transition-all"
-                    >
-                      <span className="material-symbols-outlined text-[16px]">chevron_left</span>
-                    </button>
-                    {Array.from({ length: totalPages }, (_, i) => i + 1)
-                      .filter(p => p === 1 || p === totalPages || Math.abs(p - currentPage) <= 1)
-                      .reduce<(number | '...')[]>((acc, p, i, arr) => {
-                        if (i > 0 && p - (arr[i - 1] as number) > 1) acc.push('...');
-                        acc.push(p);
-                        return acc;
-                      }, [])
-                      .map((p, i) => (
-                        p === '...' ? (
-                          <span key={`dots-${i}`} className="px-1 text-outline-variant text-xs">…</span>
-                        ) : (
-                          <button
-                            key={p}
-                            onClick={() => setCurrentPage(p as number)}
-                            className={`min-w-[28px] py-1 rounded-lg text-[10px] font-bold transition-all ${
-                              currentPage === p
-                                ? 'bg-primary text-white shadow-sm'
-                                : 'text-on-surface-variant hover:bg-surface-container-high'
-                            }`}
-                          >
-                            {p}
-                          </button>
-                        )
-                      ))}
-                    <button
-                      disabled={currentPage === totalPages}
-                      onClick={() => setCurrentPage(p => p + 1)}
-                      className="px-2.5 py-1.5 rounded-lg text-[10px] font-bold text-on-surface-variant hover:bg-surface-container-high disabled:opacity-30 disabled:cursor-default transition-all"
-                    >
-                      <span className="material-symbols-outlined text-[16px]">chevron_right</span>
-                    </button>
-                  </div>
-                </div>
-              )}
+
             </div>
           </section>
 

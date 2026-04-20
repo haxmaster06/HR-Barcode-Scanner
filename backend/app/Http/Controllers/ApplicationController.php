@@ -186,12 +186,125 @@ class ApplicationController extends Controller
     }
 
     /**
-     * List applicants (HR Dashboard).
+     * List applicants (HR Dashboard) with server-side filtering and pagination.
      */
-    public function index(): JsonResponse
+    public function index(Request $request): JsonResponse
     {
-        $applicants = Applicant::with(['campaign', 'answers.question'])->orderBy('score', 'desc')->get();
-        return response()->json(['data' => $applicants]);
+        $query = Applicant::with(['campaign', 'answers.question']);
+
+        // 1. Search (Name/Email)
+        if ($request->filled('search')) {
+            $search = $request->search;
+            $query->where(function($q) use ($search) {
+                $q->where('name', 'like', "%{$search}%")
+                  ->orWhere('email', 'like', "%{$search}%");
+            });
+        }
+
+        // 2. Campaign Filter
+        if ($request->filled('campaign') && $request->campaign !== 'Semua Posisi') {
+            $query->whereHas('campaign', function($q) use ($request) {
+                $q->where('title', $request->campaign);
+            });
+        }
+
+        // 3. Status Filter
+        if ($request->filled('status') && $request->status !== 'Semua Status') {
+            $query->where('status', $request->status);
+        }
+
+        // 4. Score Filter
+        if ($request->filled('score_range') && $request->score_range !== 'Semua Skor') {
+            switch ($request->score_range) {
+                case 'Sangat Direkomendasikan (≥ 80%)':
+                case '80% - 100%':
+                    $query->where('score', '>=', 80);
+                    break;
+                case 'Direkomendasikan (60% - 79%)':
+                case '60% - 79%':
+                    $query->whereBetween('score', [60, 79.9]);
+                    break;
+                case 'Dipertimbangkan (40% - 59%)':
+                    $query->whereBetween('score', [40, 59.9]);
+                    break;
+                case 'Tidak Disarankan (< 40%)':
+                case '< 60%':
+                    $query->where('score', '<', 40);
+                    break;
+            }
+        }
+
+        // 5. Priority Filter
+        if ($request->filled('priority') && $request->priority !== 'Semua Prioritas') {
+            $pMap = ['Tinggi' => 'high', 'Sedang' => 'medium', 'Rendah' => 'low'];
+            if (isset($pMap[$request->priority])) {
+                $query->whereHas('campaign', function($q) use ($pMap, $request) {
+                    $q->where('priority', $pMap[$request->priority]);
+                });
+            }
+        }
+
+        // 6. Education Filter
+        if ($request->filled('education') && $request->education !== 'Semua Pendidikan') {
+            $edu = $request->education;
+            $query->where(function($q) use ($edu) {
+                if ($edu === 'Pascasarjana (S2/S3)') {
+                    $q->whereIn('education', ['S2', 'S3', 'master', 'doctorate']);
+                } elseif ($edu === 'Sarjana (S1/D4)') {
+                    $q->whereIn('education', ['D4/S1', 'bachelor']);
+                } elseif ($edu === 'Diploma (D1-D3)') {
+                    $q->whereIn('education', ['D1', 'D2', 'D3', 'associate']);
+                } elseif ($edu === 'SMA/SMK') {
+                    $q->whereIn('education', ['SMA/SMK', 'high-school']);
+                } else {
+                    $q->where('education', 'like', "%{$edu}%");
+                }
+            });
+        }
+
+        // 7. Experience Filter
+        if ($request->filled('experience') && $request->experience !== 'Semua Pengalaman') {
+            $exp = $request->experience;
+            if ($exp === 'Lulusan Baru (< 2 Tahun)' || $exp === 'Lulusan Baru') {
+                $query->whereIn('experience_years', ['fresh-graduate', '0-2']);
+            } elseif ($exp === 'Menengah (2-5 Tahun)' || $exp === '2-5 Tahun') {
+                $query->where('experience_years', '3-5');
+            } elseif ($exp === 'Senior (> 5 Tahun)' || $exp === '5+ Tahun') {
+                $query->whereIn('experience_years', ['6-10', '11-15', '15+']);
+            }
+        }
+
+        // 8. Date Filter
+        if ($request->filled('date_filter') && $request->date_filter !== 'Semua Waktu') {
+            switch ($request->date_filter) {
+                case 'Hari Ini':
+                    $query->whereDate('created_at', now()->today());
+                    break;
+                case 'Dalam 7 Hari':
+                    $query->where('created_at', '>=', now()->subDays(7));
+                    break;
+                case 'Bulan Ini':
+                    $query->whereMonth('created_at', now()->month)
+                          ->whereYear('created_at', now()->year);
+                    break;
+            }
+        }
+
+        // 9. Sorting
+        $sortBy = $request->get('sort_by', 'score');
+        $order = $request->get('order', 'desc');
+        
+        // Allowed sort columns
+        if (in_array($sortBy, ['name', 'email', 'score', 'status', 'created_at'])) {
+            $query->orderBy($sortBy, $order);
+        } else {
+            $query->orderBy('score', 'desc');
+        }
+
+        $perPage = $request->get('per_page', 15);
+        $applicants = $query->paginate($perPage);
+
+        return response()->json($applicants);
     }
 
     /**

@@ -76,7 +76,7 @@ export default function DashboardLayout({
         <div className="print:hidden">
           <Sidebar />
         </div>
-        <main className="flex-grow p-4 md:p-8 bg-surface relative print:p-0 print:m-0 print:bg-white">
+        <main className="flex-grow p-4 lg:p-6 xl:p-8 bg-surface relative print:p-0 print:m-0 print:bg-white">
           <div className="max-w-7xl mx-auto">
             {children}
           </div>

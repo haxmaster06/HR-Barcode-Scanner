@@ -71,10 +71,10 @@ export default function LandingPage({ params }: { params: Promise<{ token: strin
         <p className="text-on-surface-variant max-w-md mx-auto leading-relaxed">
           Data kampanye tidak ditemukan atau mungkin telah dihapus. Pastikan Anda memindai QR Code yang benar.
         </p>
-        <Link href="/" className="mt-8 text-primary font-bold hover:underline flex items-center gap-2 justify-center">
+        <a href="https://hbmcorp.co.id" className="mt-8 text-primary font-bold hover:underline flex items-center gap-2 justify-center">
           <span className="material-symbols-outlined text-sm">home</span>
-          Kembali ke Beranda
-        </Link>
+          Pelajari Lebih Lanjut
+        </a>
       </div>
     );
   }

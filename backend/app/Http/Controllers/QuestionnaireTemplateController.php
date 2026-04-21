@@ -150,6 +150,9 @@ class QuestionnaireTemplateController extends Controller
                 'type'           => $q->type,
                 'options'        => $q->options,
                 'logic_rules'    => $q->logic_rules,
+                'is_scored'      => $q->is_scored,
+                'media_path'     => $q->media_path,
+                'layout_type'    => $q->layout_type,
                 'weight'         => $q->weight,
                 'scoring_rules'  => $q->scoring_rules,
                 'sort_order'     => $q->sort_order,
@@ -214,6 +217,9 @@ class QuestionnaireTemplateController extends Controller
                 'type'          => $item->type,
                 'options'       => $item->options,
                 'logic_rules'   => $item->logic_rules,
+                'is_scored'     => $item->is_scored,
+                'media_path'    => $item->media_path,
+                'layout_type'   => $item->layout_type,
                 'weight'        => $item->weight,
                 'scoring_rules' => $item->scoring_rules,
                 'sort_order'    => $item->sort_order + $sortOffset,
@@ -249,11 +255,18 @@ class QuestionnaireTemplateController extends Controller
             'parent_item_id' => 'nullable|exists:questionnaire_template_items,id',
             'options'        => 'nullable|array',
             'logic_rules'    => 'nullable|array',
+            'is_scored'      => 'boolean',
+            'layout_type'    => 'nullable|string|in:default,split,layered',
+            'media_path'     => 'nullable|file|mimes:jpg,jpeg,png,gif,svg|max:5120',
             'weight'         => 'integer|min:0',
             'scoring_rules'  => 'nullable|array',
             'sort_order'     => 'integer|min:0',
             'step'           => 'integer|min:1',
         ]);
+
+        if ($request->hasFile('media_path')) {
+            $validated['media_path'] = $request->file('media_path')->store('template_media', 'public');
+        }
 
         $item = $template->items()->create($validated);
 
@@ -271,6 +284,11 @@ class QuestionnaireTemplateController extends Controller
     {
         $template = QuestionnaireTemplate::findOrFail($templateId);
         $item     = $template->items()->findOrFail($itemId);
+        
+        if ($item->media_path) {
+            \Illuminate\Support\Facades\Storage::disk('public')->delete($item->media_path);
+        }
+        
         $item->delete();
 
         return response()->json([
@@ -293,11 +311,28 @@ class QuestionnaireTemplateController extends Controller
             'parent_item_id' => 'nullable|exists:questionnaire_template_items,id',
             'options'        => 'nullable|array',
             'logic_rules'    => 'nullable|array',
+            'is_scored'      => 'boolean',
+            'layout_type'    => 'nullable|string|in:default,split,layered',
+            'media_path'     => 'nullable',
             'weight'         => 'sometimes|integer|min:0',
             'scoring_rules'  => 'nullable|array',
             'sort_order'     => 'sometimes|integer|min:0',
             'step'           => 'sometimes|integer|min:1',
         ]);
+
+        if ($request->hasFile('media_path')) {
+            $validated['media_path'] = $request->file('media_path')->store('template_media', 'public');
+            if ($item->media_path) {
+                \Illuminate\Support\Facades\Storage::disk('public')->delete($item->media_path);
+            }
+        } elseif ($request->has('media_path') && is_null($request->media_path)) {
+            if ($item->media_path) {
+                \Illuminate\Support\Facades\Storage::disk('public')->delete($item->media_path);
+            }
+            $validated['media_path'] = null;
+        } else {
+            unset($validated['media_path']);
+        }
 
         $item->update($validated);
 

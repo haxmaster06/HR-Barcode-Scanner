@@ -16,6 +16,9 @@ class Question extends Model
         'type',
         'options',
         'logic_rules',
+        'is_scored',
+        'media_path',
+        'layout_type',
         'weight',
         'scoring_rules',
         'sort_order',
@@ -26,6 +29,7 @@ class Question extends Model
         'options' => 'json',
         'logic_rules' => 'json',
         'scoring_rules' => 'json',
+        'is_scored' => 'boolean',
     ];
 
     public function campaign()

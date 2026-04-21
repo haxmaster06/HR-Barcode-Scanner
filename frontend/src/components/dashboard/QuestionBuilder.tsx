@@ -16,6 +16,10 @@ type Question = {
   weight: number;
   scoring_rules: Record<string, number> | null;
   step: number;
+  is_scored?: boolean;
+  layout_type?: string;
+  media_path?: string | null;
+  media_file?: File | null;
 };
 
 type TemplateSummary = {
@@ -39,7 +43,10 @@ export default function QuestionBuilder({ resourceId, resourceType = 'campaign' 
     options: null,
     weight: 1,
     scoring_rules: null,
-    step: 3
+    step: 3,
+    is_scored: false,
+    layout_type: 'default',
+    media_file: null
   });
   const [tempOption, setTempOption] = useState('');
   const [tempScore, setTempScore] = useState(0);
@@ -189,10 +196,41 @@ export default function QuestionBuilder({ resourceId, resourceType = 'campaign' 
         delete payload.parent_id;
       }
 
+      const hasFile = !!newQuestion.media_file;
+      let body: any;
+      let headers: any = { 'Accept': 'application/json' };
+
+      if (hasFile) {
+        body = new FormData();
+        Object.keys(payload).forEach(key => {
+          if (payload[key] === null || payload[key] === undefined) return;
+          if (key === 'options') {
+             payload.options.forEach((opt: string) => body.append('options[]', opt));
+          } else if (key === 'logic_rules') {
+             if (payload.logic_rules.trigger_value) {
+                body.append('logic_rules[trigger_value]', payload.logic_rules.trigger_value);
+             }
+          } else if (key === 'scoring_rules') {
+             Object.keys(payload.scoring_rules).forEach(k => {
+                body.append(`scoring_rules[${k}]`, payload.scoring_rules[k]);
+             });
+          } else if (key === 'is_scored') {
+             body.append(key, payload[key] ? '1' : '0');
+          } else if (key === 'media_file') {
+             body.append('media_path', payload[key]);
+          } else if (key !== 'media_path') { // we only send media_file as media_path
+             body.append(key, payload[key]);
+          }
+        });
+      } else {
+        headers['Content-Type'] = 'application/json';
+        body = JSON.stringify(payload);
+      }
+
       const res = await fetch(url, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
+        headers,
+        body
       });
       const json = await res.json();
       if (json.status === 'success') {
@@ -210,8 +248,13 @@ export default function QuestionBuilder({ resourceId, resourceType = 'campaign' 
           options: null, 
           weight: 1, 
           scoring_rules: null, 
-          step: 3 
+          step: 3,
+          is_scored: false,
+          layout_type: 'default',
+          media_file: null
         });
+      } else {
+        alert(json.message || 'Gagal menyimpan pertanyaan');
       }
     } catch (e) {
       console.error(e);
@@ -306,8 +349,34 @@ export default function QuestionBuilder({ resourceId, resourceType = 'campaign' 
                 />
               </div>
 
-              {/* Type & Weight Row */}
+              {/* Layout & Media Row */}
               <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="qb-label">Variasi Layout UI</label>
+                  <select 
+                    value={newQuestion.layout_type || 'default'}
+                    onChange={e => setNewQuestion({...newQuestion, layout_type: e.target.value})}
+                    className="qb-input"
+                  >
+                    <option value="default">Default Berurut</option>
+                    <option value="split">Split Kiri/Kanan (6:6)</option>
+                    <option value="layered">Layering Tumpuk Penuh</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="qb-label">Sertakan Gambar Ilustrasi</label>
+                  <input 
+                    type="file"
+                    accept="image/*"
+                    onChange={e => setNewQuestion({...newQuestion, media_file: e.target.files?.[0] || null})}
+                    className="qb-input pt-[5px]"
+                  />
+                  <p className="text-[9px] text-outline mt-1 font-medium italic">Opsional (Maks 5MB)</p>
+                </div>
+              </div>
+
+              {/* Type, Scoring Toggle & Weight Row */}
+              <div className="grid grid-cols-3 gap-3">
                 <div>
                   <label className="qb-label">Tipe Input</label>
                   <select 
@@ -327,14 +396,30 @@ export default function QuestionBuilder({ resourceId, resourceType = 'campaign' 
                   </select>
                 </div>
                 <div>
-                  <label className="qb-label">Bobot (Weight)</label>
-                  <input 
-                    type="number"
-                    value={newQuestion.weight}
-                    onChange={e => setNewQuestion({...newQuestion, weight: parseInt(e.target.value)})}
-                    className="qb-input"
-                  />
+                  <label className="qb-label flex items-center justify-between" title="Hitung Poin Otomatis?">
+                    <span>Scoring On/Off</span>
+                  </label>
+                  <label className="flex items-center gap-2 mt-1.5 ml-1 select-none cursor-pointer">
+                    <input 
+                      type="checkbox" 
+                      className="w-4 h-4 text-primary shrink-0 rounded"
+                      checked={newQuestion.is_scored}
+                      onChange={(e) => setNewQuestion({...newQuestion, is_scored: e.target.checked})}
+                    />
+                    <span className="text-xs font-bold font-headline">{newQuestion.is_scored ? 'Aktif' : 'Non-aktif'}</span>
+                  </label>
                 </div>
+                {newQuestion.is_scored && (
+                  <div>
+                    <label className="qb-label">Bobot (Weight)</label>
+                    <input 
+                      type="number"
+                      value={newQuestion.weight}
+                      onChange={e => setNewQuestion({...newQuestion, weight: parseInt(e.target.value)})}
+                      className="qb-input"
+                    />
+                  </div>
+                )}
               </div>
 
               {/* Logic Branching */}
@@ -406,13 +491,15 @@ export default function QuestionBuilder({ resourceId, resourceType = 'campaign' 
                       className="flex-grow qb-input text-xs"
                       onKeyDown={e => e.key === 'Enter' && handleAddOption()}
                     />
-                    <input
-                      type="number"
-                      value={tempScore}
-                      onChange={(e) => setTempScore(parseInt(e.target.value))}
-                      className="w-14 qb-input text-xs text-center"
-                      title="Skor"
-                    />
+                    {newQuestion.is_scored && (
+                      <input
+                        type="number"
+                        value={tempScore}
+                        onChange={(e) => setTempScore(parseInt(e.target.value))}
+                        className="w-14 qb-input text-xs text-center"
+                        title="Skor"
+                      />
+                    )}
                     <button 
                       onClick={handleAddOption} 
                       className="px-3 bg-primary text-on-primary rounded-lg font-bold text-xs hover:shadow-md shrink-0"
@@ -430,7 +517,9 @@ export default function QuestionBuilder({ resourceId, resourceType = 'campaign' 
                       <div key={i} className="flex items-center justify-between bg-surface-container-low px-3 py-2 rounded-lg border border-outline-variant/10 group">
                         <div className="flex items-center gap-2 min-w-0">
                           <span className="text-[11px] font-medium text-on-surface truncate">{opt}</span>
-                          <span className="bg-primary/10 text-primary text-[9px] px-1.5 py-0.5 rounded-full font-bold shrink-0">+{newQuestion.scoring_rules?.[opt] || 0}</span>
+                          {newQuestion.is_scored && (
+                            <span className="bg-primary/10 text-primary text-[9px] px-1.5 py-0.5 rounded-full font-bold shrink-0">+{newQuestion.scoring_rules?.[opt] || 0}</span>
+                          )}
                         </div>
                         <button onClick={() => removeOption(opt)} className="opacity-0 group-hover:opacity-100 p-0.5 text-outline hover:text-error transition-all shrink-0">
                           <span className="material-symbols-outlined text-sm">close</span>
@@ -507,7 +596,12 @@ export default function QuestionBuilder({ resourceId, resourceType = 'campaign' 
                         </span>
                       )}
                     </div>
-                    <p className="font-bold text-on-surface text-sm tracking-tight">{q.question}</p>
+                    <p className="font-bold text-on-surface text-sm tracking-tight mb-1">{q.question}</p>
+                    {q.media_path && (
+                      <div className="flex items-center gap-1.5 text-[9px] font-bold text-primary uppercase tracking-widest bg-primary/5 px-2 py-0.5 rounded-md inline-flex border border-primary/20 mb-1">
+                        <span className="material-symbols-outlined text-[10px]">image</span> Gambar Tersisip
+                      </div>
+                    )}
                     {hasParent && (
                       <p className="text-[9px] text-primary font-medium mt-0.5 italic">Tampil jika Induk = &quot;{q.logic_rules?.trigger_value}&quot;</p>
                     )}
@@ -515,7 +609,18 @@ export default function QuestionBuilder({ resourceId, resourceType = 'campaign' 
                   
                   {/* Meta & Delete */}
                   <div className="flex items-center gap-3 shrink-0">
-                    {q.scoring_rules && Object.keys(q.scoring_rules).length > 0 && (
+                    <div className="flex flex-col items-end mr-2">
+                       {q.is_scored ? (
+                         <span className="inline-flex items-center gap-1 text-[10px] bg-emerald-50 text-emerald-600 px-2 py-0.5 rounded font-black border border-emerald-200">
+                           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Scored
+                         </span>
+                       ) : (
+                         <span className="inline-flex items-center gap-1 text-[10px] bg-slate-100 text-slate-500 px-2 py-0.5 rounded font-black border border-slate-200">
+                           <span className="w-1.5 h-1.5 rounded-full bg-slate-400"></span> No Score
+                         </span>
+                       )}
+                    </div>
+                    {q.scoring_rules && Object.keys(q.scoring_rules).length > 0 && q.is_scored && (
                        <div className="text-right hidden sm:flex flex-col items-end">
                          <span className="text-[8px] font-bold text-outline uppercase tracking-tight">Weighted</span>
                          <span className="text-xs font-black text-primary">{Object.keys(q.scoring_rules).length} Rules</span>

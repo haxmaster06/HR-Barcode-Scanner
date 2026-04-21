@@ -213,15 +213,76 @@ export default function Step3({ formData, updateFormData, campaign, nextStep, pr
       <div className="space-y-8">
         {visibleQuestions.length > 0 && q ? (
           <div key={q.id} id={`q-container-${q.id}`} className="bg-surface-container-lowest p-6 md:p-10 rounded-2xl ambient-shadow border border-outline-variant/20 animate-in fade-in zoom-in-95 duration-300 transition-colors">
-            <div className="mb-6">
-              {/* Added select-none to prevent highlighting/copying the question text */}
-              <h3 className="text-lg md:text-xl font-bold font-headline leading-relaxed text-on-background select-none pointer-events-none">{q.question}</h3>
-              {q.parent_id && (
-                <span className="inline-block mt-2 text-[9px] font-bold text-primary uppercase tracking-widest bg-primary/5 px-2 py-0.5 rounded border border-primary/10">Pertanyaan Lanjutan</span>
-              )}
-            </div>
-            
-            <div>
+            {/* Dynamic Layout Header based on layout_type */}
+            {(() => {
+              const mediaUrl = q.media_path ? `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:7100'}/storage/${q.media_path}` : null;
+              
+              const QuestionText = ({ align = 'left' }: { align?: 'left' | 'center' }) => (
+                <div className={`w-full ${align === 'center' ? 'text-center' : ''}`}>
+                  <h3 className="text-lg md:text-xl font-bold font-headline leading-relaxed text-on-background select-none pointer-events-none tracking-tight">{q.question}</h3>
+                  {q.parent_id && (
+                    <span className="inline-block mt-3 text-[9px] font-bold text-primary uppercase tracking-widest bg-primary/5 px-2.5 py-1 rounded border border-primary/10">Pertanyaan Lanjutan</span>
+                  )}
+                </div>
+              );
+
+              if (!mediaUrl) {
+                return (
+                  <div className="mb-8">
+                    <QuestionText />
+                  </div>
+                );
+              }
+
+              if (q.layout_type === 'split') {
+                return (
+                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 mb-10 w-full animate-in fade-in slide-in-from-bottom-4 duration-500">
+                    <div className="lg:col-span-6 flex items-center justify-center p-4 bg-surface-container-low/40 rounded-[2rem] border border-outline-variant/10 shadow-inner group overflow-hidden">
+                      <img 
+                        src={mediaUrl} 
+                        alt="Ilustrasi Pertanyaan" 
+                        className="max-h-[350px] w-auto max-w-full object-contain rounded-xl mix-blend-multiply transition-transform duration-700 ease-out group-hover:scale-105" 
+                      />
+                    </div>
+                    <div className="lg:col-span-6 flex flex-col justify-center px-2">
+                      <QuestionText />
+                    </div>
+                  </div>
+                );
+              }
+
+              if (q.layout_type === 'layered') {
+                return (
+                  <div className="flex flex-col gap-6 mb-10 w-full animate-in fade-in slide-in-from-bottom-4 duration-500">
+                    <div className="w-full relative rounded-3xl overflow-hidden shadow-2xl shadow-primary/5 border border-outline-variant/20 group bg-surface-container-low/30 flex items-center justify-center p-2 md:p-4">
+                      <div className="absolute inset-0 bg-primary/5 mix-blend-overlay z-10 pointer-events-none transition-colors duration-500 group-hover:bg-transparent"></div>
+                      <img 
+                        src={mediaUrl} 
+                        alt="Ilustrasi Layer" 
+                        className="w-full h-auto max-h-[500px] object-contain rounded-2xl transition-transform duration-1000 ease-in-out group-hover:scale-[1.01]" 
+                      />
+                    </div>
+                    <div className="w-full px-2 lg:px-6 mt-2">
+                      <QuestionText align="center" />
+                    </div>
+                  </div>
+                );
+              }
+
+              // Default layout
+              return (
+                <div className="mb-8 flex flex-col items-start animate-in fade-in duration-300">
+                  <img 
+                    src={mediaUrl} 
+                    alt="Ilustrasi" 
+                    className="max-h-[250px] w-auto max-w-full rounded-2xl shadow-lg shadow-surface-container-highest/20 mb-6 border border-outline-variant/10 object-contain" 
+                  />
+                  <QuestionText />
+                </div>
+              );
+            })()}
+
+            <div className="w-full mt-2">
               {/* Short Text */}
               {q.type === 'text' && (
                 <input

@@ -29,7 +29,7 @@ type TemplateSummary = {
   items_count: number;
 };
 
-export default function QuestionBuilder({ resourceId, resourceType = 'campaign' }: { resourceId: number, resourceType?: 'campaign' | 'template' }) {
+export default function QuestionBuilder({ resourceId, resourceType = 'campaign', resourceScoringEnabled = true }: { resourceId: number, resourceType?: 'campaign' | 'template', resourceScoringEnabled?: boolean }) {
   const [questions, setQuestions] = useState<Question[]>([]);
   const [loading, setLoading] = useState(true);
   
@@ -395,21 +395,23 @@ export default function QuestionBuilder({ resourceId, resourceType = 'campaign' 
                     <option value="file">File Upload (5MB)</option>
                   </select>
                 </div>
-                <div>
-                  <label className="qb-label flex items-center justify-between" title="Hitung Poin Otomatis?">
-                    <span>Scoring On/Off</span>
-                  </label>
-                  <label className="flex items-center gap-2 mt-1.5 ml-1 select-none cursor-pointer">
-                    <input 
-                      type="checkbox" 
-                      className="w-4 h-4 text-primary shrink-0 rounded"
-                      checked={newQuestion.is_scored}
-                      onChange={(e) => setNewQuestion({...newQuestion, is_scored: e.target.checked})}
-                    />
-                    <span className="text-xs font-bold font-headline">{newQuestion.is_scored ? 'Aktif' : 'Non-aktif'}</span>
-                  </label>
-                </div>
-                {newQuestion.is_scored && (
+                {resourceScoringEnabled && (
+                  <div>
+                    <label className="qb-label flex items-center justify-between" title="Hitung Poin Otomatis?">
+                      <span>Scoring On/Off</span>
+                    </label>
+                    <label className="flex items-center gap-2 mt-1.5 ml-1 select-none cursor-pointer">
+                      <input 
+                        type="checkbox" 
+                        className="w-4 h-4 text-primary shrink-0 rounded"
+                        checked={newQuestion.is_scored}
+                        onChange={(e) => setNewQuestion({...newQuestion, is_scored: e.target.checked})}
+                      />
+                      <span className="text-xs font-bold font-headline">{newQuestion.is_scored ? 'Aktif' : 'Non-aktif'}</span>
+                    </label>
+                  </div>
+                )}
+                {resourceScoringEnabled && newQuestion.is_scored && (
                   <div>
                     <label className="qb-label">Bobot (Weight)</label>
                     <input 
@@ -491,7 +493,7 @@ export default function QuestionBuilder({ resourceId, resourceType = 'campaign' 
                       className="flex-grow qb-input text-xs"
                       onKeyDown={e => e.key === 'Enter' && handleAddOption()}
                     />
-                    {newQuestion.is_scored && (
+                    {resourceScoringEnabled && newQuestion.is_scored && (
                       <input
                         type="number"
                         value={tempScore}
@@ -517,7 +519,7 @@ export default function QuestionBuilder({ resourceId, resourceType = 'campaign' 
                       <div key={i} className="flex items-center justify-between bg-surface-container-low px-3 py-2 rounded-lg border border-outline-variant/10 group">
                         <div className="flex items-center gap-2 min-w-0">
                           <span className="text-[11px] font-medium text-on-surface truncate">{opt}</span>
-                          {newQuestion.is_scored && (
+                          {resourceScoringEnabled && newQuestion.is_scored && (
                             <span className="bg-primary/10 text-primary text-[9px] px-1.5 py-0.5 rounded-full font-bold shrink-0">+{newQuestion.scoring_rules?.[opt] || 0}</span>
                           )}
                         </div>
@@ -609,17 +611,19 @@ export default function QuestionBuilder({ resourceId, resourceType = 'campaign' 
                   
                   {/* Meta & Delete */}
                   <div className="flex items-center gap-3 shrink-0">
-                    <div className="flex flex-col items-end mr-2">
-                       {q.is_scored ? (
-                         <span className="inline-flex items-center gap-1 text-[10px] bg-emerald-50 text-emerald-600 px-2 py-0.5 rounded font-black border border-emerald-200">
-                           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Scored
-                         </span>
-                       ) : (
-                         <span className="inline-flex items-center gap-1 text-[10px] bg-slate-100 text-slate-500 px-2 py-0.5 rounded font-black border border-slate-200">
-                           <span className="w-1.5 h-1.5 rounded-full bg-slate-400"></span> No Score
-                         </span>
-                       )}
-                    </div>
+                    {resourceScoringEnabled && (
+                      <div className="flex flex-col items-end mr-2">
+                        {q.is_scored ? (
+                          <span className="inline-flex items-center gap-1 text-[10px] bg-emerald-50 text-emerald-600 px-2 py-0.5 rounded font-black border border-emerald-200">
+                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Scored
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 text-[10px] bg-slate-100 text-slate-500 px-2 py-0.5 rounded font-black border border-slate-200">
+                            <span className="w-1.5 h-1.5 rounded-full bg-slate-400"></span> No Score
+                          </span>
+                        )}
+                      </div>
+                    )}
                     {q.scoring_rules && Object.keys(q.scoring_rules).length > 0 && q.is_scored && (
                        <div className="text-right hidden sm:flex flex-col items-end">
                          <span className="text-[8px] font-bold text-outline uppercase tracking-tight">Weighted</span>

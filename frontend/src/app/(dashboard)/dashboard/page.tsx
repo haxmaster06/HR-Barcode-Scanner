@@ -128,9 +128,9 @@ export default function BerandaPage() {
   return (
     <div className="space-y-8">
       {/* Header */}
-      <header className="flex items-end justify-between">
+      <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-headline font-extrabold text-slate-800 tracking-tight mb-1">
+          <h1 className="text-2xl sm:text-3xl font-headline font-extrabold text-slate-800 tracking-tight mb-1">
             Ringkasan Performa
           </h1>
           <p className="text-slate-500 text-sm">
@@ -139,7 +139,7 @@ export default function BerandaPage() {
         </div>
         <Link
           href="/dashboard/campaigns?create=true"
-          className="hidden md:flex items-center gap-2 px-5 py-2.5 bg-gradient-to-r from-indigo-600 to-blue-600 text-white rounded-xl text-sm font-bold shadow-lg shadow-indigo-200 hover:shadow-indigo-300 hover:scale-[1.02] active:scale-[0.98] transition-all"
+          className="flex items-center justify-center gap-2 px-5 py-2.5 bg-gradient-to-r from-indigo-600 to-blue-600 text-white rounded-xl text-sm font-bold shadow-lg shadow-indigo-200 hover:shadow-indigo-300 hover:scale-[1.02] active:scale-[0.98] transition-all w-full sm:w-auto"
         >
           <span className="material-symbols-outlined text-lg">add_circle</span>
           Buat Kampanye

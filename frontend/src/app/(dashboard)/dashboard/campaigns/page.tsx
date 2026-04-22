@@ -21,6 +21,7 @@ interface Campaign {
   barcode_expiry_type?: string;
   expires_at?: string;
   closed_at?: string;
+  is_scoring_enabled?: boolean;
 }
 
 function CampaignList() {
@@ -252,6 +253,37 @@ function CampaignList() {
     } catch (error) {
       console.error('Gagal memperbarui batas waktu:', error);
       alert('Terjadi kesalahan jaringan.');
+    }
+  };
+
+  const handleToggleScoring = async (campaign: Campaign) => {
+    const newValue = !campaign.is_scoring_enabled;
+    try {
+      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:7100'}/api/campaigns/${campaign.id}`, {
+        method: 'PUT',
+        headers: { 'Accept': 'application/json', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ is_scoring_enabled: newValue })
+      });
+      const result = await response.json();
+      if (result.status === 'success') {
+        const updatedCampaign = { ...campaign, is_scoring_enabled: newValue };
+        setCampaigns(prev => prev.map(c => c.id === campaign.id ? updatedCampaign : c));
+        if (selectedCampaign?.id === campaign.id) {
+          setSelectedCampaign(updatedCampaign);
+        }
+        Swal.fire({
+          title: newValue ? 'Scoring Diaktifkan' : 'Scoring Dinonaktifkan',
+          text: newValue ? 'Sistem akan menghitung skor untuk pelamar baru.' : 'Sistem tidak akan menghitung skor untuk kampanye ini.',
+          icon: 'success',
+          toast: true,
+          position: 'top-end',
+          showConfirmButton: false,
+          timer: 3000
+        });
+      }
+    } catch (error) {
+      console.error('Gagal mengubah status scoring:', error);
+      Swal.fire('Gagal!', 'Terjadi kesalahan saat mengubah status scoring.', 'error');
     }
   };
 
@@ -611,6 +643,34 @@ function CampaignList() {
                       </div>
                     </div>
                   </div>
+
+                  <div className={`p-4 rounded-xl border flex items-center gap-3 transition-all ${
+                    selectedCampaign.is_scoring_enabled !== false
+                      ? 'bg-indigo-50/50 border-indigo-100 text-indigo-700'
+                      : 'bg-slate-50 border-slate-100 text-slate-400 opacity-60'
+                  }`}>
+                    <span className="material-symbols-outlined text-[20px]">
+                      {selectedCampaign.is_scoring_enabled !== false ? 'analytics' : 'do_not_disturb_on'}
+                    </span>
+                    <div className="flex-1">
+                      <p className="text-[10px] font-black uppercase tracking-widest opacity-60">Status Kalkulasi Skor</p>
+                      <p className="text-xs font-bold">
+                        {selectedCampaign.is_scoring_enabled !== false ? 'Aktif (Scored)' : 'Nonaktif (No Score)'}
+                      </p>
+                    </div>
+                    <button 
+                      onClick={() => handleToggleScoring(selectedCampaign)}
+                      className={`relative inline-flex h-5 w-10 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
+                        selectedCampaign.is_scoring_enabled !== false ? 'bg-indigo-600' : 'bg-slate-200'
+                      }`}
+                    >
+                      <span
+                        className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                          selectedCampaign.is_scoring_enabled !== false ? 'translate-x-5' : 'translate-x-0'
+                        }`}
+                      />
+                    </button>
+                  </div>
                 </div>
 
                 {/* Action Buttons */}
@@ -703,7 +763,11 @@ function CampaignList() {
             </header>
             
             <div className="flex-1 overflow-y-auto p-6">
-              <QuestionBuilder resourceId={selectedCampaign.id} resourceType="campaign" />
+              <QuestionBuilder 
+                resourceId={selectedCampaign.id} 
+                resourceType="campaign" 
+                resourceScoringEnabled={selectedCampaign.is_scoring_enabled !== false}
+              />
             </div>
           </div>
         </div>

@@ -39,6 +39,7 @@ class CampaignController extends Controller
             'expires_at' => 'nullable|date',
             'closed_at' => 'nullable|date',
             'min_education_id' => 'nullable|exists:education_levels,id',
+            'is_scoring_enabled' => 'sometimes|boolean',
         ]);
 
         // Generate a unique token
@@ -102,6 +103,7 @@ class CampaignController extends Controller
             'expires_at' => 'nullable|date',
             'closed_at' => 'nullable|date',
             'min_education_id' => 'nullable|exists:education_levels,id',
+            'is_scoring_enabled' => 'sometimes|boolean',
         ]);
 
         $campaign->update($validated);

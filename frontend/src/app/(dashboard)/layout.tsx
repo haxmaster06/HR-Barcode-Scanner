@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import Sidebar from '@/components/dashboard/Sidebar';
 import TopNav from '@/components/dashboard/TopNav';
+import MobileNav from '@/components/dashboard/MobileNav';
 import RealtimeNotifications from '@/components/dashboard/RealtimeNotifications';
 
 declare global {
@@ -21,6 +22,7 @@ export default function DashboardLayout({
   const router = useRouter();
   const pathname = usePathname();
   const [isAuth, setIsAuth] = useState(false);
+  const [isDrawerOpen, setIsDrawerOpen] = useState(false);
 
   useEffect(() => {
     // Simple client-side auth check
@@ -70,13 +72,14 @@ export default function DashboardLayout({
   return (
     <div className="bg-surface text-on-background font-body antialiased min-h-screen">
       <div className="print:hidden">
-        <TopNav />
+        <TopNav onMenuClick={() => setIsDrawerOpen(true)} />
+        <MobileNav isDrawerOpen={isDrawerOpen} setIsDrawerOpen={setIsDrawerOpen} />
       </div>
       <div className="flex pt-16 print:pt-0">
         <div className="print:hidden">
           <Sidebar />
         </div>
-        <main className="flex-grow p-4 lg:p-6 xl:p-8 bg-surface relative print:p-0 print:m-0 print:bg-white">
+        <main className="flex-grow p-4 lg:p-6 xl:p-8 bg-surface relative print:p-0 print:m-0 print:bg-white pb-20 md:pb-6">
           <div className="max-w-7xl mx-auto">
             {children}
           </div>

@@ -13,12 +13,18 @@ interface Notification {
   time: string;
   read: boolean;
   applicant_id?: string | number;
+  created_at: string;
 }
 
-export default function TopNav() {
+interface TopNavProps {
+  onMenuClick?: () => void;
+}
+
+export default function TopNav({ onMenuClick }: TopNavProps) {
   const [isNotifOpen, setIsNotifOpen] = useState(false);
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
+  const [isDeleting, setIsDeleting] = useState<string | null>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
   // Close dropdown when clicking outside
@@ -52,9 +58,10 @@ export default function TopNav() {
             id: notif.id.toString(),
             title: notif.title,
             message: notif.message,
-            time: 'Baru saja', // Ideally calculate this using created_at
+            time: 'Baru saja',
             read: notif.read_at !== null,
-            applicant_id: notif.data?.applicant_id
+            applicant_id: notif.data?.applicant_id,
+            created_at: notif.created_at
           }));
           setNotifications(mapped);
           setUnreadCount(result.unread_count || 0);
@@ -70,16 +77,12 @@ export default function TopNav() {
     if (!channel) return;
 
     const handleApplicantApplied = (data: any) => {
-        // Fetch fresh notifications from the API when event detected to ensure
-        // DB generated notification ID is correct.
         fetchInitialNotifications();
     };
 
-    // Use .on to bypass Laravel Echo's internal dot/backslash namespace formatter
     channel.on('applicant.applied', handleApplicantApplied);
 
     return () => {
-      // Use raw unbind as well on the subscription object
       channel?.subscription?.unbind('applicant.applied', handleApplicantApplied);
     };
   }, []);
@@ -129,6 +132,7 @@ export default function TopNav() {
   const handleDeleteNotif = async (e: React.MouseEvent, id: string) => {
     e.stopPropagation();
     e.preventDefault();
+    setIsDeleting(id);
     try {
       const token = localStorage.getItem('admin_token');
       await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:7100'}/api/notifications/${id}`, {
@@ -147,13 +151,14 @@ export default function TopNav() {
       });
     } catch (err) {
       console.error(err);
+    } finally {
+      setIsDeleting(null);
     }
   };
 
   const router = useRouter();
 
   const handleNotifClick = async (notif: Notification) => {
-    // Navigate immediately for fast UX. If applicant_id exists, go to details.
     if (notif.applicant_id) {
       router.push(`/dashboard/applicants?id=${notif.applicant_id}`);
     } else {
@@ -161,7 +166,6 @@ export default function TopNav() {
     }
     setIsNotifOpen(false);
 
-    // Check if already read
     if (notif.read) return;
 
     try {
@@ -188,7 +192,13 @@ export default function TopNav() {
 
   return (
     <nav className="fixed top-0 w-full z-50 flex justify-between items-center px-6 h-16 glass-card border-b border-outline-variant/30 shadow-sm print:hidden">
-      <div className="flex items-center gap-6">
+      <div className="flex items-center gap-4">
+        <button 
+          onClick={onMenuClick}
+          className="md:hidden p-2 text-slate-500 hover:bg-slate-100 rounded-lg"
+        >
+          <span className="material-symbols-outlined">menu</span>
+        </button>
         <Link href="/dashboard" className="flex items-center gap-3 group">
           <Image 
             src="/logo-hbm-corp.png" 
@@ -198,12 +208,10 @@ export default function TopNav() {
             className="h-5 w-auto object-contain group-hover:scale-[1.02] transition-transform"
             priority
           />
-          
         </Link>
       </div>
 
       <div className="flex items-center gap-4">
-        {/* Notifications Dropdown */}
         <div className="relative" ref={dropdownRef}>
           <button 
             onClick={handleOpenNotifications}
@@ -218,7 +226,7 @@ export default function TopNav() {
           </button>
 
           {isNotifOpen && (
-            <div className="absolute right-0 mt-2 w-96 bg-surface-container-lowest rounded-2xl shadow-xl border border-outline-variant/20 overflow-hidden transform origin-top-right transition-all animate-in fade-in zoom-in-95 duration-200">
+            <div className="absolute right-0 mt-2 w-[calc(100vw-2rem)] sm:w-96 bg-surface-container-lowest rounded-2xl shadow-xl border border-outline-variant/20 overflow-hidden transform origin-top-right transition-all animate-in fade-in zoom-in-95 duration-200">
               <div className="p-4 border-b border-outline-variant/20 flex flex-col gap-3 bg-surface-container-low/50">
                 <div className="flex justify-between items-center">
                   <h3 className="font-bold text-on-surface font-headline text-sm">Notifikasi</h3>
@@ -253,16 +261,14 @@ export default function TopNav() {
                         className={`p-4 border-b border-outline-variant/10 hover:bg-slate-50 transition-colors flex gap-3 group relative cursor-pointer ${!notif.read ? 'bg-primary/5' : ''}`}
                       >
                         <div className={`mt-1.5 w-2 h-2 rounded-full flex-shrink-0 transition-colors ${!notif.read ? 'bg-primary' : 'bg-transparent'}`}></div>
-                        <div className="flex-1 min-w-0 pr-6">
+                        <div className="flex-1 min-w-0 pr-8">
                           <p className={`text-sm font-bold truncate ${!notif.read ? 'text-slate-900' : 'text-slate-600'}`}>{notif.title}</p>
                           <p className="text-xs text-slate-500 mt-1 leading-relaxed line-clamp-2">{notif.message}</p>
-                          <p className="text-[10px] text-slate-400 font-medium mt-2">{notif.time}</p>
+                          <p className="text-[10px] text-slate-400 font-medium mt-2">{new Date(notif.created_at).toLocaleTimeString('id-id', { hour: '2-digit', minute: '2-digit' })}</p>
                         </div>
                         <button 
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleDeleteNotif(e, notif.id);
-                          }}
+                          onClick={(e) => handleDeleteNotif(e, notif.id)}
+                          disabled={isDeleting === notif.id}
                           className="absolute right-4 top-1/2 -translate-y-1/2 p-2 bg-white text-slate-400 hover:text-error hover:bg-error/10 rounded-full opacity-0 group-hover:opacity-100 transition-all shadow-sm border border-slate-100"
                           title="Hapus"
                         >

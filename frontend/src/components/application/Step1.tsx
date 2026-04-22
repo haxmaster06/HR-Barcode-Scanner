@@ -42,7 +42,9 @@ export default function Step1({ formData, updateFormData, campaign, errors = {} 
           </div>
 
           <div className="group">
-            <label className="block text-sm font-semibold text-on-surface-variant mb-2 ml-1" htmlFor="email">Alamat Email</label>
+            <label className="block text-sm font-semibold text-on-surface-variant mb-2 ml-1" htmlFor="email">
+              Alamat Email <span className="text-[10px] font-medium opacity-50 ml-1">(Opsional)</span>
+            </label>
             <div className={`relative bg-surface-container-low rounded-2xl transition-all duration-300 focus-within:ring-2 focus-within:ring-primary/40 focus-within:bg-surface-container-lowest overflow-hidden border ${errors.email ? 'border-error ring-1 ring-error/20' : 'border-transparent'}`} id="group_email">
               <div className="absolute inset-y-0 left-4 flex items-center pointer-events-none text-on-surface-variant/50">
                 <span className="material-symbols-outlined">mail</span>
@@ -55,7 +57,6 @@ export default function Step1({ formData, updateFormData, campaign, errors = {} 
                 onChange={handleChange}
                 placeholder="alexander@prestige.com"
                 className="w-full bg-transparent border-none py-5 pl-12 pr-6 text-on-surface font-medium placeholder:text-on-surface-variant/30 focus:ring-0 text-lg"
-                required
               />
             </div>
             {errors.email && <p className="text-error text-xs mt-2 ml-1 font-bold animate-in fade-in slide-in-from-top-1">{errors.email}</p>}

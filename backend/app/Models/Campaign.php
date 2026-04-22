@@ -25,6 +25,7 @@ class Campaign extends Model
         'barcode_expiry_type',
         'expires_at',
         'min_education_id',
+        'is_scoring_enabled',
     ];
 
     /**
@@ -54,6 +55,7 @@ class Campaign extends Model
         'launched_at' => 'datetime',
         'closed_at' => 'datetime',
         'expires_at' => 'datetime',
+        'is_scoring_enabled' => 'boolean',
     ];
 
     public function questions()

@@ -15,6 +15,7 @@ interface Applicant {
   campaign?: {
     title: string;
     priority?: string;
+    is_scoring_enabled?: boolean;
   };
   metadata?: {
     education: string;
@@ -370,27 +371,27 @@ function PelamarContent() {
           <section className="flex-1 space-y-5 overflow-hidden min-w-0">
             
             {/* Stats Header Bar */}
-            <div className="flex items-center gap-3 no-print">
-              <div className="flex items-center gap-2 bg-primary/5 border border-primary/10 rounded-xl px-4 py-2.5">
+            <div className="flex items-center gap-3 no-print overflow-x-auto pb-2 -mx-2 px-2 scrollbar-hide sm:overflow-visible sm:pb-0 sm:mx-0 sm:px-0">
+              <div className="flex items-center gap-2 bg-primary/5 border border-primary/10 rounded-xl px-4 py-2.5 shrink-0 sm:shrink">
                 <span className="material-symbols-outlined text-primary text-[20px]">group</span>
                 <div>
                   <p className="text-[9px] font-bold text-primary/60 uppercase tracking-widest leading-none">Total Pelamar</p>
                   <p className="text-lg font-black text-primary leading-tight">{paginationData?.total || applicants.length}</p>
                 </div>
               </div>
-              <div className="flex items-center gap-2 bg-emerald-50 border border-emerald-100 rounded-xl px-4 py-2.5">
+              <div className="flex items-center gap-2 bg-emerald-50 border border-emerald-100 rounded-xl px-4 py-2.5 shrink-0 sm:shrink">
                 <span className="material-symbols-outlined text-emerald-600 text-[20px]">trending_up</span>
                 <div>
-                  <p className="text-[9px] font-bold text-emerald-600/60 uppercase tracking-widest leading-none">Rata-rata Skor (Hal Ini)</p>
+                  <p className="text-[9px] font-bold text-emerald-600/60 uppercase tracking-widest leading-none">Avg Skor</p>
                   <p className="text-lg font-black text-emerald-700 leading-tight">
                     {applicants.length > 0 ? Math.round(applicants.reduce((a, b) => a + b.score, 0) / applicants.length) : 0}%
                   </p>
                 </div>
               </div>
-              <div className="flex items-center gap-2 bg-violet-50 border border-violet-100 rounded-xl px-4 py-2.5">
+              <div className="flex items-center gap-2 bg-violet-50 border border-violet-100 rounded-xl px-4 py-2.5 shrink-0 sm:shrink">
                 <span className="material-symbols-outlined text-violet-600 text-[20px]">workspace_premium</span>
                 <div>
-                  <p className="text-[9px] font-bold text-violet-600/60 uppercase tracking-widest leading-none">Skor Tinggi (Hal Ini)</p>
+                  <p className="text-[9px] font-bold text-violet-600/60 uppercase tracking-widest leading-none">High Skor</p>
                   <p className="text-lg font-black text-violet-700 leading-tight">
                     {applicants.filter(a => a.score >= 80).length}
                   </p>
@@ -578,9 +579,13 @@ function PelamarContent() {
                         <div className="text-[10px] text-outline-variant/60 font-medium truncate">{app.phone || '-'}</div>
                       </div>
                       <div className="hidden md:block col-span-2 text-center">
-                        <span className={`inline-flex items-center px-2.5 py-1 rounded-lg text-[11px] font-black border ${scoreStyle.bg} ${scoreStyle.text} ${scoreStyle.border}`}>
-                          {app.score}%
-                        </span>
+                        {app.campaign?.is_scoring_enabled !== false ? (
+                          <span className={`inline-flex items-center px-2.5 py-1 rounded-lg text-[11px] font-black border ${scoreStyle.bg} ${scoreStyle.text} ${scoreStyle.border}`}>
+                            {app.score}%
+                          </span>
+                        ) : (
+                          <span className="text-[10px] font-bold text-outline-variant/40">N/A</span>
+                        )}
                       </div>
                       <div className="hidden md:block col-span-2 text-right">
                         <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[9px] font-extrabold uppercase border ${statusStyle.bg} ${statusStyle.text} ${statusStyle.border}`}>
@@ -752,34 +757,36 @@ function PelamarContent() {
                   </div>
 
                   {/* Score Section */}
-                  <div className="bg-gradient-to-br from-surface-container-low to-surface-container-lowest p-4 rounded-xl border border-outline-variant/10">
-                    <div className="flex justify-between items-center mb-3">
-                      <p className="text-[8px] font-bold text-outline-variant uppercase tracking-widest">Skor Kandidat</p>
-                      <span className={`text-2xl font-black ${getScoreColor(selectedApplicant.score).text} score-pop`}>
-                        {selectedApplicant.score}<span className="text-sm">%</span>
-                      </span>
-                    </div>
-                    <div className="space-y-2.5">
-                      {[
-                        { label: 'Technical', val: selectedApplicant.metadata?.score_breakdown?.dynamic_questions || 0, max: 60, gradient: 'from-blue-500 to-indigo-600' },
-                        { label: 'Experience', val: selectedApplicant.metadata?.score_breakdown?.experience || 0, max: 25, gradient: 'from-emerald-500 to-teal-600' },
-                        { label: 'Education', val: selectedApplicant.metadata?.score_breakdown?.education || 0, max: 15, gradient: 'from-violet-500 to-purple-600' },
-                      ].map((s, i) => (
-                        <div key={i}>
-                          <div className="flex justify-between text-[9px] font-bold mb-1">
-                            <span className="text-on-surface-variant uppercase tracking-wide">{s.label}</span>
-                            <span className="text-on-surface font-black">{s.val}<span className="text-outline-variant/50 font-medium">/{s.max}</span></span>
+                  {selectedApplicant.campaign?.is_scoring_enabled !== false && (
+                    <div className="bg-gradient-to-br from-surface-container-low to-surface-container-lowest p-4 rounded-xl border border-outline-variant/10">
+                      <div className="flex justify-between items-center mb-3">
+                        <p className="text-[8px] font-bold text-outline-variant uppercase tracking-widest">Skor Kandidat</p>
+                        <span className={`text-2xl font-black ${getScoreColor(selectedApplicant.score).text} score-pop`}>
+                          {selectedApplicant.score}<span className="text-sm">%</span>
+                        </span>
+                      </div>
+                      <div className="space-y-2.5">
+                        {[
+                          { label: 'Technical', val: selectedApplicant.metadata?.score_breakdown?.dynamic_questions || 0, max: 60, gradient: 'from-blue-500 to-indigo-600' },
+                          { label: 'Experience', val: selectedApplicant.metadata?.score_breakdown?.experience || 0, max: 25, gradient: 'from-emerald-500 to-teal-600' },
+                          { label: 'Education', val: selectedApplicant.metadata?.score_breakdown?.education || 0, max: 15, gradient: 'from-violet-500 to-purple-600' },
+                        ].map((s, i) => (
+                          <div key={i}>
+                            <div className="flex justify-between text-[9px] font-bold mb-1">
+                              <span className="text-on-surface-variant uppercase tracking-wide">{s.label}</span>
+                              <span className="text-on-surface font-black">{s.val}<span className="text-outline-variant/50 font-medium">/{s.max}</span></span>
+                            </div>
+                            <div className="h-2 w-full bg-surface-container-high/80 rounded-full overflow-hidden">
+                              <div 
+                                className={`bg-gradient-to-r ${s.gradient} h-full rounded-full transition-all ease-out ${barAnimation ? 'bar-animate' : ''}`}
+                                style={{ width: barAnimation ? `${Math.min((s.val / s.max) * 100, 100)}%` : '0%' }}
+                              ></div>
+                            </div>
                           </div>
-                          <div className="h-2 w-full bg-surface-container-high/80 rounded-full overflow-hidden">
-                            <div 
-                              className={`bg-gradient-to-r ${s.gradient} h-full rounded-full transition-all ease-out ${barAnimation ? 'bar-animate' : ''}`}
-                              style={{ width: barAnimation ? `${Math.min((s.val / s.max) * 100, 100)}%` : '0%' }}
-                            ></div>
-                          </div>
-                        </div>
-                      ))}
+                        ))}
+                      </div>
                     </div>
-                  </div>
+                  )}
 
 
                   {/* Documents & Photos Section */}
@@ -1001,56 +1008,63 @@ function PelamarContent() {
             {selectedApplicant && (
               <>
                 {/* Fixed Control Bar */}
-                <div className="flex justify-between items-center mb-12 print:hidden bg-gradient-to-r from-slate-50 to-slate-100/50 p-5 rounded-2xl border border-slate-200/50">
-                  <button onClick={handleCloseBiodata} className="flex items-center gap-2 text-xs font-black text-slate-600 bg-white px-5 py-2.5 rounded-xl shadow-sm border border-slate-200/80 hover:bg-slate-50 hover:shadow-md transition-all">
+                <div className="flex flex-col sm:flex-row justify-between items-center gap-4 mb-8 sm:mb-12 print:hidden bg-gradient-to-r from-slate-50 to-slate-100/50 p-4 sm:p-5 rounded-2xl border border-slate-200/50">
+                  <button onClick={handleCloseBiodata} className="w-full sm:w-auto flex items-center justify-center gap-2 text-xs font-black text-slate-600 bg-white px-5 py-2.5 rounded-xl shadow-sm border border-slate-200/80 hover:bg-slate-50 hover:shadow-md transition-all">
                     <span className="material-symbols-outlined text-[18px]">arrow_back</span> KEMBALI
                   </button>
-                  <button onClick={() => window.print()} className="bg-slate-900 text-white px-8 py-3 rounded-xl text-xs font-black shadow-xl flex items-center gap-2 hover:bg-slate-800 transition-all">
+                  <button onClick={() => window.print()} className="w-full sm:w-auto bg-slate-900 text-white px-8 py-3 rounded-xl text-xs font-black shadow-xl flex items-center justify-center gap-2 hover:bg-slate-800 transition-all">
                     <span className="material-symbols-outlined text-[18px]">print</span> CETAK / PDF
                   </button>
                 </div>
 
                 {/* Header Information */}
-                <div className="flex justify-between items-start border-b-2 border-slate-200 pb-10 mb-12 print:pb-6 print:mb-6">
-                  <div className="flex gap-8 items-center">
-                    <div className="w-28 h-28 print:w-20 print:h-20 bg-gradient-to-br from-slate-100 to-slate-50 rounded-2xl overflow-hidden border-2 border-slate-200 shadow-lg shrink-0">
+                <div className="flex flex-col sm:flex-row justify-between items-center sm:items-start border-b-2 border-slate-200 pb-10 mb-12 print:pb-6 print:mb-6 gap-6 sm:gap-0">
+                  <div className="flex flex-col sm:flex-row gap-6 sm:gap-8 items-center sm:items-center">
+                    <div className="w-24 h-24 sm:w-28 sm:h-28 print:w-20 print:h-20 bg-gradient-to-br from-slate-100 to-slate-50 rounded-2xl overflow-hidden border-2 border-slate-200 shadow-lg shrink-0">
                       {selectedApplicant.photo_self ? (
                         <img src={`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:7100'}/storage/${selectedApplicant.photo_self}`} className="w-full h-full object-cover" />
                       ) : (
                         <div className="w-full h-full flex items-center justify-center text-4xl font-black text-slate-300">{getInitials(selectedApplicant.name)}</div>
                       )}
                     </div>
-                    <div>
-                      <h1 className="text-2xl print:text-xl font-black tracking-tight text-slate-900 mb-1.5 print:mb-1">{selectedApplicant.name.toUpperCase()}</h1>
-                      <p className="text-xs font-black text-primary uppercase tracking-[0.15em]">{selectedApplicant.campaign?.title || 'GENERAL APPLICANT'}</p>
-                      <div className="flex items-center gap-3 mt-4">
+                    <div className="text-center sm:text-left">
+                      <h1 className="text-xl sm:text-2xl print:text-xl font-black tracking-tight text-slate-900 mb-1.5 print:mb-1">{selectedApplicant.name.toUpperCase()}</h1>
+                      <p className="text-[10px] font-black text-primary uppercase tracking-[0.15em]">{selectedApplicant.campaign?.title || 'GENERAL APPLICANT'}</p>
+                      <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 sm:gap-3 mt-4">
                         <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold text-slate-500 bg-slate-50 px-2 py-1 rounded-lg border border-slate-200">
                           <span className="material-symbols-outlined text-[12px]">mail</span>
-                          {selectedApplicant.email}
+                          {selectedApplicant.email || '-'}
                         </span>
                         <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold text-slate-500 bg-slate-50 px-2 py-1 rounded-lg border border-slate-200">
                           <span className="material-symbols-outlined text-[12px]">call</span>
-                          {selectedApplicant.phone}
+                          {selectedApplicant.phone || '-'}
                         </span>
                       </div>
                     </div>
                   </div>
-                  <div className={`p-4 rounded-2xl text-center min-w-[120px] print:min-w-[100px] border-2 ${getScoreColor(selectedApplicant.score).bg} ${getScoreColor(selectedApplicant.score).border} shrink-0`}>
-                    <p className="text-[8px] font-black text-slate-400 uppercase tracking-widest mb-1 print:mb-0.5">TOTAL SCORE</p>
-                    <p className={`text-4xl print:text-3xl font-black ${getScoreColor(selectedApplicant.score).text}`}>{selectedApplicant.score}</p>
-                    <p className="text-[9px] font-bold text-slate-400 mt-1">/ 100</p>
-                  </div>
+                  {selectedApplicant.campaign?.is_scoring_enabled !== false ? (
+                    <div className={`p-4 rounded-2xl text-center min-w-[100px] sm:min-w-[120px] print:min-w-[100px] border-2 ${getScoreColor(selectedApplicant.score).bg} ${getScoreColor(selectedApplicant.score).border} shrink-0`}>
+                      <p className="text-[8px] font-black text-slate-400 uppercase tracking-widest mb-1 print:mb-0.5">TOTAL SCORE</p>
+                      <p className={`text-3xl sm:text-4xl print:text-3xl font-black ${getScoreColor(selectedApplicant.score).text}`}>{selectedApplicant.score}</p>
+                      <p className="text-[9px] font-bold text-slate-400 mt-1">/ 100</p>
+                    </div>
+                  ) : (
+                    <div className="p-4 rounded-2xl text-center min-w-[100px] sm:min-w-[120px] print:min-w-[100px] border-2 border-slate-100 shrink-0 bg-slate-50 flex flex-col items-center justify-center opacity-60">
+                      <span className="material-symbols-outlined text-slate-400">info</span>
+                      <p className="text-[8px] font-black text-slate-400 uppercase tracking-widest mt-1">NO SCORING</p>
+                    </div>
+                  )}
                 </div>
 
                 {/* Body Content */}
-                <div className="grid grid-cols-3 gap-12 print:gap-8">
-                  <div className="col-span-2 space-y-10 print:space-y-6">
+                <div className="flex flex-col lg:grid lg:grid-cols-3 gap-8 lg:gap-12 print:gap-8">
+                  <div className="lg:col-span-2 space-y-10 print:space-y-6">
                     <section>
                       <h2 className="text-[10px] font-black uppercase tracking-[0.15em] text-slate-400 border-b border-slate-100 pb-2 mb-4 flex items-center gap-2">
                         <span className="material-symbols-outlined text-[14px]">person</span>
                         Profile Summary
                       </h2>
-                      <div className="grid grid-cols-2 gap-x-8 gap-y-5">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-5">
                         {[
                           { icon: 'cake', l: 'Tempat, Tgl Lahir', v: `${selectedApplicant.birth_place || '-'}, ${formatDate(selectedApplicant.birth_date)}` },
                           { icon: 'location_on', l: 'Alamat Domisili', v: selectedApplicant.address || '-' },
@@ -1072,32 +1086,34 @@ function PelamarContent() {
 
 
 
-                    <section>
-                      <h2 className="text-[10px] font-black uppercase tracking-[0.15em] text-slate-400 border-b border-slate-100 pb-2 mb-4 flex items-center gap-2">
-                        <span className="material-symbols-outlined text-[14px]">analytics</span>
-                        Competency Analysis
-                      </h2>
-                      <div className="grid grid-cols-2 gap-6">
-                        {[
-                          { label: 'Technical', val: selectedApplicant.metadata?.score_breakdown?.dynamic_questions || 0, max: 60, gradient: 'from-blue-500 to-indigo-600' },
-                          { label: 'Experience', val: selectedApplicant.metadata?.score_breakdown?.experience || 0, max: 25, gradient: 'from-emerald-500 to-teal-600' },
-                          { label: 'Education', val: selectedApplicant.metadata?.score_breakdown?.education || 0, max: 15, gradient: 'from-violet-500 to-purple-600' },
-                        ].map((s, i) => (
-                          <div key={i} className="bg-white p-3 rounded-xl border border-slate-100">
-                            <div className="flex justify-between text-[9px] font-black mb-1.5 uppercase">
-                              <span className="text-slate-500">{s.label}</span>
-                              <span className="text-slate-800">{s.val}/{s.max}</span>
+                    {selectedApplicant.campaign?.is_scoring_enabled !== false && (
+                      <section>
+                        <h2 className="text-[10px] font-black uppercase tracking-[0.15em] text-slate-400 border-b border-slate-100 pb-2 mb-4 flex items-center gap-2">
+                          <span className="material-symbols-outlined text-[14px]">analytics</span>
+                          Competency Analysis
+                        </h2>
+                        <div className="grid grid-cols-2 gap-6">
+                          {[
+                            { label: 'Technical', val: selectedApplicant.metadata?.score_breakdown?.dynamic_questions || 0, max: 60, gradient: 'from-blue-500 to-indigo-600' },
+                            { label: 'Experience', val: selectedApplicant.metadata?.score_breakdown?.experience || 0, max: 25, gradient: 'from-emerald-500 to-teal-600' },
+                            { label: 'Education', val: selectedApplicant.metadata?.score_breakdown?.education || 0, max: 15, gradient: 'from-violet-500 to-purple-600' },
+                          ].map((s, i) => (
+                            <div key={i} className="bg-white p-3 rounded-xl border border-slate-100">
+                              <div className="flex justify-between text-[9px] font-black mb-1.5 uppercase">
+                                <span className="text-slate-500">{s.label}</span>
+                                <span className="text-slate-800">{s.val}/{s.max}</span>
+                              </div>
+                              <div className="h-2 w-full bg-slate-100 rounded-full overflow-hidden mt-2">
+                                <div className={`bg-gradient-to-r ${s.gradient} h-full rounded-full`} style={{ width: `${Math.min((s.val / s.max) * 100, 100)}%` }}></div>
+                              </div>
                             </div>
-                            <div className="h-2 w-full bg-slate-100 rounded-full overflow-hidden mt-2">
-                              <div className={`bg-gradient-to-r ${s.gradient} h-full rounded-full`} style={{ width: `${Math.min((s.val / s.max) * 100, 100)}%` }}></div>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    </section>
+                          ))}
+                        </div>
+                      </section>
+                    )}
                   </div>
 
-                  <div className="col-span-1 space-y-10 print:space-y-6">
+                  <div className="lg:col-span-1 space-y-10 print:space-y-6">
                     <section>
                       <h2 className="text-[10px] font-black uppercase tracking-[0.15em] text-slate-400 border-b border-slate-100 pb-2 mb-4 flex items-center gap-2">
                         <span className="material-symbols-outlined text-[14px]">verified</span>

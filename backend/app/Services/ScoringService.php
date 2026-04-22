@@ -8,6 +8,15 @@ class ScoringService
 {
     public function calculate($campaign, $data)
     {
+        // EARLY RETURN: If scoring is disabled for this campaign
+        if (isset($campaign->is_scoring_enabled) && !$campaign->is_scoring_enabled) {
+            return [
+                'total_score' => 0,
+                'is_high_match' => false,
+                'breakdown' => null,
+            ];
+        }
+
         $score = 0;
 
         // Fetch weights from config (database-driven, admin-configurable)

@@ -11,8 +11,8 @@ services:
     environment:
       - APP_ENV=production
       - APP_DEBUG=false
-      - APP_URL=http://36.92.42.135:9290
-      - FRONTEND_URL=http://36.92.42.135:9280
+      - APP_URL=https://hrqr.hbmnet.co.id
+      - FRONTEND_URL=https://hrqr.hbmnet.co.id
       - DB_CONNECTION=mysql
       - DB_HOST=mysql
       - DB_PORT=3306
@@ -23,9 +23,9 @@ services:
       - REVERB_APP_ID=856357
       - REVERB_APP_KEY=hbm_talent_v1_key
       - REVERB_APP_SECRET=hbm_talent_v1_secret
-      - REVERB_HOST=reverb
+      - REVERB_HOST=reverb # Listen on all interfaces inside container
       - REVERB_PORT=6001
-      - REVERB_SCHEME=http
+      - REVERB_SCHEME=https
     volumes:
       - /mnt/raw-backup/app_data_storage/hbm-hr-system:/var/www/storage/app/public
     depends_on:
@@ -63,11 +63,12 @@ services:
       context: ./frontend
       dockerfile: Dockerfile
       args:
-        - NEXT_PUBLIC_API_URL=http://36.92.42.135:9290
+        - NEXT_PUBLIC_API_URL=https://hrqr.hbmnet.co.id
+        - NEXT_PUBLIC_APPLICANT_URL=https://hbm-careers.site
         - NEXT_PUBLIC_REVERB_APP_KEY=hbm_talent_v1_key
-        - NEXT_PUBLIC_REVERB_HOST=36.92.42.135
-        - NEXT_PUBLIC_REVERB_PORT=9291
-        - NEXT_PUBLIC_REVERB_SCHEME=http
+        - NEXT_PUBLIC_REVERB_HOST=hrqr.hbmnet.co.id
+        - NEXT_PUBLIC_REVERB_PORT=443
+        - NEXT_PUBLIC_REVERB_SCHEME=https
     container_name: hbm-hrsc-frontend
     restart: unless-stopped
     ports:

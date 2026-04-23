@@ -521,7 +521,7 @@ function CampaignList() {
                 <div className="flex flex-col items-center">
                   <div className="w-full aspect-square bg-white rounded-xl border border-slate-200 flex items-center justify-center p-4 shadow-inner max-w-[220px] mx-auto">
                     <QRCodeCanvas
-                      value={typeof window !== 'undefined' ? `${window.location.origin}/${selectedCampaign.token}` : `http://hrrecruit.site/${selectedCampaign.token}`}
+                      value={`${process.env.NEXT_PUBLIC_APPLICANT_URL || (typeof window !== 'undefined' ? window.location.origin : '')}/${selectedCampaign.token}`}
                       size={200}
                       bgColor={"#ffffff"}
                       fgColor={"#1e293b"}
@@ -550,11 +550,12 @@ function CampaignList() {
                 <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 flex items-center gap-2">
                   <span className="material-symbols-outlined text-slate-400 text-sm flex-shrink-0">link</span>
                   <span className="text-[11px] truncate font-medium text-indigo-600 flex-1">
-                    {typeof window !== 'undefined' ? `${window.location.host}/${selectedCampaign.token}` : `hrrecruit.site/${selectedCampaign.token}`}
+                    {`${process.env.NEXT_PUBLIC_APPLICANT_URL?.replace(/^https?:\/\//, '') || (typeof window !== 'undefined' ? window.location.host : '')}/${selectedCampaign.token}`}
                   </span>
                   <button 
                     onClick={() => {
-                      const url = typeof window !== 'undefined' ? `${window.location.origin}/${selectedCampaign.token}` : '';
+                      const baseUrl = process.env.NEXT_PUBLIC_APPLICANT_URL || (typeof window !== 'undefined' ? window.location.origin : '');
+                      const url = `${baseUrl}/${selectedCampaign.token}`;
                       if (navigator.clipboard && navigator.clipboard.writeText) {
                         navigator.clipboard.writeText(url).then(() => setCopyToast(true));
                       } else {

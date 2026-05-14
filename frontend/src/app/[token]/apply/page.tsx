@@ -11,11 +11,13 @@ import Step3 from '@/components/application/Step3';
 import Step4 from '@/components/application/Step4';
 import SuccessPage from '@/components/application/SuccessPage';
 import { useState, useEffect } from 'react';
+import { useAuditTracker } from '@/hooks/useAuditTracker';
 
 export default function ApplicationPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = use(params);
   const totalSteps = 4;
   const { currentStep, setCurrentStep, formData, updateFormData, nextStep, prevStep, isFirstStep, isLastStep, clearStorage, isLoaded } = useMultiStepForm(totalSteps, `hbm_applicant_form_${token}`);
+  const { trackEvent } = useAuditTracker(token);
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [campaign, setCampaign] = useState<any>(null);
@@ -28,6 +30,8 @@ export default function ApplicationPage({ params }: { params: Promise<{ token: s
         if (response.ok) {
           const result = await response.json();
           setCampaign(result.data);
+        } else if (response.status === 410) {
+          window.location.href = `/${token}`;
         }
       } catch (err) {
         console.error('Failed to fetch campaign:', err);
@@ -77,42 +81,122 @@ export default function ApplicationPage({ params }: { params: Promise<{ token: s
         });
       }
 
+      // Append session_id for audit logging in backend
+      const sessionId = typeof window !== 'undefined' ? sessionStorage.getItem('audit_session_id') : null;
+      if (sessionId) {
+        data.append('session_id', sessionId);
+      }
+
+      // Use AbortController for timeout (5 minutes for slow mobile connections)
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 300000); // 5 min timeout
+
       const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:7100'}/api/campaigns/${token}/apply`, {
         method: 'POST',
         headers: {
           'Accept': 'application/json',
-          // Note: Browser will automatically set the correct Content-Type with boundary for FormData
         },
         body: data,
+        signal: controller.signal,
       });
+
+      clearTimeout(timeoutId);
 
       if (response.ok) {
         setIsSubmitted(true);
-        clearStorage(); // Empty the draft so it doesn't stay around after submitting
+        clearStorage();
       } else {
-        const error = await response.json();
-        
-        let errorBody = 'Silakan periksa kembali beberapa input yang bertanda merah atau belum lengkap.';
-        if (error.errors) {
-            const errorList = Object.values(error.errors).flat().map((msg: any) => `<li>${msg}</li>`).join('');
+        let errorBody = 'Silakan periksa kembali data Anda.';
+        let serverErrors: Record<string, string[]> = {};
+        try {
+          const error = await response.json();
+          if (error.errors) {
+            serverErrors = error.errors;
+            const errorList = Object.entries(error.errors).map(([field, msgs]: [string, any]) => {
+              const messages = Array.isArray(msgs) ? msgs : [msgs];
+              return messages.map((msg: string) => `<li>${msg}</li>`).join('');
+            }).join('');
             errorBody = `<ul style="text-align: left; padding-left: 20px; font-size: 14px;">${errorList}</ul>`;
+          } else if (error.message) {
+            errorBody = error.message;
+          }
+        } catch {
+          errorBody = `Server merespon dengan kode ${response.status}. Silakan coba lagi.`;
         }
+
+        // Specific handling for common HTTP errors
+        let errorTitle = 'Oops, Data Belum Lengkap';
+        if (response.status === 413) {
+          errorTitle = 'Ukuran File Terlalu Besar';
+          errorBody = 'Total ukuran file yang Anda upload melebihi batas maksimum. Coba kompres foto atau dokumen Anda terlebih dahulu.';
+        } else if (response.status >= 500) {
+          errorTitle = 'Kesalahan Server';
+          errorBody = 'Terjadi masalah di server kami. Silakan coba beberapa saat lagi.';
+        }
+
+        trackEvent('submission_failed', { status: response.status, errors: serverErrors });
 
         Swal.fire({
           icon: 'error',
-          title: 'Oops, Data Belum Lengkap',
+          title: errorTitle,
           html: errorBody,
           confirmButtonColor: '#005AC2',
           confirmButtonText: 'Periksa Kembali'
+        }).then((result) => {
+          if (result.isConfirmed && Object.keys(serverErrors).length > 0) {
+            // Map field names to steps for auto-navigation
+            const step1Fields = ['name', 'email', 'phone', 'address', 'birth_place', 'birth_date'];
+            const step2Fields = ['education', 'education_level_id', 'graduation_major', 'experience_years', 'photo_ktp', 'photo_self', 'document_cv', 'document_ijazah', 'document_sertifikat'];
+            
+            const errorFields = Object.keys(serverErrors);
+            let targetStep = currentStep;
+            
+            // Find the earliest step with errors
+            if (errorFields.some(f => step1Fields.includes(f))) {
+              targetStep = 1;
+            } else if (errorFields.some(f => step2Fields.includes(f))) {
+              targetStep = 2;
+            }
+
+            // Set validation errors for display
+            const newErrors: Record<string, string> = {};
+            errorFields.forEach(field => {
+              const msgs = serverErrors[field];
+              newErrors[field] = Array.isArray(msgs) ? msgs[0] : msgs;
+            });
+            setErrors(newErrors);
+            
+            // Navigate to the step with errors
+            if (targetStep !== currentStep) {
+              setCurrentStep(targetStep);
+            }
+
+            // Scroll to the first error field after step renders
+            setTimeout(() => {
+              const firstErrorField = errorFields[0];
+              const el = document.getElementById(`group_${firstErrorField}`) 
+                || document.querySelector(`[name="${firstErrorField}"]`)
+                || document.querySelector('.border-error');
+              if (el) {
+                el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+              }
+            }, 300);
+          }
         });
       }
-    } catch (err) {
+    } catch (err: any) {
       console.error('Submission error:', err);
+      
+      // Differentiate between timeout and network error
+      const isTimeout = err?.name === 'AbortError';
       Swal.fire({
         icon: 'error',
-        title: 'Koneksi Terputus',
-        text: 'Kesalahan jaringan. Silakan cek sinyal Anda dan coba lagi.',
-        confirmButtonColor: '#005AC2'
+        title: isTimeout ? 'Waktu Habis' : 'Koneksi Terputus',
+        text: isTimeout 
+          ? 'Proses upload memakan waktu terlalu lama. Pastikan koneksi internet Anda stabil dan coba lagi.'
+          : 'Kesalahan jaringan. Silakan cek sinyal Anda dan coba lagi.',
+        confirmButtonColor: '#005AC2',
+        confirmButtonText: 'Coba Lagi'
       });
     } finally {
       setIsSubmitting(false);
@@ -167,14 +251,17 @@ export default function ApplicationPage({ params }: { params: Promise<{ token: s
           text: 'Harap lengkapi semua bagian yang bertanda merah sebelum mengirim lamaran.',
           confirmButtonColor: '#005AC2'
         });
+        trackEvent('frontend_validation_error', { step: currentStep, errors: validateStep(currentStep) ? {} : 'Data incomplete' });
       }
     } else {
       if (validateStep(currentStep)) {
+        trackEvent('form_step_change', { from: currentStep, to: currentStep + 1 });
         nextStep();
         setErrors({}); // Clear errors for next step
         window.scrollTo({ top: 0, behavior: 'smooth' });
       } else {
         scrollToError();
+        trackEvent('frontend_validation_error', { step: currentStep, errors: validateStep(currentStep) ? {} : 'Data incomplete' });
         // Option to show alert or just scroll
       }
     }
@@ -269,7 +356,10 @@ export default function ApplicationPage({ params }: { params: Promise<{ token: s
         <footer className="fixed bottom-0 left-0 w-full z-50 glass-card border-t border-outline-variant/30 px-6 py-6 sm:py-8 shadow-[0_-4px_20px_rgba(0,90,194,0.05)]">
           <div className={`mx-auto flex items-center justify-between gap-6 transition-all duration-500 ${currentStep === 4 ? 'max-w-5xl' : 'max-w-3xl'}`}>
             <button
-              onClick={prevStep}
+              onClick={() => {
+                trackEvent('form_step_change', { from: currentStep, to: currentStep - 1 });
+                prevStep();
+              }}
               disabled={isFirstStep || isSubmitting}
               className={`hidden sm:flex items-center gap-2 font-semibold px-4 py-2 transition-all ${
                 isFirstStep ? 'text-outline opacity-30' : 'text-on-surface-variant hover:text-primary'

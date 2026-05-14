@@ -521,7 +521,7 @@ function CampaignList() {
                 <div className="flex flex-col items-center">
                   <div className="w-full aspect-square bg-white rounded-xl border border-slate-200 flex items-center justify-center p-4 shadow-inner max-w-[220px] mx-auto">
                     <QRCodeCanvas
-                      value={`${process.env.NEXT_PUBLIC_APPLICANT_URL || (typeof window !== 'undefined' ? window.location.origin : '')}/${selectedCampaign.token}`}
+                      value={`${process.env.NEXT_PUBLIC_APPLICANT_URL || (typeof window !== 'undefined' ? window.location.origin : '')}/${selectedCampaign.token}?ref=qr`}
                       size={200}
                       bgColor={"#ffffff"}
                       fgColor={"#1e293b"}

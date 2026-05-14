@@ -128,6 +128,19 @@ export default function MobileNav({ isDrawerOpen, setIsDrawerOpen }: MobileNavPr
             
             <div className="pt-4 mt-4 border-t border-slate-100">
               <Link
+                href="/dashboard/audit-logs"
+                onClick={() => setIsDrawerOpen(false)}
+                className={`flex items-center gap-3 px-4 py-3 rounded-xl mb-2 transition-all ${
+                  pathname.startsWith('/dashboard/audit-logs') 
+                    ? 'bg-indigo-50 text-indigo-700 font-bold' 
+                    : 'text-slate-600 hover:bg-slate-50'
+                }`}
+              >
+                <span className={`material-symbols-outlined text-[20px] ${pathname.startsWith('/dashboard/audit-logs') ? 'text-indigo-600' : 'text-slate-400'}`}>monitor_heart</span>
+                <span className="text-sm">Audit Log</span>
+                {pathname.startsWith('/dashboard/audit-logs') && <div className="ml-auto w-1.5 h-1.5 bg-indigo-600 rounded-full" />}
+              </Link>
+              <Link
                 href="/dashboard/campaigns/?create=true"
                 onClick={() => setIsDrawerOpen(false)}
                 className="flex items-center gap-3 px-4 py-3 rounded-xl bg-gradient-to-r from-indigo-600 to-blue-600 text-white font-bold shadow-lg shadow-indigo-100 mb-2"

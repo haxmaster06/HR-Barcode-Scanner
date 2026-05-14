@@ -25,7 +25,7 @@ services:
       - REVERB_APP_SECRET=hbm_talent_v1_secret
       - REVERB_HOST=reverb # Listen on all interfaces inside container
       - REVERB_PORT=6001
-      - REVERB_SCHEME=https
+      - REVERB_SCHEME=http
     volumes:
       - /mnt/raw-backup/app_data_storage/hbm-hr-system:/var/www/storage/app/public
     depends_on:

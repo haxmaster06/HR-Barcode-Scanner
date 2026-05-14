@@ -21,6 +21,18 @@ class ApplicationController extends Controller
     {
         $campaign = Campaign::where('token', $token)->firstOrFail();
 
+        // Prevent submission if campaign is expired or closed
+        $isExpired = $campaign->expires_at && $campaign->expires_at->isPast();
+        $isClosed = $campaign->closed_at && $campaign->closed_at->isPast();
+
+        if ($isExpired || $isClosed) {
+            $reason = $isClosed ? 'lowongan sudah ditutup' : 'telah melewati batas akhir pendaftaran';
+            return response()->json([
+                'status' => 'error',
+                'message' => "Lamaran ditolak. Kampanye ini {$reason}."
+            ], 410);
+        }
+
         // Decode dynamic_answers if it's sent as a string (FormData)
         if ($request->has('dynamic_answers') && is_string($request->dynamic_answers)) {
             $request->merge(['dynamic_answers' => json_decode($request->dynamic_answers, true)]);
@@ -49,15 +61,15 @@ class ApplicationController extends Controller
             'education_level_id' => 'required|exists:education_levels,id',
             'dynamic_answers' => 'nullable|array',
             'integrity_warnings' => 'nullable|integer',
-            'photo_ktp' => 'required|image|mimes:jpg,jpeg,png|max:3072',
-            'photo_self' => 'required|image|mimes:jpg,jpeg,png|max:3072',
-            'document_cv' => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:5120',
-            'document_ijazah' => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:5120',
+            'photo_ktp' => 'required|file|mimes:jpg,jpeg,png,webp|max:10240',
+            'photo_self' => 'required|file|mimes:jpg,jpeg,png,webp|max:10240',
+            'document_cv' => 'nullable|file|mimes:pdf,jpg,jpeg,png,webp|max:20480',
+            'document_ijazah' => 'nullable|file|mimes:pdf,jpg,jpeg,png,webp|max:20480',
             'document_sertifikat' => 'nullable|array',
-            'document_sertifikat.*' => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:5120',
+            'document_sertifikat.*' => 'nullable|file|mimes:pdf,jpg,jpeg,png,webp|max:20480',
         ]);
 
-        return DB::transaction(function () use ($campaign, $request, $validated, $scoringService) {
+        $applicant = DB::transaction(function () use ($campaign, $request, $validated, $scoringService) {
             // 1. Process File Uploads (Photos & Documents)
             $photoKtpPath = $request->file('photo_ktp')->store("applications/{$campaign->id}/photos", 'public');
             $photoSelfPath = $request->file('photo_self')->store("applications/{$campaign->id}/photos", 'public');
@@ -163,6 +175,11 @@ class ApplicationController extends Controller
                 }
             }
 
+            return $applicant;
+        });
+
+        // After successful transaction — broadcast notification (best-effort, won't rollback data on failure)
+        try {
             // 5a. Save Notification to Database
             \App\Models\Notification::create([
                 'type'    => 'applicant_applied',
@@ -173,16 +190,32 @@ class ApplicationController extends Controller
 
             // 5b. Trigger Realtime Event
             event(new ApplicantApplied($applicant));
+        } catch (\Throwable $e) {
+            // Log broadcast failure but don't fail the request — data is already saved
+            \Log::warning('Broadcast notification failed: ' . $e->getMessage());
+        }
 
-            return response()->json([
-                'status' => 'success',
-                'message' => 'Lamaran berhasil dikirimkan',
-                'data' => [
-                    'id' => $applicant->id,
-                    'score' => $applicant->score
-                ]
-            ], 201);
-        });
+        // 6. Log Audit (submission_success)
+        if ($request->has('session_id')) {
+            \App\Models\AuditLog::create([
+                'session_id' => $request->session_id,
+                'campaign_id' => $campaign->id,
+                'applicant_id' => $applicant->id,
+                'event_type' => 'submission_success',
+                'ip_address' => $request->ip(),
+                'user_agent' => $request->header('User-Agent', 'Unknown'),
+                'device_type' => strpos(strtolower($request->header('User-Agent')), 'mobile') !== false ? 'mobile' : 'desktop',
+            ]);
+        }
+
+        return response()->json([
+            'status' => 'success',
+            'message' => 'Lamaran berhasil dikirimkan',
+            'data' => [
+                'id' => $applicant->id,
+                'score' => $applicant->score
+            ]
+        ], 201);
     }
 
     /**

@@ -69,11 +69,14 @@ class CampaignController extends Controller
             ->where('status', 'active')
             ->firstOrFail();
 
-        // Validate expiration
-        if ($campaign->barcode_expiry_type === 'limited' && $campaign->expires_at && $campaign->expires_at->isPast()) {
+        // Validate expiration and closing date
+        $isExpired = $campaign->expires_at && $campaign->expires_at->isPast();
+        $isClosed = $campaign->closed_at && $campaign->closed_at->isPast();
+
+        if ($isExpired || $isClosed) {
             return response()->json([
                 'status' => 'error',
-                'message' => 'Tautan lamaran ini telah kedaluwarsa.'
+                'message' => 'Tautan lamaran ini telah kedaluwarsa atau lowongan sudah ditutup.'
             ], 410); // 410 Gone
         }
 

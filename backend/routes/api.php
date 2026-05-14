@@ -9,6 +9,7 @@ use App\Http\Controllers\QrCodeController;
 use App\Http\Controllers\QuestionController;
 use App\Http\Controllers\MasterDataController;
 use App\Http\Controllers\QuestionnaireTemplateController;
+use App\Http\Controllers\AuditLogController;
 
 /*
 |--------------------------------------------------------------------------
@@ -17,6 +18,9 @@ use App\Http\Controllers\QuestionnaireTemplateController;
 */
 Route::get('/campaigns/{token}', [CampaignController::class, 'showByToken']);
 Route::post('/campaigns/{token}/apply', [ApplicationController::class, 'store']);
+Route::post('/audit-log', [AuditLogController::class, 'store']);
+
+
 
 // Public Master Data (diakses oleh form pelamar untuk dropdown)
 Route::get('/master/education-levels', [MasterDataController::class, 'educationIndex']);
@@ -47,6 +51,13 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // Dashboard Stats
     Route::get('/dashboard', [DashboardController::class, 'index']);
+
+    // Audit Logs
+    Route::get('/audit-logs', [AuditLogController::class, 'index']);
+    Route::get('/audit-logs/stats', [AuditLogController::class, 'stats']);
+    Route::get('/audit-logs/sessions/{sessionId}', [AuditLogController::class, 'sessionTimeline']);
+    Route::delete('/audit-logs/{id}', [AuditLogController::class, 'destroy']);
+    Route::post('/audit-logs/bulk-delete', [AuditLogController::class, 'bulkDestroy']);
 
     // Campaign Management
     Route::post('/campaigns-bulk-delete', [CampaignController::class, 'bulkDestroy']);

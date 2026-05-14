@@ -10,6 +10,7 @@ const navItems = [
   { icon: 'groups', label: 'Pelamar', path: '/dashboard/applicants' },
   { icon: 'description', label: 'Template', path: '/dashboard/templates' },
   { icon: 'database', label: 'Master Data', path: '/dashboard/master-data' },
+  { icon: 'monitor_heart', label: 'Audit Log', path: '/dashboard/audit-logs' },
 ];
 
 export default function Sidebar() {

@@ -61,6 +61,16 @@ export default function DashboardLayout({
     }
   }, [pathname, router]);
 
+  // Scale down dashboard to 12px base (75% scale)
+  useEffect(() => {
+    if (isAuth) {
+      document.documentElement.style.fontSize = '12px';
+    }
+    return () => {
+      document.documentElement.style.fontSize = '';
+    };
+  }, [isAuth]);
+
   if (!isAuth) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-surface">

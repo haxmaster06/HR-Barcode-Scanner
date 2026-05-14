@@ -16,12 +16,14 @@ interface DashboardData {
   };
   velocity: { date: string; day: string; count: number }[];
   monthly_summary: { month: string; count: number; qualified: number }[];
-  score_distribution: { [key: string]: number };
-  top_potential: { id: number; name: string; role: string; score: number; initials: string }[];
+  status_pipeline: { [key: string]: number };
+  recent_applicants: { id: number; name: string; role: string; status: string; time_ago: string; initials: string }[];
+  device_breakdown: { [key: string]: number };
   priority_placements: any[];
 }
 
-const SCORE_COLORS = ['#6366f1', '#3b82f6', '#f59e0b', '#ef4444'];
+const STATUS_COLORS: Record<string, string> = { Pending: '#3b82f6', Interviewing: '#f59e0b', Qualified: '#10b981', Rejected: '#ef4444' };
+const DEVICE_COLORS: Record<string, string> = { Mobile: '#6366f1', Desktop: '#8b5cf6', Tablet: '#ec4899', Unknown: '#94a3b8' };
 
 const CustomTooltip = ({ active, payload, label }: any) => {
   if (active && payload && payload.length) {
@@ -83,8 +85,11 @@ export default function BerandaPage() {
     );
   }
 
-  const scoreData = Object.entries(data?.score_distribution || {}).map(([name, value]) => ({ name, value }));
-  const totalScore = scoreData.reduce((sum, d) => sum + d.value, 0);
+  const statusData = Object.entries(data?.status_pipeline || {}).map(([name, value]) => ({ name, value }));
+  const totalStatus = statusData.reduce((sum, d) => sum + d.value, 0);
+
+  const deviceData = Object.entries(data?.device_breakdown || {}).map(([name, value]) => ({ name, value }));
+  const totalDevices = deviceData.reduce((sum, d) => sum + d.value, 0);
 
   const stats = [
     {
@@ -236,15 +241,15 @@ export default function BerandaPage() {
           </div>
         </div>
 
-        {/* Score Distribution Donut */}
+        {/* Status Pipeline Donut */}
         <div className="bg-white rounded-2xl p-6 border border-slate-100">
-          <h4 className="font-headline font-bold text-lg text-slate-800 mb-1">Distribusi Skor</h4>
-          <p className="text-xs text-slate-400 mb-4">Analisis potensi kandidat</p>
+          <h4 className="font-headline font-bold text-lg text-slate-800 mb-1">Pipeline Status</h4>
+          <p className="text-xs text-slate-400 mb-4">Distribusi pelamar saat ini</p>
           <div className="h-52">
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
                 <Pie
-                  data={scoreData}
+                  data={statusData}
                   cx="50%"
                   cy="50%"
                   innerRadius={55}
@@ -253,19 +258,19 @@ export default function BerandaPage() {
                   dataKey="value"
                   strokeWidth={0}
                 >
-                  {scoreData.map((_, index) => (
-                    <Cell key={`cell-${index}`} fill={SCORE_COLORS[index % SCORE_COLORS.length]} />
+                  {statusData.map((entry, index) => (
+                    <Cell key={`cell-${index}`} fill={STATUS_COLORS[entry.name] || '#94a3b8'} />
                   ))}
                 </Pie>
                 <Tooltip
                   content={({ active, payload }) => {
                     if (active && payload && payload.length) {
                       const d = payload[0];
-                      const pct = totalScore > 0 ? Math.round(((d.value as number) / totalScore) * 100) : 0;
+                      const pct = totalStatus > 0 ? Math.round(((d.value as number) / totalStatus) * 100) : 0;
                       return (
                         <div className="bg-slate-800 text-white px-4 py-2.5 rounded-xl shadow-2xl text-xs border border-slate-700">
                           <p className="font-bold">{d.name}</p>
-                          <p className="text-slate-300">{d.value} kandidat ({pct}%)</p>
+                          <p className="text-slate-300">{d.value} pelamar ({pct}%)</p>
                         </div>
                       );
                     }
@@ -276,10 +281,10 @@ export default function BerandaPage() {
             </ResponsiveContainer>
           </div>
           <div className="space-y-2.5 mt-2">
-            {scoreData.map((item, i) => (
+            {statusData.map((item) => (
               <div key={item.name} className="flex items-center justify-between text-xs">
                 <div className="flex items-center gap-2.5">
-                  <div className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: SCORE_COLORS[i] }}></div>
+                  <div className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: STATUS_COLORS[item.name] || '#94a3b8' }}></div>
                   <span className="text-slate-600 font-medium">{item.name}</span>
                 </div>
                 <span className="font-bold text-slate-800">{item.value}</span>
@@ -344,52 +349,90 @@ export default function BerandaPage() {
           </div>
         </div>
 
-        {/* Top Potential */}
+        {/* Recent Applicants */}
         <div className="bg-white rounded-2xl p-6 border border-slate-100">
           <div className="flex items-center justify-between mb-5">
             <div>
-              <h4 className="font-headline font-bold text-lg text-slate-800">Top Kandidat</h4>
-              <p className="text-xs text-slate-400 mt-0.5">Skor tertinggi</p>
+              <h4 className="font-headline font-bold text-lg text-slate-800">Pelamar Terbaru</h4>
+              <p className="text-xs text-slate-400 mt-0.5">Baru saja mendaftar</p>
             </div>
             <Link href="/dashboard/applicants" className="text-indigo-600 text-xs font-bold hover:text-indigo-500 transition-colors">
               Semua
             </Link>
           </div>
           <div className="space-y-3">
-            {(data?.top_potential || []).map((talent, idx) => (
+            {(data?.recent_applicants || []).map((talent) => (
               <Link
                 href={`/dashboard/applicants?focus=${talent.id}#applicant-detail-pane`}
                 key={talent.id}
                 className="flex items-center gap-3.5 p-3 rounded-xl hover:bg-slate-50 transition-colors group block"
               >
                 <div className="relative flex-shrink-0">
-                  <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-100 to-blue-50 flex items-center justify-center text-indigo-600 font-bold text-[11px] border border-indigo-100">
+                  <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-slate-100 to-slate-50 flex items-center justify-center text-slate-600 font-bold text-[11px] border border-slate-200">
                     {talent.initials}
-                  </div>
-                  <div className={`absolute -bottom-1 -right-1 w-5 h-5 rounded-full flex items-center justify-center text-[9px] font-black text-white shadow-md ${
-                    talent.score >= 80 ? 'bg-indigo-500' : talent.score >= 60 ? 'bg-blue-500' : 'bg-amber-500'
-                  }`}>
-                    {talent.score}
                   </div>
                 </div>
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-bold text-slate-700 truncate group-hover:text-indigo-600 transition-colors">{talent.name}</p>
                   <p className="text-[11px] text-slate-400 truncate">{talent.role}</p>
                 </div>
-                <div className="flex items-center gap-1 text-slate-300 group-hover:text-indigo-400 transition-colors">
-                  <span className="text-[10px] font-bold">#{idx + 1}</span>
-                  <span className="material-symbols-outlined text-sm">chevron_right</span>
+                <div className="flex flex-col items-end gap-1">
+                  <span className="text-[10px] text-slate-400">{talent.time_ago}</span>
+                  <span className={`text-[9px] font-bold px-2 py-0.5 rounded flex items-center justify-center uppercase ${
+                    talent.status === 'pending' ? 'bg-blue-50 text-blue-600' :
+                    talent.status === 'interviewing' ? 'bg-amber-50 text-amber-600' :
+                    talent.status === 'qualified' ? 'bg-emerald-50 text-emerald-600' :
+                    'bg-rose-50 text-rose-600'
+                  }`}>
+                    {talent.status}
+                  </span>
                 </div>
               </Link>
             ))}
-            {(!data?.top_potential || data.top_potential.length === 0) && (
+            {(!data?.recent_applicants || data.recent_applicants.length === 0) && (
               <div className="py-8 text-center">
                 <span className="material-symbols-outlined text-3xl text-slate-300 block mb-2">person_search</span>
-                <p className="text-xs text-slate-400">Belum ada kandidat dianalisis.</p>
+                <p className="text-xs text-slate-400">Belum ada pelamar baru.</p>
               </div>
             )}
           </div>
         </div>
+      </div>
+
+      {/* Device Breakdown */}
+      <div className="bg-white rounded-2xl p-6 border border-slate-100">
+        <h4 className="font-headline font-bold text-lg text-slate-800 mb-1">Sumber Perangkat</h4>
+        <p className="text-xs text-slate-400 mb-5">Perangkat yang digunakan pelamar untuk mengakses form pendaftaran</p>
+        
+        {totalDevices > 0 ? (
+          <div>
+            <div className="flex h-3 w-full rounded-full overflow-hidden mb-4 bg-slate-100">
+              {deviceData.map((item) => {
+                const width = `${(item.value / totalDevices) * 100}%`;
+                return (
+                  <div 
+                    key={item.name} 
+                    style={{ width, backgroundColor: DEVICE_COLORS[item.name] || '#94a3b8' }} 
+                    className="h-full transition-all duration-500"
+                    title={`${item.name}: ${item.value}`}
+                  ></div>
+                );
+              })}
+            </div>
+            <div className="flex flex-wrap gap-6 text-sm">
+              {deviceData.map((item) => (
+                <div key={item.name} className="flex items-center gap-2">
+                  <div className="w-3 h-3 rounded" style={{ backgroundColor: DEVICE_COLORS[item.name] || '#94a3b8' }}></div>
+                  <span className="text-slate-600 font-medium">{item.name}</span>
+                  <span className="text-slate-800 font-bold ml-1">{item.value}</span>
+                  <span className="text-slate-400 text-xs ml-0.5">({Math.round((item.value / totalDevices) * 100)}%)</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : (
+          <div className="py-6 text-center text-slate-400 text-sm">Belum ada data analitik perangkat.</div>
+        )}
       </div>
     </div>
   );

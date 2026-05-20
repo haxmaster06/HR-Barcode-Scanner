@@ -68,6 +68,7 @@ Route::middleware('auth:sanctum')->group(function () {
     // Question Management
     Route::get('/campaigns/{id}/questions', [QuestionController::class, 'index']);
     Route::post('/campaigns/{id}/questions', [QuestionController::class, 'store']);
+    Route::post('/campaigns/{id}/questions/reorder', [QuestionController::class, 'reorder']);
     Route::put('/campaigns/{id}/questions/{questionId}', [QuestionController::class, 'update']);
     Route::delete('/campaigns/{id}/questions/{questionId}', [QuestionController::class, 'destroy']);
 
@@ -79,6 +80,8 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::delete('/applicants/{id}', [ApplicationController::class, 'destroy']);
     Route::post('/applicants/bulk-delete', [ApplicationController::class, 'bulkDestroy']);
     Route::get('/applicants/{id}/documents/{type}', [ApplicationController::class, 'downloadDocument']);
+    Route::get('/applicants/{id}/ktp-image', [ApplicationController::class, 'ktpImage']);
+    Route::post('/applicants/{id}/toggle-scoring', [ApplicationController::class, 'toggleScoring']);
 
     // Master Data Management (CUD — Read is public above)
     Route::post('/master/education-levels', [MasterDataController::class, 'educationStore']);

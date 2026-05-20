@@ -116,6 +116,9 @@ class AuditLogController extends Controller
         // Optional date filter for stats
         if ($request->filled('date_from') && $request->filled('date_to')) {
             $query->byDateRange($request->date_from, $request->date_to);
+        } else {
+            // Default to last 30 days if no range provided
+            $query->where('created_at', '>=', Carbon::now()->subDays(30));
         }
 
         // Today's Date limit
@@ -130,6 +133,18 @@ class AuditLogController extends Controller
 
         $conversionRate = $totalViews > 0 ? round(($totalSubmitted / $totalViews) * 100, 1) : 0;
 
+        // Traffic Data for Heatmap
+        $traffic = (clone $query)
+            ->select(
+                DB::raw('DATE(created_at) as date'),
+                DB::raw('HOUR(created_at) as hour'),
+                DB::raw('COUNT(*) as count')
+            )
+            ->groupBy('date', 'hour')
+            ->orderBy('date', 'asc')
+            ->orderBy('hour', 'asc')
+            ->get();
+
         return response()->json([
             'status' => 'success',
             'data' => [
@@ -138,6 +153,7 @@ class AuditLogController extends Controller
                 'total_started' => $totalStarted,
                 'total_submitted' => $totalSubmitted,
                 'conversion_rate' => $conversionRate,
+                'traffic_heatmap' => $traffic
             ]
         ]);
     }
@@ -150,6 +166,7 @@ class AuditLogController extends Controller
         $logs = AuditLog::with(['campaign:id,title', 'applicant:id,name'])
             ->where('session_id', $sessionId)
             ->orderBy('created_at', 'asc')
+            ->orderBy('id', 'asc')
             ->get();
 
         if ($logs->isEmpty()) {

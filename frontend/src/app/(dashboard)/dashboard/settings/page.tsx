@@ -5,11 +5,12 @@ import UserManagementTab from '@/components/dashboard/settings/UserManagementTab
 import ScoringConfigTab from '@/components/dashboard/settings/ScoringConfigTab';
 import NotificationPreferencesTab from '@/components/dashboard/settings/NotificationPreferencesTab';
 import SecurityAccessTab from '@/components/dashboard/settings/SecurityAccessTab';
+import MaintenanceModeTab from '@/components/dashboard/settings/MaintenanceModeTab';
 
 export default function SettingsPage() {
   const [activeTab, setActiveTab] = useState('Profil Perusahaan');
   
-  const tabs = ['Profil Perusahaan', 'Konfigurasi Scoring', 'Manajemen Pengguna (Admin)', 'Preferensi Notifikasi', 'Keamanan & Akses'];
+  const tabs = ['Profil Perusahaan', 'Konfigurasi Scoring', 'Manajemen Pengguna (Admin)', 'Preferensi Notifikasi', 'Keamanan & Akses', 'Mode Maintenance'];
 
   return (
     <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
@@ -117,6 +118,10 @@ export default function SettingsPage() {
 
           {activeTab === 'Keamanan & Akses' && (
             <SecurityAccessTab />
+          )}
+
+          {activeTab === 'Mode Maintenance' && (
+            <MaintenanceModeTab />
           )}
         </div>
       </div>

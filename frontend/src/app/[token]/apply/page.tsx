@@ -208,8 +208,10 @@ export default function ApplicationPage({ params }: { params: Promise<{ token: s
     
     if (step === 1) {
       if (!formData.name?.trim()) newErrors.name = 'Nama lengkap wajib diisi';
-      if (!formData.email?.trim()) newErrors.email = 'Alamat email wajib diisi';
-      else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) newErrors.email = 'Format email tidak valid';
+      if (!formData.gender) newErrors.gender = 'Pilih jenis kelamin Anda';
+      if (formData.email?.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) {
+        newErrors.email = 'Format email tidak valid';
+      }
       if (!formData.phone?.trim()) newErrors.phone = 'Nomor telepon wajib diisi';
       if (!formData.address?.trim()) newErrors.address = 'Alamat lengkap wajib diisi';
       if (!formData.birth_place?.trim()) newErrors.birth_place = 'Tempat lahir wajib diisi';
@@ -361,29 +363,29 @@ export default function ApplicationPage({ params }: { params: Promise<{ token: s
                 prevStep();
               }}
               disabled={isFirstStep || isSubmitting}
-              className={`hidden sm:flex items-center gap-2 font-semibold px-4 py-2 transition-all ${
-                isFirstStep ? 'text-outline opacity-30' : 'text-on-surface-variant hover:text-primary'
+              className={`flex items-center gap-1.5 sm:gap-2 font-semibold px-2 sm:px-4 py-2 transition-all ${
+                isFirstStep ? 'invisible pointer-events-none' : 'text-on-surface-variant hover:text-primary'
               }`}
             >
               <span className="material-symbols-outlined text-[20px]">arrow_back</span>
-              <span>Kembali</span>
+              <span className="text-sm sm:text-base">Kembali</span>
             </button>
             
-            <div className="flex-grow sm:flex-grow-0 flex items-center gap-4 w-full sm:w-auto">
+            <div className="flex-grow sm:flex-grow-0 flex items-center gap-4 w-auto sm:w-auto">
               <button
                 onClick={handleNext}
                 disabled={isSubmitting}
-                className={`flex-1 sm:flex-none signature-texture-cta font-bold py-4 px-12 rounded-2xl shadow-lg hover:shadow-primary/20 transition-all active:scale-[0.98] flex items-center justify-center gap-3 relative overflow-hidden group ${isSubmitting ? 'opacity-70 cursor-not-allowed' : ''}`}
+                className={`flex-1 sm:flex-none signature-texture-cta font-bold py-3.5 sm:py-4 px-6 sm:px-12 rounded-2xl shadow-lg hover:shadow-primary/20 transition-all active:scale-[0.98] flex items-center justify-center gap-2 sm:gap-3 relative overflow-hidden group ${isSubmitting ? 'opacity-70 cursor-not-allowed' : ''}`}
               >
                 <div className="absolute inset-0 border-t border-white/10 rounded-2xl pointer-events-none"></div>
                 {isSubmitting ? (
-                  <span className="animate-pulse">Memproses...</span>
+                  <span className="animate-pulse text-sm sm:text-base">Memproses...</span>
                 ) : (
                   <>
-                    <span className="font-headline text-lg tracking-tight">
+                    <span className="font-headline text-sm sm:text-lg tracking-tight">
                       {isLastStep ? 'Kirim Lamaran Sekarang' : 'Simpan & Lanjutkan'}
                     </span>
-                    <span className="material-symbols-outlined text-[20px]">arrow_forward</span>
+                    <span className="material-symbols-outlined text-[18px] sm:text-[20px]">arrow_forward</span>
                   </>
                 )}
               </button>

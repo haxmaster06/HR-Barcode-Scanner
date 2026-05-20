@@ -56,15 +56,38 @@ class ScoringConfigController extends Controller
         $applicants = Applicant::with(['campaign.questions', 'answers'])->get();
         $count = 0;
 
-        /** @var Applicant $applicant */
         foreach ($applicants as $applicant) {
-            // Prepare data for ScoringService
+            if (!$applicant->is_scoring_enabled) {
+                $applicant->score = 0;
+                $metadata = $applicant->metadata ?? [];
+                if (is_string($metadata)) {
+                    $metadata = json_decode($metadata, true) ?? [];
+                }
+                unset($metadata['score_breakdown']);
+                $applicant->metadata = $metadata;
+                $applicant->save();
+                continue;
+            }
+
+            // Prepare data for ScoringService v2.1
             $answers = $applicant->answers->pluck('answer', 'question_id')->toArray();
             
             $data = [
+                'is_scoring_enabled' => true,
                 'education' => $applicant->education,
                 'experience_years' => $applicant->experience_years,
-                'dynamic_answers' => $answers
+                'dynamic_answers' => $answers,
+                // Document completeness fields
+                'photo_ktp' => $applicant->photo_ktp,
+                'photo_self' => $applicant->photo_self,
+                'document_cv' => $applicant->document_cv,
+                'document_ijazah' => $applicant->document_ijazah,
+                // Certificate & portfolio fields
+                'document_sertifikat' => $applicant->document_sertifikat,
+                'document_transcript' => $applicant->document_transcript,
+                'document_portfolio' => $applicant->document_portfolio,
+                'portfolio_url' => $applicant->portfolio_url,
+                'github_url' => $applicant->github_url,
             ];
 
             $result = $scoringService->calculate($applicant->campaign, $data);

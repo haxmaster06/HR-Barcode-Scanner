@@ -64,6 +64,16 @@ class CampaignController extends Controller
      */
     public function showByToken(string $token): JsonResponse
     {
+        // Check system maintenance mode
+        $maintenanceMode = \App\Models\ScoringConfig::get('maintenance_mode', '0');
+        if ($maintenanceMode === '1') {
+            $message = \App\Models\ScoringConfig::get('maintenance_message', 'Sistem sedang dalam perbaikan. Silakan coba lagi nanti.');
+            return response()->json([
+                'status' => 'maintenance',
+                'message' => $message
+            ], 503);
+        }
+
         $campaign = Campaign::with(['questions', 'minEducation'])
             ->where('token', $token)
             ->where('status', 'active')

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { format } from 'date-fns';
 import { id } from 'date-fns/locale';
 import SessionTimeline from '@/components/dashboard/SessionTimeline';
@@ -253,6 +253,68 @@ export default function AuditLogsPage() {
           </div>
         ))}
       </div>
+
+      {/* Heatmap Section */}
+      {(() => {
+        const heatmapData = (() => {
+          if (!stats.traffic_heatmap || stats.traffic_heatmap.length === 0) return null;
+          const hours = Array.from({length: 24}, (_, i) => i);
+          const dates = Array.from(new Set(stats.traffic_heatmap.map((d: any) => d.date))).sort() as string[];
+          if (dates.length === 0) return null;
+          const maxCount = Math.max(...stats.traffic_heatmap.map((d: any) => d.count), 1);
+          return { hours, dates, data: stats.traffic_heatmap, maxCount };
+        })();
+
+        if (!heatmapData) return null;
+
+        return (
+          <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-6 overflow-x-auto">
+            <h3 className="text-sm font-bold text-slate-800 mb-4 flex items-center gap-2">
+              <span className="material-symbols-outlined text-indigo-600">bar_chart</span>
+              Traffic Heatmap (Jam vs Tanggal)
+            </h3>
+            <div className="flex gap-2 min-w-max">
+              {/* Y-axis Labels */}
+              <div className="flex flex-col gap-1 pr-2 border-r border-slate-100">
+                <div className="h-6"></div>
+                {heatmapData.hours.map(h => (
+                  <div key={h} className="h-6 flex items-center justify-end text-[10px] font-bold text-slate-400 w-12">
+                    {h.toString().padStart(2, '0')}:00
+                  </div>
+                ))}
+              </div>
+              
+              {/* Heatmap Grid */}
+              <div className="flex gap-1 flex-1">
+                {heatmapData.dates.map((date: string) => (
+                  <div key={date} className="flex flex-col gap-1 flex-1 min-w-[40px] max-w-[60px]">
+                    <div className="h-6 flex items-center justify-center text-[10px] font-bold text-slate-400 whitespace-nowrap px-1">
+                      {format(new Date(date), 'dd MMM', { locale: id })}
+                    </div>
+                    {heatmapData.hours.map(h => {
+                      const point = heatmapData.data.find((d: any) => d.date === date && d.hour === h);
+                      const count = point ? point.count : 0;
+                      const intensity = count === 0 ? 0 : Math.max(0.15, count / heatmapData.maxCount);
+                      
+                      return (
+                        <div 
+                          key={`${date}-${h}`} 
+                          className="h-6 w-full rounded-sm bg-indigo-600 transition-all hover:ring-2 hover:ring-indigo-400 cursor-help relative group"
+                          style={{ opacity: count === 0 ? 0.03 : intensity }}
+                        >
+                          <div className="opacity-0 group-hover:opacity-100 absolute bottom-full mb-1 left-1/2 -translate-x-1/2 bg-slate-800 text-white text-[10px] py-1 px-2 rounded whitespace-nowrap z-10 pointer-events-none transition-opacity">
+                            {count} aktivitas pada {h.toString().padStart(2, '0')}:00
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* Filters & Table */}
       <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden flex flex-col">

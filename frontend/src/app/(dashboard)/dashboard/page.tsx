@@ -1,7 +1,8 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
+import echo from '@/lib/echo';
 import {
   AreaChart, Area, BarChart, Bar, PieChart, Pie, Cell,
   XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend
@@ -13,6 +14,8 @@ interface DashboardData {
     qualified_candidates: { value: number; match_rate: number };
     rejected: { value: number; trend: string };
     active_campaigns: { value: number };
+    avg_score: { value: number };
+    high_score: { value: number };
   };
   velocity: { date: string; day: string; count: number }[];
   monthly_summary: { month: string; count: number; qualified: number }[];
@@ -47,10 +50,15 @@ export default function BerandaPage() {
   const [chartMode, setChartMode] = useState<'daily' | 'monthly'>('monthly');
 
   useEffect(() => {
-    async function fetchDashboard() {
+    const fetchDashboard = async (showLoading = true) => {
+      if (showLoading) setLoading(true);
       try {
+        const token = localStorage.getItem('token');
         const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:7100'}/api/dashboard`, {
-          headers: { 'Accept': 'application/json' }
+          headers: { 
+            'Accept': 'application/json',
+            'Authorization': `Bearer ${token}` 
+          }
         });
         const result = await response.json();
         if (result.status === 'success') {
@@ -59,10 +67,26 @@ export default function BerandaPage() {
       } catch (error) {
         console.error('Gagal mengambil data dashboard:', error);
       } finally {
-        setLoading(false);
+        if (showLoading) setLoading(false);
       }
-    }
+    };
+    
     fetchDashboard();
+
+    if (echo) {
+      const channel = echo.channel('applicants');
+      channel.listen('ApplicantApplied', () => {
+        fetchDashboard(false);
+      });
+      channel.listen('ApplicantSubmitted', () => {
+        fetchDashboard(false);
+      });
+
+      return () => {
+        channel.stopListening('ApplicantApplied');
+        channel.stopListening('ApplicantSubmitted');
+      };
+    }
   }, []);
 
   if (loading) {
@@ -128,6 +152,24 @@ export default function BerandaPage() {
       bgLight: 'bg-amber-50',
       textColor: 'text-amber-600',
     },
+    {
+      title: 'Rata-rata Skor',
+      value: data?.stats?.avg_score?.value || 0,
+      trend: 'Keseluruhan',
+      icon: 'analytics',
+      gradient: 'from-violet-500 to-purple-600',
+      bgLight: 'bg-violet-50',
+      textColor: 'text-violet-600',
+    },
+    {
+      title: 'Skor Tertinggi',
+      value: data?.stats?.high_score?.value || 0,
+      trend: 'Top Performer',
+      icon: 'military_tech',
+      gradient: 'from-fuchsia-500 to-pink-600',
+      bgLight: 'bg-fuchsia-50',
+      textColor: 'text-fuchsia-600',
+    },
   ];
 
   return (
@@ -152,7 +194,7 @@ export default function BerandaPage() {
       </header>
 
       {/* Stats Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+      <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-5">
         {stats.map((stat, i) => (
           <div
             key={i}

@@ -213,8 +213,7 @@ export default function Step2({ formData, updateFormData, campaign, errors = {} 
         {/* Current Job Title */}
         <div className="group">
           <label className="block text-sm font-semibold text-on-surface-variant mb-2 ml-1" htmlFor="current_job_title">
-            Jabatan Terakhir atau Saat Ini
-            <span className="text-[10px] text-outline ml-2 font-normal italic">(Kosongi jika Anda Fresh Graduate)</span>
+            Jabatan Terakhir atau Saat Ini <span className="text-[10px] font-medium opacity-50 ml-1">(Opsional - Kosongi jika Anda Fresh Graduate)</span>
           </label>
           <div className="relative bg-surface-container-low rounded-2xl transition-all duration-300 focus-within:ring-2 focus-within:ring-primary/40 focus-within:bg-surface-container-lowest overflow-hidden">
             <div className="absolute inset-y-0 left-4 flex items-center pointer-events-none text-on-surface-variant/50">
@@ -328,7 +327,7 @@ export default function Step2({ formData, updateFormData, campaign, errors = {} 
                 </span>
               </div>
               <div className="flex-1 truncate">
-                <p className="text-sm font-bold text-on-surface">CV / Resume</p>
+                <p className="text-sm font-bold text-on-surface">CV / Resume <span className="text-[10px] font-medium opacity-50 ml-1">(Opsional)</span></p>
                 <p className="text-[10px] text-outline-variant truncate">{formData.document_cv?.name || 'Belum dipilih — klik untuk upload'}</p>
               </div>
               <span className="material-symbols-outlined text-outline-variant/30 text-lg">upload</span>
@@ -343,8 +342,38 @@ export default function Step2({ formData, updateFormData, campaign, errors = {} 
                 </span>
               </div>
               <div className="flex-1 truncate">
-                <p className="text-sm font-bold text-on-surface">Ijazah Terakhir</p>
+                <p className="text-sm font-bold text-on-surface">Ijazah Terakhir <span className="text-[10px] font-medium opacity-50 ml-1">(Opsional)</span></p>
                 <p className="text-[10px] text-outline-variant truncate">{formData.document_ijazah?.name || 'Belum dipilih — klik untuk upload'}</p>
+              </div>
+              <span className="material-symbols-outlined text-outline-variant/30 text-lg">upload</span>
+            </div>
+
+            {/* Transkrip Nilai */}
+            <div className="relative bg-surface-container-low rounded-xl hover:bg-surface-container-high/50 transition-all p-3.5 flex items-center gap-3 overflow-hidden group cursor-pointer border border-outline-variant/8 hover:border-primary/20">
+              <input type="file" accept=".pdf,image/jpeg,image/png" onChange={(e) => handleFileChange(e, 'document_transcript')} className="absolute inset-0 opacity-0 cursor-pointer z-10" />
+              <div className={`w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0 ${formData.document_transcript ? 'bg-primary/10' : 'bg-surface-container'}`}>
+                <span className={`material-symbols-outlined text-xl ${formData.document_transcript ? 'text-primary' : 'text-outline-variant/50'}`}>
+                  {formData.document_transcript ? 'check_circle' : 'receipt_long'}
+                </span>
+              </div>
+              <div className="flex-1 truncate">
+                <p className="text-sm font-bold text-on-surface">Transkrip Nilai <span className="text-[10px] font-medium opacity-50 ml-1">(Opsional)</span></p>
+                <p className="text-[10px] text-outline-variant truncate">{formData.document_transcript?.name || 'Belum dipilih — klik untuk upload'}</p>
+              </div>
+              <span className="material-symbols-outlined text-outline-variant/30 text-lg">upload</span>
+            </div>
+
+            {/* Portfolio File */}
+            <div className="relative bg-surface-container-low rounded-xl hover:bg-surface-container-high/50 transition-all p-3.5 flex items-center gap-3 overflow-hidden group cursor-pointer border border-outline-variant/8 hover:border-primary/20">
+              <input type="file" accept=".pdf,image/jpeg,image/png" onChange={(e) => handleFileChange(e, 'document_portfolio')} className="absolute inset-0 opacity-0 cursor-pointer z-10" />
+              <div className={`w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0 ${formData.document_portfolio ? 'bg-primary/10' : 'bg-surface-container'}`}>
+                <span className={`material-symbols-outlined text-xl ${formData.document_portfolio ? 'text-primary' : 'text-outline-variant/50'}`}>
+                  {formData.document_portfolio ? 'check_circle' : 'folder_special'}
+                </span>
+              </div>
+              <div className="flex-1 truncate">
+                <p className="text-sm font-bold text-on-surface">File Portfolio <span className="text-[10px] font-medium opacity-50 ml-1">(Opsional)</span></p>
+                <p className="text-[10px] text-outline-variant truncate">{formData.document_portfolio?.name || 'Belum dipilih — klik untuk upload'}</p>
               </div>
               <span className="material-symbols-outlined text-outline-variant/30 text-lg">upload</span>
             </div>
@@ -373,7 +402,7 @@ export default function Step2({ formData, updateFormData, campaign, errors = {} 
                   </span>
                 </div>
                 <div className="flex-1 truncate">
-                  <p className="text-sm font-bold text-on-surface">Sertifikat Pendukung</p>
+                  <p className="text-sm font-bold text-on-surface">Sertifikat Pendukung <span className="text-[10px] font-medium opacity-50 ml-1">(Opsional)</span></p>
                   <p className="text-[10px] text-outline-variant truncate">
                     {(formData.document_sertifikat?.length > 0)
                       ? `${formData.document_sertifikat.length} file terpilih — klik untuk tambah lagi`

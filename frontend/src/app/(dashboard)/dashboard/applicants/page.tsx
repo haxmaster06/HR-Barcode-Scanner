@@ -10,6 +10,7 @@ interface Applicant {
   email: string;
   phone: string;
   score: number;
+  is_scoring_enabled: boolean;
   status: string;
   created_at?: string;
   campaign?: {
@@ -24,7 +25,8 @@ interface Applicant {
     score_breakdown: {
       education: number;
       experience: number;
-      dynamic_questions: number;
+      document_completeness: number;
+      certificate_portfolio: number;
     }
   };
   executive_summary?: string;
@@ -42,6 +44,11 @@ interface Applicant {
   document_cv?: string;
   document_ijazah?: string;
   document_sertifikat?: string[];
+  gender?: string;
+  document_transcript?: string;
+  portfolio_url?: string;
+  github_url?: string;
+  document_portfolio?: string;
   answers?: {
     id: number;
     answer: string;
@@ -119,7 +126,132 @@ function PelamarContent() {
     }
   }, [statusToast]);
 
-  const selectedApplicant = applicants.find(a => a.id === selectedId) || null;
+  const [selectedApplicant, setSelectedApplicant] = useState<Applicant | null>(null);
+  const [ktpUrl, setKtpUrl] = useState<string | null>(null);
+  const [scoringUpdating, setScoringUpdating] = useState<boolean>(false);
+
+  const handleToggleScoring = async (applicantId: number, isEnabled: boolean) => {
+    setScoringUpdating(true);
+    try {
+      const token = localStorage.getItem('admin_token') || localStorage.getItem('token') || '';
+      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:7100'}/api/applicants/${applicantId}/toggle-scoring`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({ is_scoring_enabled: isEnabled }),
+      });
+      const result = await res.json();
+      if (res.ok && result.status === 'success') {
+        const updated = result.applicant;
+        setApplicants(prev => prev.map(a => a.id === applicantId ? { ...a, is_scoring_enabled: updated.is_scoring_enabled, score: updated.score, metadata: updated.metadata } : a));
+        if (selectedApplicant && selectedApplicant.id === applicantId) {
+          setSelectedApplicant(prev => prev ? { ...prev, is_scoring_enabled: updated.is_scoring_enabled, score: updated.score, metadata: updated.metadata } : null);
+        }
+        setStatusToast({ 
+          message: updated.is_scoring_enabled ? 'Scoring berhasil diaktifkan.' : 'Scoring berhasil dinonaktifkan.', 
+          type: 'success' 
+        });
+      } else {
+        setStatusToast({ message: 'Gagal mengubah status scoring.', type: 'error' });
+      }
+    } catch {
+      setStatusToast({ message: 'Koneksi gagal.', type: 'error' });
+    } finally {
+      setScoringUpdating(false);
+    }
+  };
+
+  useEffect(() => {
+    let active = true;
+    let objectUrl: string | null = null;
+
+    const loadKtp = async () => {
+      if (!selectedApplicant?.photo_ktp) {
+        setKtpUrl(null);
+        return;
+      }
+
+      try {
+        const token = localStorage.getItem('admin_token') || localStorage.getItem('token') || '';
+        const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:7100'}/api/applicants/${selectedApplicant.id}/ktp-image`, {
+          headers: {
+            'Authorization': `Bearer ${token}`
+          }
+        });
+        
+        if (res.ok) {
+          const blob = await res.blob();
+          if (active) {
+            objectUrl = URL.createObjectURL(blob);
+            setKtpUrl(objectUrl);
+          }
+        } else {
+          if (active) setKtpUrl(null);
+        }
+      } catch (err) {
+        console.error('Failed to load KTP image:', err);
+        if (active) setKtpUrl(null);
+      }
+    };
+
+    loadKtp();
+
+    return () => {
+      active = false;
+      if (objectUrl) {
+        URL.revokeObjectURL(objectUrl);
+      }
+    };
+  }, [selectedApplicant?.id, selectedApplicant?.photo_ktp]);
+
+  useEffect(() => {
+    if (selectedId) {
+      setSelectedApplicant(prev => {
+        if (prev && prev.id === selectedId) {
+          return prev;
+        }
+        const found = applicants.find(a => a.id === selectedId);
+        if (found) {
+          return found;
+        }
+        return null; // Clear previous applicant immediately to prevent stale data display
+      });
+    } else {
+      setSelectedApplicant(null);
+    }
+  }, [selectedId, applicants]);
+
+  // Fetch applicant if not found in local list (e.g. from notification)
+  useEffect(() => {
+    if (selectedId && !selectedApplicant) {
+      const found = applicants.find(a => a.id === selectedId);
+      if (found) {
+        setSelectedApplicant(found);
+      } else {
+        const fetchApplicant = async () => {
+          try {
+            const token = localStorage.getItem('admin_token') || localStorage.getItem('token') || '';
+            const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:7100'}/api/applicants/${selectedId}`, {
+              headers: { 
+                'Accept': 'application/json',
+                'Authorization': `Bearer ${token}`
+              }
+            });
+            const result = await res.json();
+            if (result.status === 'success') {
+              setSelectedApplicant(result.data);
+            }
+          } catch (err) {
+            console.error('Failed to fetch focused applicant:', err);
+          }
+        };
+        fetchApplicant();
+      }
+    }
+  }, [selectedId, selectedApplicant, applicants]);
 
   // React to URL Search Param changes (from TopNav or Dashboard Links)
   useEffect(() => {
@@ -177,19 +309,17 @@ function PelamarContent() {
 
     const handleApplicantApplied = (data: any) => {
       if (data?.applicant) {
-        const newApplicant: Applicant = { ...data.applicant };
         setApplicants(prev => {
-          // avoid duplicate
-          if (prev.some(a => a.id === newApplicant.id)) return prev;
-          return [newApplicant, ...prev];
+          if (prev.some(a => a.id === data.applicant.id)) return prev;
+          return [data.applicant, ...prev];
         });
       }
     };
 
-    channel.on('applicant.applied', handleApplicantApplied);
+    channel.listen('.applicant.applied', handleApplicantApplied);
 
     return () => {
-      channel?.subscription?.unbind('applicant.applied', handleApplicantApplied);
+      channel.stopListening('.applicant.applied');
     };
   }, []);
 
@@ -230,9 +360,7 @@ function PelamarContent() {
       if (data.length > 0 && !selectedId) {
         const focusId = searchParams?.get('focus');
         if (focusId) {
-          const parsedFocus = parseInt(focusId, 10);
-          const exists = data.some((m: any) => m.id === parsedFocus);
-          setSelectedId(exists ? parsedFocus : data[0].id);
+          setSelectedId(parseInt(focusId, 10));
         } else {
           setSelectedId(data[0].id);
         }
@@ -504,7 +632,7 @@ function PelamarContent() {
             </div>
 
             {/* Applicants Table */}
-            <div className="bg-surface-container-lowest rounded-2xl ambient-shadow border border-outline-variant/15 flex flex-col max-h-[800px] h-[calc(100vh-16rem)]">
+            <div className="bg-surface-container-lowest rounded-2xl ambient-shadow border border-outline-variant/15 flex flex-col">
               {/* Sticky Header */}
               <div className="grid grid-cols-12 px-6 py-3 bg-surface-container-lowest/95 backdrop-blur-md border-b border-primary/10 items-center sticky top-0 z-20">
                 <div className="col-span-1 flex items-center justify-center">
@@ -536,7 +664,7 @@ function PelamarContent() {
               </div>
               
               {/* Scrollable Body */}
-              <div className="p-1.5 space-y-0.5 overflow-y-auto flex-1">
+              <div className="p-1.5 space-y-0.5">
                 {applicants.map((app) => {
                   const statusStyle = getStatusBadge(app.status);
                   const scoreStyle = getScoreColor(app.score);
@@ -579,12 +707,12 @@ function PelamarContent() {
                         <div className="text-[10px] text-outline-variant/60 font-medium truncate">{app.phone || '-'}</div>
                       </div>
                       <div className="hidden md:block col-span-2 text-center">
-                        {app.campaign?.is_scoring_enabled !== false ? (
+                        {app.campaign?.is_scoring_enabled !== false && app.is_scoring_enabled !== false ? (
                           <span className={`inline-flex items-center px-2.5 py-1 rounded-lg text-[11px] font-black border ${scoreStyle.bg} ${scoreStyle.text} ${scoreStyle.border}`}>
                             {app.score}%
                           </span>
                         ) : (
-                          <span className="text-[10px] font-bold text-outline-variant/40">N/A</span>
+                          <span className="text-[10px] font-bold text-outline-variant/40" title="Scoring Dinonaktifkan">N/A</span>
                         )}
                       </div>
                       <div className="hidden md:block col-span-2 text-right">
@@ -717,21 +845,53 @@ function PelamarContent() {
             {selectedApplicant ? (
               <div key={selectedApplicant.id} className="bg-surface-container-lowest rounded-2xl shadow-xl border border-outline-variant/15 sticky top-20 scale-up-center overflow-hidden max-h-[calc(100vh-6rem)] overflow-y-auto">
                 
-                {/* Profile Header with gradient */}
-                <div className="relative bg-gradient-to-br from-primary/[0.08] via-primary/[0.03] to-transparent px-5 py-4">
-                  <div className="flex items-center gap-4">
-                    <div className="min-w-0 flex-1">
-                      <h4 className="text-base font-black text-on-surface tracking-tight leading-tight truncate">{selectedApplicant.name}</h4>
-                      <p className="text-[9px] font-bold text-primary mt-0.5 uppercase tracking-widest truncate">{selectedApplicant.campaign?.title || 'General'}</p>
+                {/* Profile Header Image/Banner (Top Position) */}
+                {selectedApplicant.photo_self ? (
+                  <div 
+                    className="w-full h-80 relative cursor-zoom-in overflow-hidden group border-b border-outline-variant/15 bg-slate-950 flex items-center justify-center" 
+                    onClick={() => setLightboxImage(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:7100'}/storage/${selectedApplicant.photo_self}`)}
+                  >
+                    {/* Blurred background image to fill the card width beautifully */}
+                    <img 
+                      src={`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:7100'}/storage/${selectedApplicant.photo_self}`} 
+                      className="absolute inset-0 w-full h-full object-cover blur-lg opacity-40 scale-110 pointer-events-none"
+                      alt="" 
+                    />
+                    
+                    {/* Main uncropped photo in the center */}
+                    <img 
+                      src={`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:7100'}/storage/${selectedApplicant.photo_self}`} 
+                      className="relative max-h-full max-w-full object-contain z-10 transition-transform duration-500 group-hover:scale-[1.02]" 
+                      alt="Foto Pelamar" 
+                    />
+                    
+                    {/* Hover Overlay */}
+                    <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center gap-1 text-white z-20">
+                      <span className="material-symbols-outlined text-3xl font-light">zoom_in</span>
+                      <span className="text-[10px] font-black uppercase tracking-wider">Perbesar Foto</span>
                     </div>
-                    <div className="shrink-0">
-                      {(() => { const st = getStatusBadge(selectedApplicant.status); return (
-                        <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[8px] font-extrabold uppercase border ${st.bg} ${st.text} ${st.border}`}>
-                          <span className={`h-1.5 w-1.5 rounded-full ${st.dot}`}></span>
-                          {selectedApplicant.status}
-                        </span>
-                      ); })()}
+                  </div>
+                ) : (
+                  <div className="w-full h-32 bg-gradient-to-br from-primary to-indigo-600 flex items-center justify-center relative border-b border-outline-variant/15">
+                    <div className="w-20 h-20 rounded-full bg-white/20 backdrop-blur-md border border-white/30 flex items-center justify-center text-white font-black text-2xl shadow-lg">
+                      {getInitials(selectedApplicant.name)}
                     </div>
+                  </div>
+                )}
+
+                {/* Profile Info Details under the Banner */}
+                <div className="px-5 py-5 flex flex-col items-center text-center border-b border-outline-variant/10 bg-slate-50/50">
+                  <div className="min-w-0 w-full">
+                    <h4 className="text-lg font-black text-on-surface tracking-tight leading-tight truncate">{selectedApplicant.name}</h4>
+                    <p className="text-[10px] font-bold text-primary mt-1 uppercase tracking-widest truncate">{selectedApplicant.campaign?.title || 'General'}</p>
+                  </div>
+                  <div className="mt-3">
+                    {(() => { const st = getStatusBadge(selectedApplicant.status); return (
+                      <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-[9px] font-extrabold uppercase border ${st.bg} ${st.text} ${st.border}`}>
+                        <span className={`h-1.5 w-1.5 rounded-full ${st.dot}`}></span>
+                        {selectedApplicant.status}
+                      </span>
+                    ); })()}
                   </div>
                 </div>
 
@@ -741,53 +901,95 @@ function PelamarContent() {
                     {[
                       { icon: 'mail', label: 'Email', value: selectedApplicant.email },
                       { icon: 'call', label: 'Telepon', value: selectedApplicant.phone || '-' },
+                      { icon: 'wc', label: 'Gender', value: selectedApplicant.gender === 'male' ? 'Laki-laki' : selectedApplicant.gender === 'female' ? 'Perempuan' : '-' },
                       { icon: 'school', label: 'Pendidikan', value: (selectedApplicant.education || selectedApplicant.metadata?.education || '-') },
-                      { icon: 'work_history', label: 'Pengalaman', value: `${selectedApplicant.experience_years || selectedApplicant.metadata?.experience_years || '0'} Tahun` },
-                      { icon: 'location_on', label: 'Domisili', value: selectedApplicant.address || '-' },
+                      { 
+                        icon: 'work_history', 
+                        label: 'Pengalaman', 
+                        value: (() => {
+                          const exp = selectedApplicant.experience_years || selectedApplicant.metadata?.experience_years || '0';
+                          return exp === 'fresh-graduate' || exp === '0' ? 'Fresh Graduate' : `${exp} Tahun`;
+                        })()
+                      },
                       { icon: 'badge', label: 'Posisi Terakhir', value: selectedApplicant.current_job_title || '-' },
+                      { icon: 'location_on', label: 'Domisili', value: selectedApplicant.address || '-', colSpan: 2 },
+                      ...(selectedApplicant.portfolio_url ? [{ icon: 'link', label: 'Portfolio URL', value: selectedApplicant.portfolio_url, isUrl: true, colSpan: 2 }] : []),
+                      ...(selectedApplicant.github_url ? [{ icon: 'code', label: 'GitHub URL', value: selectedApplicant.github_url, isUrl: true, colSpan: 2 }] : []),
                     ].map((item, i) => (
-                      <div key={i} className={`px-2.5 py-2 rounded-lg bg-surface-container-low/50 border border-outline-variant/8 ${i >= 4 ? 'col-span-2' : ''}`}>
+                      <div key={i} className={`px-2.5 py-2 rounded-lg bg-surface-container-low/50 border border-outline-variant/8 ${(item as any).colSpan === 2 ? 'col-span-2' : ''}`}>
                         <div className="flex items-center gap-1 mb-0.5">
                           <span className="material-symbols-outlined text-[11px] text-outline-variant/60">{item.icon}</span>
                           <p className="text-[7px] font-bold text-outline-variant/70 uppercase tracking-widest">{item.label}</p>
                         </div>
-                        <p className="text-[10px] font-semibold text-on-surface truncate" title={item.value}>{item.value}</p>
+                        {(item as any).isUrl ? (
+                          <a href={item.value} target="_blank" rel="noreferrer" className="text-[10px] font-semibold text-primary hover:underline truncate block" title={item.value}>{item.value}</a>
+                        ) : (
+                          <p className="text-[10px] font-semibold text-on-surface truncate" title={item.value}>{item.value}</p>
+                        )}
                       </div>
                     ))}
                   </div>
 
-                  {/* Score Section */}
-                  {selectedApplicant.campaign?.is_scoring_enabled !== false && (
-                    <div className="bg-gradient-to-br from-surface-container-low to-surface-container-lowest p-4 rounded-xl border border-outline-variant/10">
-                      <div className="flex justify-between items-center mb-3">
-                        <p className="text-[8px] font-bold text-outline-variant uppercase tracking-widest">Skor Kandidat</p>
-                        <span className={`text-2xl font-black ${getScoreColor(selectedApplicant.score).text} score-pop`}>
-                          {selectedApplicant.score}<span className="text-sm">%</span>
-                        </span>
-                      </div>
-                      <div className="space-y-2.5">
-                        {[
-                          { label: 'Technical', val: selectedApplicant.metadata?.score_breakdown?.dynamic_questions || 0, max: 60, gradient: 'from-blue-500 to-indigo-600' },
-                          { label: 'Experience', val: selectedApplicant.metadata?.score_breakdown?.experience || 0, max: 25, gradient: 'from-emerald-500 to-teal-600' },
-                          { label: 'Education', val: selectedApplicant.metadata?.score_breakdown?.education || 0, max: 15, gradient: 'from-violet-500 to-purple-600' },
-                        ].map((s, i) => (
-                          <div key={i}>
-                            <div className="flex justify-between text-[9px] font-bold mb-1">
-                              <span className="text-on-surface-variant uppercase tracking-wide">{s.label}</span>
-                              <span className="text-on-surface font-black">{s.val}<span className="text-outline-variant/50 font-medium">/{s.max}</span></span>
-                            </div>
-                            <div className="h-2 w-full bg-surface-container-high/80 rounded-full overflow-hidden">
-                              <div 
-                                className={`bg-gradient-to-r ${s.gradient} h-full rounded-full transition-all ease-out ${barAnimation ? 'bar-animate' : ''}`}
-                                style={{ width: barAnimation ? `${Math.min((s.val / s.max) * 100, 100)}%` : '0%' }}
-                              ></div>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
 
+                  {/* Score Section */}
+                  <div className="bg-surface-container-low/40 p-4 rounded-xl border border-outline-variant/10 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <span className="material-symbols-outlined text-[16px] text-primary">analytics</span>
+                        <span className="text-[10px] font-bold text-on-surface uppercase tracking-wider">Kalkulasi Skor</span>
+                      </div>
+                      <button
+                        disabled={scoringUpdating}
+                        onClick={() => handleToggleScoring(selectedApplicant.id, !selectedApplicant.is_scoring_enabled)}
+                        className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
+                          selectedApplicant.is_scoring_enabled !== false ? 'bg-primary' : 'bg-outline-variant/40'
+                        }`}
+                      >
+                        <span
+                          className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                            selectedApplicant.is_scoring_enabled !== false ? 'translate-x-4' : 'translate-x-0'
+                          }`}
+                        />
+                      </button>
+                    </div>
+
+                    {selectedApplicant.is_scoring_enabled !== false ? (
+                      <div className="bg-gradient-to-br from-surface-container-low to-surface-container-lowest p-3 rounded-lg border border-outline-variant/10">
+                        <div className="flex justify-between items-center mb-3">
+                          <p className="text-[8px] font-bold text-outline-variant uppercase tracking-widest">Skor Kandidat</p>
+                          <span className={`text-2xl font-black ${getScoreColor(selectedApplicant.score).text} score-pop`}>
+                            {selectedApplicant.score}<span className="text-sm">%</span>
+                          </span>
+                        </div>
+                        <div className="space-y-2.5">
+                          {[
+                            { label: 'Education', val: selectedApplicant.metadata?.score_breakdown?.education || 0, gradient: 'from-violet-500 to-purple-600' },
+                            { label: 'Experience', val: selectedApplicant.metadata?.score_breakdown?.experience || 0, gradient: 'from-emerald-500 to-teal-600' },
+                            { label: 'Documents', val: selectedApplicant.metadata?.score_breakdown?.document_completeness || 0, gradient: 'from-blue-500 to-indigo-600' },
+                            { label: 'Cert. & Portfolio', val: selectedApplicant.metadata?.score_breakdown?.certificate_portfolio || 0, gradient: 'from-amber-500 to-orange-600' },
+                          ].map((s, i) => (
+                            <div key={i}>
+                              <div className="flex justify-between text-[9px] font-bold mb-1">
+                                <span className="text-on-surface-variant uppercase tracking-wide">{s.label}</span>
+                                <span className="text-on-surface font-black">{s.val}<span className="text-outline-variant/50 font-medium"> PTS</span></span>
+                              </div>
+                              <div className="h-2 w-full bg-surface-container-high/80 rounded-full overflow-hidden">
+                                <div 
+                                  className={`bg-gradient-to-r ${s.gradient} h-full rounded-full transition-all ease-out ${barAnimation ? 'bar-animate' : ''}`}
+                                  style={{ width: barAnimation ? `${Math.min(s.val, 100)}%` : '0%' }}
+                                ></div>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="p-3 bg-slate-50 border border-slate-200/50 rounded-lg text-center">
+                        <span className="material-symbols-outlined text-slate-400 text-lg mb-1 block">leaderboard_off</span>
+                        <p className="text-[10px] text-slate-500 font-semibold">Skor dinonaktifkan untuk pelamar ini</p>
+                      </div>
+                    )}
+                  </div>
 
                   {/* Documents & Photos Section */}
                   <div>
@@ -801,13 +1003,16 @@ function PelamarContent() {
                         { key: 'photo_self', label: 'Foto Diri', icon: 'person', isImage: true },
                         { key: 'document_cv', label: 'CV', icon: 'description', isImage: false },
                         { key: 'document_ijazah', label: 'Ijazah', icon: 'school', isImage: false },
-                        { key: 'document_sertifikat', label: 'Sertifikat', icon: 'workspace_premium', isImage: false },
+                        { key: 'document_transcript', label: 'Transkrip', icon: 'receipt_long', isImage: false },
+                        { key: 'document_portfolio', label: 'Portfolio', icon: 'folder_special', isImage: false },
                       ].map((doc) => {
                         const fileValue = (selectedApplicant as any)[doc.key];
                         const hasFile = !!fileValue;
                         const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:7100';
-                        const storageUrl = `${apiUrl}/storage/${fileValue}`;
-                        const downloadUrl = `${apiUrl}/api/applicants/${selectedApplicant.id}/documents/${doc.key}`;
+                        let storageUrl = `${apiUrl}/storage/${fileValue}`;
+                        if (doc.key === 'photo_ktp' && ktpUrl) {
+                          storageUrl = ktpUrl;
+                        }
                         
                         return (
                           <div
@@ -832,10 +1037,17 @@ function PelamarContent() {
                                   </button>
                                 ) : null}
                                 <a
-                                  href={downloadUrl}
+                                  href={doc.key === 'photo_ktp' ? (ktpUrl || undefined) : storageUrl}
                                   target="_blank"
                                   rel="noopener noreferrer"
-                                  onClick={(e) => e.stopPropagation()}
+                                  onClick={(e) => {
+                                    if (doc.key === 'photo_ktp' && !ktpUrl) {
+                                      e.preventDefault();
+                                      alert('Foto KTP sedang diproses, mohon tunggu...');
+                                    } else {
+                                      e.stopPropagation();
+                                    }
+                                  }}
                                   className="w-5 h-5 rounded flex items-center justify-center hover:bg-primary/10 text-primary/50 hover:text-primary"
                                   title="Download"
                                 >
@@ -847,6 +1059,45 @@ function PelamarContent() {
                           </div>
                         );
                       })}
+
+                      {/* Sertifikat — rendered separately because it's an array of multiple files */}
+                      {(() => {
+                        const certs = selectedApplicant.document_sertifikat;
+                        const hasCerts = Array.isArray(certs) && certs.length > 0;
+                        const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:7100';
+
+                        if (hasCerts) {
+                          return certs.map((certPath: string, idx: number) => (
+                            <div
+                              key={`cert-${idx}`}
+                              className="flex items-center gap-2 px-2.5 py-2 rounded-lg border transition-all bg-surface-container-low/50 border-outline-variant/8 hover:border-primary/20 cursor-pointer group"
+                            >
+                              <span className="material-symbols-outlined text-[14px] text-primary/60">workspace_premium</span>
+                              <span className="text-[9px] font-semibold text-on-surface-variant flex-1 truncate">Sertifikat {idx + 1}</span>
+                              <div className="flex gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
+                                <a
+                                  href={`${apiUrl}/storage/${certPath}`}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  onClick={(e) => e.stopPropagation()}
+                                  className="w-5 h-5 rounded flex items-center justify-center hover:bg-primary/10 text-primary/50 hover:text-primary"
+                                  title={`Download Sertifikat ${idx + 1}`}
+                                >
+                                  <span className="material-symbols-outlined text-[11px]">download</span>
+                                </a>
+                              </div>
+                            </div>
+                          ));
+                        }
+
+                        return (
+                          <div className="flex items-center gap-2 px-2.5 py-2 rounded-lg border transition-all bg-surface-container-low/20 border-outline-variant/5 opacity-40">
+                            <span className="material-symbols-outlined text-[14px] text-outline-variant/30">workspace_premium</span>
+                            <span className="text-[9px] font-semibold text-on-surface-variant flex-1 truncate">Sertifikat</span>
+                            <span className="text-[7px] text-outline-variant/40 font-medium">—</span>
+                          </div>
+                        );
+                      })()}
                     </div>
                   </div>
 
@@ -860,7 +1111,7 @@ function PelamarContent() {
                       {[
                         { label: 'Interview', value: 'interviewing', icon: 'groups', bg: 'bg-blue-50 hover:bg-blue-100', text: 'text-blue-700', border: 'border-blue-200', confirmMsg: '' },
                         { label: 'Diterima', value: 'qualified', icon: 'check_circle', bg: 'bg-emerald-50 hover:bg-emerald-100', text: 'text-emerald-700', border: 'border-emerald-200', confirmMsg: '' },
-                        { label: 'Tolak', value: 'rejected', icon: 'cancel', bg: 'bg-red-50 hover:bg-red-100', text: 'text-red-600', border: 'border-red-200', confirmMsg: `Yakin ingin menolak ${selectedApplicant.name}?` },
+                        { label: 'Tolak', value: 'rejected', icon: 'cancel', bg: 'bg-red-50 hover:bg-red-100', text: 'text-red-600', border: 'border-red-200', confirmMsg: `Yakin ingin menolak ${selectedApplicant.name}? PERINGATAN: Dokumen KTP akan dihapus secara permanen dari sistem.` },
                       ].map((action) => (
                         <button
                           key={action.value}
@@ -887,6 +1138,15 @@ function PelamarContent() {
                                   const phone = selectedApplicant.phone.replace(/\D/g, '').replace(/^0/, '62');
                                   const msg = encodeURIComponent(
                                     `Halo ${selectedApplicant.name},\n\nTerima kasih telah melamar posisi *${selectedApplicant.campaign?.title || 'di perusahaan kami'}*.\n\nKami ingin mengundang Anda untuk sesi interview. Mohon konfirmasi ketersediaan waktu Anda.\n\nTerima kasih,\nHR Team - HBM`
+                                  );
+                                  window.open(`https://wa.me/${phone}?text=${msg}`, '_blank');
+                                }
+
+                                // Rejected → open WhatsApp
+                                if (action.value === 'rejected' && selectedApplicant.phone) {
+                                  const phone = selectedApplicant.phone.replace(/\D/g, '').replace(/^0/, '62');
+                                  const msg = encodeURIComponent(
+                                    `Halo ${selectedApplicant.name},\n\nTerima kasih telah melamar posisi *${selectedApplicant.campaign?.title || 'di perusahaan kami'}*.\n\nMaaf, kami lanjut dengan kandidat lain. Semoga sukses untuk karir Anda ke depannya.\n\nTerima kasih,\nHR Team - HBM`
                                   );
                                   window.open(`https://wa.me/${phone}?text=${msg}`, '_blank');
                                 }
@@ -1005,7 +1265,7 @@ function PelamarContent() {
         /* Full-page Detail View */
         <div className="fixed inset-0 z-[100] bg-white overflow-y-auto animate-in slide-in-from-bottom duration-500 print:static print:inset-auto print:overflow-visible">
           <div className="max-w-4xl mx-auto py-12 px-8 print:py-6 print:px-0 print:max-w-none">
-            {selectedApplicant && (
+            {selectedApplicant ? (
               <>
                 {/* Fixed Control Bar */}
                 <div className="flex flex-col sm:flex-row justify-between items-center gap-4 mb-8 sm:mb-12 print:hidden bg-gradient-to-r from-slate-50 to-slate-100/50 p-4 sm:p-5 rounded-2xl border border-slate-200/50">
@@ -1020,13 +1280,33 @@ function PelamarContent() {
                 {/* Header Information */}
                 <div className="flex flex-col sm:flex-row justify-between items-center sm:items-start border-b-2 border-slate-200 pb-10 mb-12 print:pb-6 print:mb-6 gap-6 sm:gap-0">
                   <div className="flex flex-col sm:flex-row gap-6 sm:gap-8 items-center sm:items-center">
-                    <div className="w-24 h-24 sm:w-28 sm:h-28 print:w-20 print:h-20 bg-gradient-to-br from-slate-100 to-slate-50 rounded-2xl overflow-hidden border-2 border-slate-200 shadow-lg shrink-0">
-                      {selectedApplicant.photo_self ? (
-                        <img src={`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:7100'}/storage/${selectedApplicant.photo_self}`} className="w-full h-full object-cover" />
-                      ) : (
-                        <div className="w-full h-full flex items-center justify-center text-4xl font-black text-slate-300">{getInitials(selectedApplicant.name)}</div>
-                      )}
-                    </div>
+                    {selectedApplicant.photo_self ? (
+                      <div 
+                        className="w-24 h-24 sm:w-28 sm:h-28 print:w-20 print:h-20 bg-slate-950 rounded-2xl overflow-hidden border-2 border-slate-200 shadow-lg shrink-0 cursor-zoom-in relative group transition-all hover:border-primary/40"
+                        onClick={() => setLightboxImage(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:7100'}/storage/${selectedApplicant.photo_self}`)}
+                      >
+                        {/* Blurred background image to fill sidebars */}
+                        <img 
+                          src={`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:7100'}/storage/${selectedApplicant.photo_self}`} 
+                          className="absolute inset-0 w-full h-full object-cover blur-md opacity-30 scale-110 pointer-events-none"
+                          alt=""
+                        />
+                        {/* Main uncropped photo */}
+                        <img 
+                          src={`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:7100'}/storage/${selectedApplicant.photo_self}`} 
+                          className="relative w-full h-full object-contain z-10 transition-transform duration-300 group-hover:scale-105" 
+                          alt="Foto Pelamar"
+                        />
+                        {/* Zoom overlay */}
+                        <div className="absolute inset-0 bg-black/30 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white z-20 print:hidden">
+                          <span className="material-symbols-outlined text-xl">zoom_in</span>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="w-24 h-24 sm:w-28 sm:h-28 print:w-20 print:h-20 bg-gradient-to-br from-slate-100 to-slate-50 rounded-2xl overflow-hidden border-2 border-slate-200 shadow-lg shrink-0 flex items-center justify-center text-4xl font-black text-slate-300">
+                        {getInitials(selectedApplicant.name)}
+                      </div>
+                    )}
                     <div className="text-center sm:text-left">
                       <h1 className="text-xl sm:text-2xl print:text-xl font-black tracking-tight text-slate-900 mb-1.5 print:mb-1">{selectedApplicant.name.toUpperCase()}</h1>
                       <p className="text-[10px] font-black text-primary uppercase tracking-[0.15em]">{selectedApplicant.campaign?.title || 'GENERAL APPLICANT'}</p>
@@ -1042,18 +1322,36 @@ function PelamarContent() {
                       </div>
                     </div>
                   </div>
-                  {selectedApplicant.campaign?.is_scoring_enabled !== false ? (
-                    <div className={`p-4 rounded-2xl text-center min-w-[100px] sm:min-w-[120px] print:min-w-[100px] border-2 ${getScoreColor(selectedApplicant.score).bg} ${getScoreColor(selectedApplicant.score).border} shrink-0`}>
-                      <p className="text-[8px] font-black text-slate-400 uppercase tracking-widest mb-1 print:mb-0.5">TOTAL SCORE</p>
-                      <p className={`text-3xl sm:text-4xl print:text-3xl font-black ${getScoreColor(selectedApplicant.score).text}`}>{selectedApplicant.score}</p>
-                      <p className="text-[9px] font-bold text-slate-400 mt-1">/ 100</p>
+                  <div className="flex flex-col items-center gap-2 shrink-0">
+                    {selectedApplicant.is_scoring_enabled !== false ? (
+                      <div className={`p-4 rounded-2xl text-center min-w-[100px] sm:min-w-[120px] print:min-w-[100px] border-2 ${getScoreColor(selectedApplicant.score).bg} ${getScoreColor(selectedApplicant.score).border}`}>
+                        <p className="text-[8px] font-black text-slate-400 uppercase tracking-widest mb-1 print:mb-0.5">TOTAL SCORE</p>
+                        <p className={`text-3xl sm:text-4xl print:text-3xl font-black ${getScoreColor(selectedApplicant.score).text}`}>{selectedApplicant.score}</p>
+                        <p className="text-[9px] font-bold text-slate-400 mt-1">/ 100</p>
+                      </div>
+                    ) : (
+                      <div className="p-4 rounded-2xl text-center min-w-[100px] sm:min-w-[120px] print:hidden border border-dashed border-slate-200 bg-slate-50 flex flex-col items-center justify-center opacity-60">
+                        <span className="material-symbols-outlined text-slate-400 text-lg">leaderboard_off</span>
+                        <p className="text-[7px] font-black text-slate-400 uppercase tracking-widest mt-1">SCORING OFF</p>
+                      </div>
+                    )}
+                    <div className="flex items-center gap-1.5 mt-1 print:hidden select-none">
+                      <span className="text-[8px] font-bold text-slate-400 uppercase tracking-wider">Scoring</span>
+                      <button
+                        disabled={scoringUpdating}
+                        onClick={() => handleToggleScoring(selectedApplicant.id, !selectedApplicant.is_scoring_enabled)}
+                        className={`relative inline-flex h-4 w-7 shrink-0 cursor-pointer rounded-full border border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
+                          selectedApplicant.is_scoring_enabled !== false ? 'bg-primary' : 'bg-slate-300'
+                        }`}
+                      >
+                        <span
+                          className={`pointer-events-none inline-block h-3 w-3 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                            selectedApplicant.is_scoring_enabled !== false ? 'translate-x-3' : 'translate-x-0'
+                          }`}
+                        />
+                      </button>
                     </div>
-                  ) : (
-                    <div className="p-4 rounded-2xl text-center min-w-[100px] sm:min-w-[120px] print:min-w-[100px] border-2 border-slate-100 shrink-0 bg-slate-50 flex flex-col items-center justify-center opacity-60">
-                      <span className="material-symbols-outlined text-slate-400">info</span>
-                      <p className="text-[8px] font-black text-slate-400 uppercase tracking-widest mt-1">NO SCORING</p>
-                    </div>
-                  )}
+                  </div>
                 </div>
 
                 {/* Body Content */}
@@ -1069,15 +1367,31 @@ function PelamarContent() {
                           { icon: 'cake', l: 'Tempat, Tgl Lahir', v: `${selectedApplicant.birth_place || '-'}, ${formatDate(selectedApplicant.birth_date)}` },
                           { icon: 'location_on', l: 'Alamat Domisili', v: selectedApplicant.address || '-' },
                           { icon: 'school', l: 'Pendidikan', v: (selectedApplicant.education || '-').toUpperCase() },
-                          { icon: 'work_history', l: 'Pengalaman', v: `${selectedApplicant.experience_years || 0} Tahun` },
+                          { 
+                            icon: 'work_history', 
+                            l: 'Pengalaman', 
+                            v: (() => {
+                              const exp = selectedApplicant.experience_years || selectedApplicant.metadata?.experience_years || '0';
+                              return exp === 'fresh-graduate' || exp === '0' ? 'Fresh Graduate' : `${exp} Tahun`;
+                            })() 
+                          },
                           { icon: 'badge', l: 'Posisi Terakhir', v: selectedApplicant.current_job_title || '-' },
                           { icon: 'verified', l: 'Status', v: selectedApplicant.status || '-' },
+                          { icon: 'wc', l: 'Gender', v: selectedApplicant.gender === 'male' ? 'Laki-laki' : selectedApplicant.gender === 'female' ? 'Perempuan' : '-' },
+                          ...(selectedApplicant.portfolio_url ? [{ icon: 'link', l: 'Portfolio URL', v: selectedApplicant.portfolio_url, isLink: true }] : []),
+                          ...(selectedApplicant.github_url ? [{ icon: 'code', l: 'GitHub URL', v: selectedApplicant.github_url, isLink: true }] : []),
                         ].map((item, i) => (
                           <div key={i} className="break-inside-avoid-page flex items-start gap-2">
                             <span className="material-symbols-outlined text-[14px] text-slate-300 mt-0.5 shrink-0">{item.icon}</span>
-                            <div>
+                            <div className="min-w-0 flex-1">
                               <p className="text-[8px] font-bold text-slate-400 uppercase mb-0.5 tracking-wider">{item.l}</p>
-                              <p className="text-xs font-semibold text-slate-800">{item.v}</p>
+                              {(item as any).isLink ? (
+                                <a href={item.v} target="_blank" rel="noreferrer" className="text-xs font-semibold text-primary hover:underline truncate block" title={item.v}>
+                                  {item.v}
+                                </a>
+                              ) : (
+                                <p className="text-xs font-semibold text-slate-800 break-words">{item.v}</p>
+                              )}
                             </div>
                           </div>
                         ))}
@@ -1086,31 +1400,37 @@ function PelamarContent() {
 
 
 
-                    {selectedApplicant.campaign?.is_scoring_enabled !== false && (
-                      <section>
-                        <h2 className="text-[10px] font-black uppercase tracking-[0.15em] text-slate-400 border-b border-slate-100 pb-2 mb-4 flex items-center gap-2">
-                          <span className="material-symbols-outlined text-[14px]">analytics</span>
-                          Competency Analysis
-                        </h2>
+                    <section className={selectedApplicant.is_scoring_enabled === false ? "print:hidden" : ""}>
+                      <h2 className="text-[10px] font-black uppercase tracking-[0.15em] text-slate-400 border-b border-slate-100 pb-2 mb-4 flex items-center gap-2">
+                        <span className="material-symbols-outlined text-[14px]">analytics</span>
+                        Competency Analysis
+                      </h2>
+                      {selectedApplicant.is_scoring_enabled !== false ? (
                         <div className="grid grid-cols-2 gap-6">
                           {[
-                            { label: 'Technical', val: selectedApplicant.metadata?.score_breakdown?.dynamic_questions || 0, max: 60, gradient: 'from-blue-500 to-indigo-600' },
-                            { label: 'Experience', val: selectedApplicant.metadata?.score_breakdown?.experience || 0, max: 25, gradient: 'from-emerald-500 to-teal-600' },
-                            { label: 'Education', val: selectedApplicant.metadata?.score_breakdown?.education || 0, max: 15, gradient: 'from-violet-500 to-purple-600' },
+                            { label: 'Education', val: selectedApplicant.metadata?.score_breakdown?.education || 0, gradient: 'from-violet-500 to-purple-600' },
+                            { label: 'Experience', val: selectedApplicant.metadata?.score_breakdown?.experience || 0, gradient: 'from-emerald-500 to-teal-600' },
+                            { label: 'Documents', val: selectedApplicant.metadata?.score_breakdown?.document_completeness || 0, gradient: 'from-blue-500 to-indigo-600' },
+                            { label: 'Cert. & Portfolio', val: selectedApplicant.metadata?.score_breakdown?.certificate_portfolio || 0, gradient: 'from-amber-500 to-orange-600' },
                           ].map((s, i) => (
                             <div key={i} className="bg-white p-3 rounded-xl border border-slate-100">
                               <div className="flex justify-between text-[9px] font-black mb-1.5 uppercase">
                                 <span className="text-slate-500">{s.label}</span>
-                                <span className="text-slate-800">{s.val}/{s.max}</span>
+                                <span className="text-slate-800">{s.val} PTS</span>
                               </div>
                               <div className="h-2 w-full bg-slate-100 rounded-full overflow-hidden mt-2">
-                                <div className={`bg-gradient-to-r ${s.gradient} h-full rounded-full`} style={{ width: `${Math.min((s.val / s.max) * 100, 100)}%` }}></div>
+                                <div className={`bg-gradient-to-r ${s.gradient} h-full rounded-full`} style={{ width: `${Math.min(s.val, 100)}%` }}></div>
                               </div>
                             </div>
                           ))}
                         </div>
-                      </section>
-                    )}
+                      ) : (
+                        <div className="p-6 bg-slate-50 border border-slate-100 rounded-xl text-center">
+                          <span className="material-symbols-outlined text-slate-400 text-2xl mb-1.5 block">leaderboard_off</span>
+                          <p className="text-xs text-slate-500 font-semibold">Skor kalkulasi kompetensi dinonaktifkan untuk pelamar ini</p>
+                        </div>
+                      )}
+                    </section>
                   </div>
 
                   <div className="lg:col-span-1 space-y-10 print:space-y-6">
@@ -1122,8 +1442,23 @@ function PelamarContent() {
                       
                       <div className="space-y-4 print:hidden">
                         {selectedApplicant.photo_ktp && (
-                          <div className="aspect-video bg-slate-100 rounded-xl overflow-hidden border border-slate-200 cursor-pointer hover:shadow-lg transition-all" onClick={() => setLightboxImage(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:7100'}/storage/${selectedApplicant.photo_ktp}`)}>
-                            <img src={`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:7100'}/storage/${selectedApplicant.photo_ktp}`} className="w-full h-full object-cover grayscale hover:grayscale-0 transition-all" />
+                          <div 
+                            className="aspect-video bg-slate-100 rounded-xl overflow-hidden border border-slate-200 cursor-pointer hover:shadow-lg transition-all flex items-center justify-center relative group" 
+                            onClick={() => { if (ktpUrl) setLightboxImage(ktpUrl); }}
+                          >
+                            {ktpUrl ? (
+                              <>
+                                <img src={ktpUrl} className="w-full h-full object-cover grayscale hover:grayscale-0 transition-all duration-300" alt="KTP" />
+                                <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white">
+                                  <span className="material-symbols-outlined text-2xl">zoom_in</span>
+                                </div>
+                              </>
+                            ) : (
+                              <div className="flex flex-col items-center gap-2 text-slate-400">
+                                <div className="w-6 h-6 border-2 border-slate-300 border-t-primary rounded-full animate-spin"></div>
+                                <span className="text-[10px] font-bold">Memuat KTP...</span>
+                              </div>
+                            )}
                           </div>
                         )}
                         <p className="text-[10px] font-bold text-center text-slate-400">DOKUMEN KTP TERAMPIR</p>
@@ -1191,6 +1526,14 @@ function PelamarContent() {
                 </div>
                 
               </>
+            ) : (
+              <div className="flex flex-col items-center justify-center min-h-[50vh] gap-4">
+                <div className="w-12 h-12 rounded-full border-4 border-slate-100 border-t-primary animate-spin"></div>
+                <div className="flex flex-col items-center gap-1 text-center">
+                  <p className="text-sm font-bold text-slate-800 animate-pulse">Memuat Profil Kandidat</p>
+                  <p className="text-[11px] font-semibold text-slate-400">Sedang mengambil data terbaru dari server...</p>
+                </div>
+              </div>
             )}
           </div>
         </div>
@@ -1275,7 +1618,15 @@ function PelamarContent() {
                 </div>
                 <h4 className="font-bold text-slate-800 mb-3 text-sm leading-relaxed">{node.question?.question}</h4>
                 <div className="bg-white p-4 rounded-xl border border-slate-100/80 text-sm leading-relaxed text-slate-700">
-                  {node.answer || <span className="italic text-slate-400">Tidak ada jawaban.</span>}
+                  {node.answer ? (
+                    node.question?.type === 'textarea' ? (
+                      <div className="prose prose-sm max-w-none prose-p:my-1 prose-li:my-0" dangerouslySetInnerHTML={{ __html: node.answer }} />
+                    ) : (
+                      node.answer
+                    )
+                  ) : (
+                    <span className="italic text-slate-400">Tidak ada jawaban.</span>
+                  )}
                 </div>
                 {node.score > 0 && (
                   <div className="mt-2 flex items-center gap-1.5">

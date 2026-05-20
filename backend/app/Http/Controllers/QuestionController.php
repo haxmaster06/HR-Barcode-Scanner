@@ -16,7 +16,7 @@ class QuestionController extends Controller
         $campaign = Campaign::findOrFail($campaignId);
         return response()->json([
             'status' => 'success',
-            'data' => $campaign->questions
+            'data' => $campaign->questions()->orderBy('sort_order')->get()
         ]);
     }
 
@@ -116,6 +116,29 @@ class QuestionController extends Controller
         return response()->json([
             'status' => 'success',
             'message' => 'Pertanyaan berhasil dihapus'
+        ]);
+    }
+
+    /**
+     * Reorder questions.
+     */
+    public function reorder(Request $request, $campaignId)
+    {
+        $validated = $request->validate([
+            'orders' => 'required|array',
+            'orders.*.id' => 'required|integer|exists:questions,id',
+            'orders.*.sort_order' => 'required|integer',
+        ]);
+
+        $campaign = Campaign::findOrFail($campaignId);
+
+        foreach ($validated['orders'] as $order) {
+            $campaign->questions()->where('id', $order['id'])->update(['sort_order' => $order['sort_order']]);
+        }
+
+        return response()->json([
+            'status' => 'success',
+            'message' => 'Urutan pertanyaan berhasil diperbarui'
         ]);
     }
 }

@@ -1,6 +1,23 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
+import {
+  DndContext,
+  closestCenter,
+  KeyboardSensor,
+  PointerSensor,
+  useSensor,
+  useSensors,
+  DragEndEvent,
+} from '@dnd-kit/core';
+import {
+  arrayMove,
+  SortableContext,
+  sortableKeyboardCoordinates,
+  useSortable,
+  verticalListSortingStrategy,
+} from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
 
 const API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:7100';
 
@@ -28,6 +45,109 @@ type TemplateSummary = {
   description: string | null;
   items_count: number;
 };
+
+// === Sortable Question Item (DnD) ===
+function SortableQuestionItem({ question: q, index: idx, resourceScoringEnabled, onDelete }: {
+  question: Question;
+  index: number;
+  resourceScoringEnabled: boolean;
+  onDelete: (id: number) => void;
+}) {
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id: String(q.id) });
+
+  const style = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+    opacity: isDragging ? 0.5 : 1,
+    zIndex: isDragging ? 50 : undefined,
+  };
+
+  const hasParent = !!q.parent_id;
+
+  return (
+    <div
+      ref={setNodeRef}
+      style={style}
+      className={`relative group bg-surface-container-lowest border border-outline-variant/40 p-4 rounded-xl flex items-center gap-3 hover:border-primary/40 hover:shadow-sm transition-all ${hasParent ? 'ml-8 border-l-3 border-l-primary/30' : ''} ${isDragging ? 'shadow-xl ring-2 ring-primary/30' : ''}`}
+    >
+      {hasParent && (
+        <div className="absolute top-1/2 -left-5 -translate-y-1/2 w-5 h-[2px] bg-primary/20"></div>
+      )}
+
+      {/* Drag Handle */}
+      <button
+        {...attributes}
+        {...listeners}
+        className="cursor-grab active:cursor-grabbing w-7 h-9 flex items-center justify-center text-outline-variant hover:text-primary transition-colors shrink-0 rounded-lg hover:bg-primary/5 touch-none"
+        title="Seret untuk mengubah urutan"
+      >
+        <span className="material-symbols-outlined text-lg">drag_indicator</span>
+      </button>
+
+      {/* Number Badge */}
+      <div className="bg-surface-container rounded-xl w-9 h-9 flex items-center justify-center shrink-0 text-xs font-black text-primary border border-primary/5">
+        {idx + 1}
+      </div>
+
+      {/* Content */}
+      <div className="flex-1 min-w-0">
+        <div className="flex items-center gap-1.5 mb-0.5">
+          <span className="bg-secondary-container text-on-secondary-container text-[8px] px-1.5 py-0.5 rounded uppercase font-black tracking-wider border border-outline-variant/20">
+            {q.type.replace('_', ' ')}
+          </span>
+          {hasParent && (
+            <span className="bg-tertiary-container text-on-tertiary-container text-[8px] px-1.5 py-0.5 rounded uppercase font-black tracking-wider flex items-center gap-0.5">
+              <span className="material-symbols-outlined text-[9px]">subdirectory_arrow_right</span>
+              Sub
+            </span>
+          )}
+        </div>
+        <p className="font-bold text-on-surface text-sm tracking-tight mb-1">{q.question}</p>
+        {q.media_path && (
+          <div className="flex items-center gap-1.5 text-[9px] font-bold text-primary uppercase tracking-widest bg-primary/5 px-2 py-0.5 rounded-md inline-flex border border-primary/20 mb-1">
+            <span className="material-symbols-outlined text-[10px]">image</span> Gambar Tersisip
+          </div>
+        )}
+        {hasParent && (
+          <p className="text-[9px] text-primary font-medium mt-0.5 italic">Tampil jika Induk = &quot;{q.logic_rules?.trigger_value}&quot;</p>
+        )}
+      </div>
+
+      {/* Meta & Delete */}
+      <div className="flex items-center gap-3 shrink-0">
+        {resourceScoringEnabled && (
+          <div className="flex flex-col items-end mr-2">
+            {q.is_scored ? (
+              <span className="inline-flex items-center gap-1 text-[10px] bg-emerald-50 text-emerald-600 px-2 py-0.5 rounded font-black border border-emerald-200">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Scored
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1 text-[10px] bg-slate-100 text-slate-500 px-2 py-0.5 rounded font-black border border-slate-200">
+                <span className="w-1.5 h-1.5 rounded-full bg-slate-400"></span> No Score
+              </span>
+            )}
+          </div>
+        )}
+        {q.scoring_rules && Object.keys(q.scoring_rules).length > 0 && q.is_scored && (
+          <div className="text-right hidden sm:flex flex-col items-end">
+            <span className="text-[8px] font-bold text-outline uppercase tracking-tight">Weighted</span>
+            <span className="text-xs font-black text-primary">{Object.keys(q.scoring_rules).length} Rules</span>
+          </div>
+        )}
+        <button onClick={() => q.id && onDelete(q.id)} className="opacity-0 group-hover:opacity-100 w-8 h-8 flex items-center justify-center text-error hover:bg-error/10 rounded-lg transition-all">
+          <span className="material-symbols-outlined text-lg">delete</span>
+        </button>
+      </div>
+    </div>
+  );
+}
 
 export default function QuestionBuilder({ resourceId, resourceType = 'campaign', resourceScoringEnabled = true }: { resourceId: number, resourceType?: 'campaign' | 'template', resourceScoringEnabled?: boolean }) {
   const [questions, setQuestions] = useState<Question[]>([]);
@@ -185,12 +305,28 @@ export default function QuestionBuilder({ resourceId, resourceType = 'campaign',
   const handleSaveQuestion = async () => {
     if (!newQuestion.question) return alert("Pertanyaan wajib diisi!");
     
+    const payload: any = { ...newQuestion };
+    
+    if (['multiple_choice', 'dropdown', 'checkbox'].includes(newQuestion.type)) {
+      if (tempOption.trim() !== '') {
+        const optionText = tempOption.trim();
+        payload.options = [...(payload.options || []), optionText];
+        if (resourceScoringEnabled && payload.is_scored) {
+           payload.scoring_rules = { ...(payload.scoring_rules || {}), [optionText]: tempScore };
+        }
+        // Also update the state for consistency just in case
+        setTempOption('');
+      }
+      
+      if (!payload.options || payload.options.length === 0) {
+        return alert("Tipe pertanyaan ini membutuhkan minimal 1 opsi jawaban! Ketik opsi dan klik tombol '+' (atau tekan Enter).");
+      }
+    }
+    
     try {
       const url = resourceType === 'template'
         ? `${API}/api/questionnaire-templates/${resourceId}/items`
         : `${API}/api/campaigns/${resourceId}/questions`;
-
-      const payload: any = { ...newQuestion };
       if (resourceType === 'template' && payload.parent_id !== undefined) {
         payload.parent_item_id = payload.parent_id;
         delete payload.parent_id;
@@ -279,6 +415,44 @@ export default function QuestionBuilder({ resourceId, resourceType = 'campaign',
        console.error("Gagal menghapus:", e);
     }
   };
+
+  // === DnD Sensors ===
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
+  );
+
+  const handleDragEnd = useCallback(async (event: DragEndEvent) => {
+    const { active, over } = event;
+    if (!over || active.id === over.id) return;
+
+    const oldIndex = questions.findIndex(q => String(q.id) === String(active.id));
+    const newIndex = questions.findIndex(q => String(q.id) === String(over.id));
+    if (oldIndex === -1 || newIndex === -1) return;
+
+    const reordered = arrayMove(questions, oldIndex, newIndex);
+    setQuestions(reordered);
+
+    // Persist order to backend
+    try {
+      const orders = reordered.map((q, idx) => ({ id: q.id!, sort_order: idx }));
+      const url = resourceType === 'template'
+        ? `${API}/api/questionnaire-templates/${resourceId}/items/reorder`
+        : `${API}/api/campaigns/${resourceId}/questions/reorder`;
+      const token = localStorage.getItem('admin_token') || localStorage.getItem('token') || '';
+      await fetch(url, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({ orders })
+      });
+    } catch (e) {
+      console.error('Failed to persist reorder:', e);
+    }
+  }, [questions, resourceId, resourceType]);
 
   if (loading) return (
     <div className="space-y-3">
@@ -568,76 +742,21 @@ export default function QuestionBuilder({ resourceId, resourceType = 'campaign',
             <p className="text-on-surface-variant text-xs mt-1">Gunakan logika bercabang untuk menyaring kandidat terbaik.</p>
           </div>
         ) : (
-          <div className="grid gap-2">
-            {questions.map((q, idx) => {
-              const hasParent = !!q.parent_id;
-              return (
-                <div 
-                  key={q.id} 
-                  className={`relative group bg-surface-container-lowest border border-outline-variant/40 p-4 rounded-xl flex items-center gap-3 hover:border-primary/40 hover:shadow-sm transition-all ${hasParent ? 'ml-8 border-l-3 border-l-primary/30' : ''}`}
-                >
-                  {hasParent && (
-                    <div className="absolute top-1/2 -left-5 -translate-y-1/2 w-5 h-[2px] bg-primary/20"></div>
-                  )}
-                  
-                  {/* Number Badge */}
-                  <div className="bg-surface-container rounded-xl w-9 h-9 flex items-center justify-center shrink-0 text-xs font-black text-primary border border-primary/5">
-                    {idx + 1}
-                  </div>
-                  
-                  {/* Content */}
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-1.5 mb-0.5">
-                      <span className="bg-secondary-container text-on-secondary-container text-[8px] px-1.5 py-0.5 rounded uppercase font-black tracking-wider border border-outline-variant/20">
-                        {q.type.replace('_', ' ')}
-                      </span>
-                      {hasParent && (
-                        <span className="bg-tertiary-container text-on-tertiary-container text-[8px] px-1.5 py-0.5 rounded uppercase font-black tracking-wider flex items-center gap-0.5">
-                          <span className="material-symbols-outlined text-[9px]">subdirectory_arrow_right</span>
-                          Sub
-                        </span>
-                      )}
-                    </div>
-                    <p className="font-bold text-on-surface text-sm tracking-tight mb-1">{q.question}</p>
-                    {q.media_path && (
-                      <div className="flex items-center gap-1.5 text-[9px] font-bold text-primary uppercase tracking-widest bg-primary/5 px-2 py-0.5 rounded-md inline-flex border border-primary/20 mb-1">
-                        <span className="material-symbols-outlined text-[10px]">image</span> Gambar Tersisip
-                      </div>
-                    )}
-                    {hasParent && (
-                      <p className="text-[9px] text-primary font-medium mt-0.5 italic">Tampil jika Induk = &quot;{q.logic_rules?.trigger_value}&quot;</p>
-                    )}
-                  </div>
-                  
-                  {/* Meta & Delete */}
-                  <div className="flex items-center gap-3 shrink-0">
-                    {resourceScoringEnabled && (
-                      <div className="flex flex-col items-end mr-2">
-                        {q.is_scored ? (
-                          <span className="inline-flex items-center gap-1 text-[10px] bg-emerald-50 text-emerald-600 px-2 py-0.5 rounded font-black border border-emerald-200">
-                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Scored
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 text-[10px] bg-slate-100 text-slate-500 px-2 py-0.5 rounded font-black border border-slate-200">
-                            <span className="w-1.5 h-1.5 rounded-full bg-slate-400"></span> No Score
-                          </span>
-                        )}
-                      </div>
-                    )}
-                    {q.scoring_rules && Object.keys(q.scoring_rules).length > 0 && q.is_scored && (
-                       <div className="text-right hidden sm:flex flex-col items-end">
-                         <span className="text-[8px] font-bold text-outline uppercase tracking-tight">Weighted</span>
-                         <span className="text-xs font-black text-primary">{Object.keys(q.scoring_rules).length} Rules</span>
-                       </div>
-                    )}
-                    <button onClick={() => q.id && handleDelete(q.id)} className="opacity-0 group-hover:opacity-100 w-8 h-8 flex items-center justify-center text-error hover:bg-error/10 rounded-lg transition-all">
-                      <span className="material-symbols-outlined text-lg">delete</span>
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+          <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+            <SortableContext items={questions.map(q => String(q.id))} strategy={verticalListSortingStrategy}>
+              <div className="grid gap-2">
+                {questions.map((q, idx) => (
+                  <SortableQuestionItem
+                    key={q.id}
+                    question={q}
+                    index={idx}
+                    resourceScoringEnabled={resourceScoringEnabled}
+                    onDelete={handleDelete}
+                  />
+                ))}
+              </div>
+            </SortableContext>
+          </DndContext>
         )}
       </div>
 

@@ -61,9 +61,12 @@ function CampaignList() {
 
   // Handle ?create=true query param
   const searchParams = useSearchParams();
+  
   useEffect(() => {
     if (searchParams.get('create') === 'true') {
       setIsCreateModalOpen(true);
+      // Remove query param natively to guarantee URL update and prevent auto-open on refresh
+      window.history.replaceState(null, '', window.location.pathname);
     }
   }, [searchParams]);
 

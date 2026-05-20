@@ -42,6 +42,43 @@ export default function Step1({ formData, updateFormData, campaign, errors = {} 
           </div>
 
           <div className="group">
+            <label className="block text-sm font-semibold text-on-surface-variant mb-2 ml-1">Jenis Kelamin</label>
+            <div className={`grid grid-cols-2 gap-4 ${errors.gender ? 'p-2 border border-error ring-1 ring-error/20 rounded-2xl' : ''}`}>
+              <label className={`relative flex items-center justify-center p-4 cursor-pointer rounded-2xl border transition-all duration-300 ${formData.gender === 'male' ? 'bg-primary/5 border-primary shadow-sm shadow-primary/10' : 'bg-surface-container-low border-transparent hover:bg-surface-container'}`}>
+                <input
+                  type="radio"
+                  name="gender"
+                  value="male"
+                  checked={formData.gender === 'male'}
+                  onChange={handleChange}
+                  className="sr-only"
+                  required
+                />
+                <div className="flex flex-col items-center gap-2">
+                  <span className={`material-symbols-outlined text-2xl ${formData.gender === 'male' ? 'text-primary' : 'text-on-surface-variant/50'}`}>male</span>
+                  <span className={`text-sm font-semibold ${formData.gender === 'male' ? 'text-primary' : 'text-on-surface-variant'}`}>Laki-laki</span>
+                </div>
+              </label>
+              <label className={`relative flex items-center justify-center p-4 cursor-pointer rounded-2xl border transition-all duration-300 ${formData.gender === 'female' ? 'bg-primary/5 border-primary shadow-sm shadow-primary/10' : 'bg-surface-container-low border-transparent hover:bg-surface-container'}`}>
+                <input
+                  type="radio"
+                  name="gender"
+                  value="female"
+                  checked={formData.gender === 'female'}
+                  onChange={handleChange}
+                  className="sr-only"
+                  required
+                />
+                <div className="flex flex-col items-center gap-2">
+                  <span className={`material-symbols-outlined text-2xl ${formData.gender === 'female' ? 'text-primary' : 'text-on-surface-variant/50'}`}>female</span>
+                  <span className={`text-sm font-semibold ${formData.gender === 'female' ? 'text-primary' : 'text-on-surface-variant'}`}>Perempuan</span>
+                </div>
+              </label>
+            </div>
+            {errors.gender && <p className="text-error text-xs mt-2 ml-1 font-bold animate-in fade-in slide-in-from-top-1">{errors.gender}</p>}
+          </div>
+
+          <div className="group">
             <label className="block text-sm font-semibold text-on-surface-variant mb-2 ml-1" htmlFor="email">
               Alamat Email <span className="text-[10px] font-medium opacity-50 ml-1">(Opsional)</span>
             </label>
@@ -140,6 +177,48 @@ export default function Step1({ formData, updateFormData, campaign, errors = {} 
               </div>
               {errors.birth_date && <p className="text-error text-[10px] mt-2 ml-1 font-bold animate-in fade-in slide-in-from-top-1">{errors.birth_date}</p>}
             </div>
+          </div>
+
+          <div className="group">
+            <label className="block text-sm font-semibold text-on-surface-variant mb-2 ml-1" htmlFor="portfolio_url">
+              URL Portfolio / Website Pribadi <span className="text-[10px] font-medium opacity-50 ml-1">(Opsional)</span>
+            </label>
+            <div className={`relative bg-surface-container-low rounded-2xl transition-all duration-300 focus-within:ring-2 focus-within:ring-primary/40 focus-within:bg-surface-container-lowest overflow-hidden border ${errors.portfolio_url ? 'border-error ring-1 ring-error/20' : 'border-transparent'}`} id="group_portfolio_url">
+              <div className="absolute inset-y-0 left-4 flex items-center pointer-events-none text-on-surface-variant/50">
+                <span className="material-symbols-outlined">link</span>
+              </div>
+              <input
+                type="url"
+                id="portfolio_url"
+                name="portfolio_url"
+                value={formData.portfolio_url || ''}
+                onChange={handleChange}
+                placeholder="https://dribbble.com/alexander"
+                className="w-full bg-transparent border-none py-5 pl-12 pr-6 text-on-surface font-medium placeholder:text-on-surface-variant/30 focus:ring-0 text-lg"
+              />
+            </div>
+            {errors.portfolio_url && <p className="text-error text-xs mt-2 ml-1 font-bold animate-in fade-in slide-in-from-top-1">{errors.portfolio_url}</p>}
+          </div>
+
+          <div className="group">
+            <label className="block text-sm font-semibold text-on-surface-variant mb-2 ml-1" htmlFor="github_url">
+              URL GitHub <span className="text-[10px] font-medium opacity-50 ml-1">(Opsional)</span>
+            </label>
+            <div className={`relative bg-surface-container-low rounded-2xl transition-all duration-300 focus-within:ring-2 focus-within:ring-primary/40 focus-within:bg-surface-container-lowest overflow-hidden border ${errors.github_url ? 'border-error ring-1 ring-error/20' : 'border-transparent'}`} id="group_github_url">
+              <div className="absolute inset-y-0 left-4 flex items-center pointer-events-none text-on-surface-variant/50">
+                <span className="material-symbols-outlined">code</span>
+              </div>
+              <input
+                type="url"
+                id="github_url"
+                name="github_url"
+                value={formData.github_url || ''}
+                onChange={handleChange}
+                placeholder="https://github.com/alexander"
+                className="w-full bg-transparent border-none py-5 pl-12 pr-6 text-on-surface font-medium placeholder:text-on-surface-variant/30 focus:ring-0 text-lg"
+              />
+            </div>
+            {errors.github_url && <p className="text-error text-xs mt-2 ml-1 font-bold animate-in fade-in slide-in-from-top-1">{errors.github_url}</p>}
           </div>
         </div>
 

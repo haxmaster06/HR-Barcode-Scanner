@@ -170,3 +170,58 @@ body {
 }
 .animate-fade-in { animation: fade-in 200ms ease-out; }
 .animate-scale-up { animation: scale-up 300ms cubic-bezier(0.4, 0, 0.2, 1); }
+
+/* ==========================================================================
+   Tiptap / ProseMirror & HTML Prose Typography Styles
+   ========================================================================== */
+
+/* Base font-size and spacing for editor content and viewer */
+.prose, .ProseMirror {
+  font-size: 0.875rem !important;
+  line-height: 1.5rem !important;
+  word-break: break-word !important;
+}
+
+/* Bullets and numbers styles (restores styles stripped by Tailwind CSS Preflight) */
+.prose ul, .ProseMirror ul {
+  list-style-type: disc !important;
+  padding-left: 1.5rem !important;
+  margin-top: 0.5rem !important;
+  margin-bottom: 0.5rem !important;
+}
+
+.prose ol, .ProseMirror ol {
+  list-style-type: decimal !important;
+  padding-left: 1.5rem !important;
+  margin-top: 0.5rem !important;
+  margin-bottom: 0.5rem !important;
+}
+
+.prose li, .ProseMirror li {
+  display: list-item !important;
+  margin-top: 0.25rem !important;
+  margin-bottom: 0.25rem !important;
+}
+
+/* Ensure paragraph element spacing inside lists is clean */
+.prose li p, .ProseMirror li p {
+  margin: 0 !important;
+  display: inline !important;
+}
+
+/* Style markers */
+.prose li::marker, .ProseMirror li::marker {
+  color: var(--color-primary, #005ac2) !important;
+  font-weight: 600 !important;
+}
+
+/* Basic editor placeholders styling */
+.ProseMirror p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  color: var(--color-on-surface-variant, #43474e);
+  opacity: 0.4;
+  pointer-events: none;
+  height: 0;
+}
+

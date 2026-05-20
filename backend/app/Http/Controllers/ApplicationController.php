@@ -67,11 +67,17 @@ class ApplicationController extends Controller
             'document_ijazah' => 'nullable|file|mimes:pdf,jpg,jpeg,png,webp|max:20480',
             'document_sertifikat' => 'nullable|array',
             'document_sertifikat.*' => 'nullable|file|mimes:pdf,jpg,jpeg,png,webp|max:20480',
+            'gender' => 'required|in:male,female',
+            'document_transcript' => 'nullable|file|mimes:pdf,jpg,jpeg,png,webp|max:20480',
+            'portfolio_url' => 'nullable|url|max:500',
+            'github_url' => 'nullable|url|max:500',
+            'document_portfolio' => 'nullable|file|mimes:pdf,jpg,jpeg,png,webp|max:20480',
         ]);
 
         $applicant = DB::transaction(function () use ($campaign, $request, $validated, $scoringService) {
             // 1. Process File Uploads (Photos & Documents)
-            $photoKtpPath = $request->file('photo_ktp')->store("applications/{$campaign->id}/photos", 'public');
+            $ktpEncryption = app(\App\Services\KtpEncryptionService::class);
+            $photoKtpPath = $ktpEncryption->encryptAndStore($request->file('photo_ktp'), "applications/{$campaign->id}/photos");
             $photoSelfPath = $request->file('photo_self')->store("applications/{$campaign->id}/photos", 'public');
             
             $docCvPath = $request->hasFile('document_cv') ? $request->file('document_cv')->store("applications/{$campaign->id}/docs", 'public') : null;
@@ -91,6 +97,9 @@ class ApplicationController extends Controller
                     $docSertPaths[] = $certFile->store("applications/{$campaign->id}/docs", 'public');
                 }
             }
+            
+            $docTranscriptPath = $request->hasFile('document_transcript') ? $request->file('document_transcript')->store("applications/{$campaign->id}/docs", 'public') : null;
+            $docPortfolioPath = $request->hasFile('document_portfolio') ? $request->file('document_portfolio')->store("applications/{$campaign->id}/docs", 'public') : null;
 
             // Process dynamic questionnaire file uploads
             $filePaths = [];
@@ -112,6 +121,7 @@ class ApplicationController extends Controller
             // 3. Create Applicant
             $applicant = Applicant::create([
                 'campaign_id' => $campaign->id,
+                'is_scoring_enabled' => $campaign->is_scoring_enabled !== false,
                 'name' => $validated['name'],
                 'email' => $validated['email'],
                 'phone' => $validated['phone'],
@@ -127,6 +137,11 @@ class ApplicationController extends Controller
                 'document_cv' => $docCvPath,
                 'document_ijazah' => $docIjazahPath,
                 'document_sertifikat' => !empty($docSertPaths) ? $docSertPaths : null,
+                'gender' => $validated['gender'],
+                'document_transcript' => $docTranscriptPath,
+                'portfolio_url' => $validated['portfolio_url'] ?? null,
+                'github_url' => $validated['github_url'] ?? null,
+                'document_portfolio' => $docPortfolioPath,
                 'position_target' => $validated['position_target'] ?? $campaign->title,
                 'score' => $scoreData['total_score'],
                 'status' => 'pending',
@@ -324,14 +339,14 @@ class ApplicationController extends Controller
         }
 
         // 9. Sorting
-        $sortBy = $request->get('sort_by', 'score');
+        $sortBy = $request->get('sort_by', 'created_at');
         $order = $request->get('order', 'desc');
         
         // Allowed sort columns
         if (in_array($sortBy, ['name', 'email', 'score', 'status', 'created_at'])) {
             $query->orderBy($sortBy, $order);
         } else {
-            $query->orderBy('score', 'desc');
+            $query->orderBy('created_at', 'desc');
         }
 
         $perPage = $request->get('per_page', 15);
@@ -354,7 +369,7 @@ class ApplicationController extends Controller
      * GET /api/applicants/{id}/documents/{type}
      * Types: photo_ktp, photo_self, document_cv, document_ijazah, document_sertifikat
      */
-    public function downloadDocument(string $id, string $type)
+    public function downloadDocument(Request $request, string $id, string $type)
     {
         $allowedTypes = ['photo_ktp', 'photo_self', 'document_cv', 'document_ijazah', 'document_sertifikat'];
 
@@ -363,7 +378,23 @@ class ApplicationController extends Controller
         }
 
         $applicant = Applicant::findOrFail($id);
-        $path = $applicant->{$type};
+        $value = $applicant->{$type};
+
+        // Handle document_sertifikat which is stored as a JSON array of paths
+        if ($type === 'document_sertifikat') {
+            if (!is_array($value) || empty($value)) {
+                return response()->json(['status' => 'error', 'message' => 'Dokumen sertifikat tidak ditemukan.'], 404);
+            }
+
+            $index = (int) $request->query('index', 0);
+            if ($index < 0 || $index >= count($value)) {
+                return response()->json(['status' => 'error', 'message' => 'Index sertifikat tidak valid.'], 400);
+            }
+
+            $path = $value[$index];
+        } else {
+            $path = $value;
+        }
 
         if (!$path || !Storage::disk('public')->exists($path)) {
             return response()->json(['status' => 'error', 'message' => 'Dokumen tidak ditemukan.'], 404);
@@ -378,6 +409,37 @@ class ApplicationController extends Controller
     }
 
     /**
+     * Get decrypted KTP image for a given applicant.
+     * GET /api/applicants/{id}/ktp-image
+     */
+    public function ktpImage(string $id)
+    {
+        $applicant = Applicant::findOrFail($id);
+        $path = $applicant->photo_ktp;
+
+        if (!$path) {
+            return response()->json(['status' => 'error', 'message' => 'KTP tidak ditemukan.'], 404);
+        }
+
+        $ktpEncryption = app(\App\Services\KtpEncryptionService::class);
+        $decrypted = $ktpEncryption->decrypt($path);
+
+        if (!$decrypted) {
+            return response()->json(['status' => 'error', 'message' => 'Gagal membaca file KTP.'], 404);
+        }
+
+        // Determine mime type based on file extension from path
+        $extension = pathinfo($path, PATHINFO_EXTENSION);
+        $mimeType = 'image/jpeg';
+        if (in_array(strtolower($extension), ['png'])) $mimeType = 'image/png';
+        if (in_array(strtolower($extension), ['webp'])) $mimeType = 'image/webp';
+
+        return response($decrypted, 200)
+            ->header('Content-Type', $mimeType)
+            ->header('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
+    }
+
+    /**
      * Update the status of an applicant.
      * Handled states: 'pending', 'interviewing', 'qualified', 'rejected'
      */
@@ -389,6 +451,13 @@ class ApplicationController extends Controller
 
         $applicant = Applicant::findOrFail($id);
         $applicant->update(['status' => $validated['status']]);
+
+        // If rejected, delete KTP for security
+        if ($validated['status'] === 'rejected' && $applicant->photo_ktp) {
+            $ktpEncryption = app(\App\Services\KtpEncryptionService::class);
+            $ktpEncryption->delete($applicant->photo_ktp);
+            $applicant->update(['photo_ktp' => null]);
+        }
 
         return response()->json([
             'status' => 'success',
@@ -464,6 +533,67 @@ class ApplicationController extends Controller
         return response()->json([
             'status' => 'success',
             'message' => count($validated['ids']) . ' data pelamar berhasil dihapus.',
+        ]);
+    }
+
+    /**
+     * Toggle scoring state for a single applicant.
+     */
+    public function toggleScoring(Request $request, string $id, ScoringService $scoringService): JsonResponse
+    {
+        $applicant = Applicant::with(['campaign.questions', 'answers'])->findOrFail($id);
+
+        $request->validate([
+            'is_scoring_enabled' => 'required|boolean'
+        ]);
+
+        $isEnabled = (bool) $request->input('is_scoring_enabled');
+        $applicant->is_scoring_enabled = $isEnabled;
+
+        if ($isEnabled) {
+            // Calculate score using current parameters
+            $answers = $applicant->answers->pluck('answer', 'question_id')->toArray();
+            $data = [
+                'is_scoring_enabled' => $isEnabled,
+                'education' => $applicant->education,
+                'experience_years' => $applicant->experience_years,
+                'dynamic_answers' => $answers,
+                'photo_ktp' => $applicant->photo_ktp,
+                'photo_self' => $applicant->photo_self,
+                'document_cv' => $applicant->document_cv,
+                'document_ijazah' => $applicant->document_ijazah,
+                'document_sertifikat' => $applicant->document_sertifikat,
+                'document_transcript' => $applicant->document_transcript,
+                'document_portfolio' => $applicant->document_portfolio,
+                'portfolio_url' => $applicant->portfolio_url,
+                'github_url' => $applicant->github_url,
+            ];
+            $result = $scoringService->calculate($applicant->campaign, $data);
+            $applicant->score = $result['total_score'];
+            
+            $metadata = $applicant->metadata ?? [];
+            if (is_string($metadata)) {
+                $metadata = json_decode($metadata, true) ?? [];
+            }
+            $metadata['score_breakdown'] = $result['breakdown'];
+            $applicant->metadata = $metadata;
+        } else {
+            // Reset scoring
+            $applicant->score = 0;
+            $metadata = $applicant->metadata ?? [];
+            if (is_string($metadata)) {
+                $metadata = json_decode($metadata, true) ?? [];
+            }
+            unset($metadata['score_breakdown']);
+            $applicant->metadata = $metadata;
+        }
+
+        $applicant->save();
+
+        return response()->json([
+            'status' => 'success',
+            'message' => $isEnabled ? 'Scoring berhasil diaktifkan.' : 'Scoring berhasil dinonaktifkan.',
+            'applicant' => $applicant
         ]);
     }
 }

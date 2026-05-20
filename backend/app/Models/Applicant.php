@@ -28,7 +28,13 @@ class Applicant extends Model
         'document_cv',
         'document_ijazah',
         'document_sertifikat',
+        'gender',
+        'document_transcript',
+        'portfolio_url',
+        'github_url',
+        'document_portfolio',
         'score',
+        'is_scoring_enabled',
         'status',
         'executive_summary',
         'metadata',
@@ -42,6 +48,7 @@ class Applicant extends Model
         'document_sertifikat' => 'array',
         'submitted_at' => 'datetime',
         'birth_date' => 'date',
+        'is_scoring_enabled' => 'boolean',
     ];
 
     public function campaign()

@@ -53,6 +53,16 @@ export default function Step4({ formData, setStep, campaign }: Step4Props) {
 
     if (!value) return <span className="text-outline italic text-xs">Tidak diisi</span>;
     if (Array.isArray(value)) return value.join(', ');
+    
+    if (q.type === 'textarea') {
+      return (
+        <div 
+          className="prose prose-sm max-w-none text-on-surface font-medium prose-p:my-0.5 prose-li:my-0 select-none pointer-events-none"
+          dangerouslySetInnerHTML={{ __html: String(value) }} 
+        />
+      );
+    }
+    
     return String(value);
   };
 

@@ -1,6 +1,60 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { useEditor, EditorContent } from '@tiptap/react';
+import StarterKit from '@tiptap/starter-kit';
+import Placeholder from '@tiptap/extension-placeholder';
+
+const RichTextEditor = ({ value, onChange, placeholder, onPasteBlock }: { value: string, onChange: (val: string) => void, placeholder: string, onPasteBlock: (e: any) => void }) => {
+  const editor = useEditor({
+    extensions: [
+      StarterKit,
+      Placeholder.configure({ placeholder }),
+    ],
+    content: value,
+    onUpdate: ({ editor }) => {
+      onChange(editor.getHTML());
+    },
+    editorProps: {
+      attributes: {
+        class: 'w-full min-h-[120px] bg-transparent p-4 outline-none text-sm text-on-surface font-medium prose prose-sm max-w-none prose-p:my-1 prose-li:my-0 focus:ring-0',
+      },
+      handlePaste: (view, event, slice) => {
+        onPasteBlock(event);
+        return true; // Prevent default paste
+      },
+    },
+  });
+
+  useEffect(() => {
+    if (editor && value !== editor.getHTML()) {
+      editor.commands.setContent(value);
+    }
+  }, [value, editor]);
+
+  if (!editor) return null;
+
+  return (
+    <div className="rich-text-editor-container border rounded-xl overflow-hidden bg-surface-container-low border-outline-variant/30 focus-within:border-primary/30 focus-within:ring-2 focus-within:ring-primary/10 transition-all duration-300">
+      <div className="flex flex-wrap items-center gap-1 p-2 border-b border-outline-variant/20 bg-surface-container/50">
+        <button type="button" onClick={() => editor.chain().focus().toggleBold().run()} className={`p-1.5 rounded hover:bg-surface-container-high transition-colors ${editor.isActive('bold') ? 'text-primary bg-primary/10' : 'text-on-surface-variant'}`} title="Bold">
+          <span className="material-symbols-outlined text-[18px]">format_bold</span>
+        </button>
+        <button type="button" onClick={() => editor.chain().focus().toggleItalic().run()} className={`p-1.5 rounded hover:bg-surface-container-high transition-colors ${editor.isActive('italic') ? 'text-primary bg-primary/10' : 'text-on-surface-variant'}`} title="Italic">
+          <span className="material-symbols-outlined text-[18px]">format_italic</span>
+        </button>
+        <div className="w-px h-4 bg-outline-variant/30 mx-1"></div>
+        <button type="button" onClick={() => editor.chain().focus().toggleBulletList().run()} className={`p-1.5 rounded hover:bg-surface-container-high transition-colors ${editor.isActive('bulletList') ? 'text-primary bg-primary/10' : 'text-on-surface-variant'}`} title="Bullet List">
+          <span className="material-symbols-outlined text-[18px]">format_list_bulleted</span>
+        </button>
+        <button type="button" onClick={() => editor.chain().focus().toggleOrderedList().run()} className={`p-1.5 rounded hover:bg-surface-container-high transition-colors ${editor.isActive('orderedList') ? 'text-primary bg-primary/10' : 'text-on-surface-variant'}`} title="Numbered List">
+          <span className="material-symbols-outlined text-[18px]">format_list_numbered</span>
+        </button>
+      </div>
+      <EditorContent editor={editor} />
+    </div>
+  );
+};
 
 interface Question {
   id: number;
@@ -298,19 +352,14 @@ export default function Step3({ formData, updateFormData, campaign, nextStep, pr
                 />
               )}
 
-              {/* Long Paragraph */}
+              {/* Long Paragraph (Rich Text Editor) */}
               {q.type === 'textarea' && (
-                <textarea
+                <RichTextEditor 
                   value={formData.dynamic_answers?.[q.id] || ''}
-                  onChange={(e) => handleAnswerChange(q.id, e.target.value)}
-                  onPaste={handlePasteBlock}
-                  onDrop={(e) => e.preventDefault()}
-                  autoComplete="off"
-                  spellCheck="false"
-                  rows={4}
-                  className={`${inputPremiumClass} resize-none`}
+                  onChange={(val) => handleAnswerChange(q.id, val)}
                   placeholder="Berikan penjelasan detail..."
-                ></textarea>
+                  onPasteBlock={handlePasteBlock}
+                />
               )}
 
               {/* Multiple Choice */}

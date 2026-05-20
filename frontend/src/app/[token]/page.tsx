@@ -12,6 +12,8 @@ export default function LandingPage({ params }: { params: Promise<{ token: strin
   const [campaign, setCampaign] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [isExpired, setIsExpired] = useState(false);
+  const [isMaintenance, setIsMaintenance] = useState(false);
+  const [maintenanceMessage, setMaintenanceMessage] = useState('');
   const { trackEvent } = useAuditTracker(token);
 
   useEffect(() => {
@@ -29,6 +31,10 @@ export default function LandingPage({ params }: { params: Promise<{ token: strin
           }
         } else if (response.status === 410) {
           setIsExpired(true);
+        } else if (response.status === 503) {
+          const result = await response.json();
+          setIsMaintenance(true);
+          setMaintenanceMessage(result.message || 'Sistem sedang dalam perbaikan.');
         }
       } catch (err) {
         console.error('Failed to fetch campaign:', err);
@@ -49,6 +55,29 @@ export default function LandingPage({ params }: { params: Promise<{ token: strin
             <div className="h-5 w-full bg-surface-container rounded mx-auto"></div>
             <div className="h-14 w-full bg-surface-container rounded-xl"></div>
           </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (isMaintenance) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center bg-surface px-6 text-center">
+        <div className="w-24 h-24 bg-amber-50 rounded-full flex items-center justify-center mb-6">
+          <span className="material-symbols-outlined text-5xl text-amber-600 animate-pulse">construction</span>
+        </div>
+        <h1 className="text-3xl font-headline font-extrabold text-on-surface mb-3 tracking-tight">Mode Pemeliharaan</h1>
+        <p className="text-on-surface-variant max-w-sm mx-auto leading-relaxed">
+          {maintenanceMessage}
+        </p>
+        <div className="mt-10 flex flex-col gap-4">
+          <a href="https://hbmcorp.co.id" className="signature-texture-cta text-on-primary px-8 py-3 rounded-xl font-bold text-sm shadow-xl shadow-primary/20 hover:scale-105 active:scale-95 transition-all">
+            Kunjungi Website Perusahaan
+          </a>
+          <button onClick={() => window.location.reload()} className="text-sm font-bold text-primary hover:underline flex items-center gap-1 mx-auto">
+            <span className="material-symbols-outlined text-base">refresh</span>
+            Coba Lagi
+          </button>
         </div>
       </div>
     );

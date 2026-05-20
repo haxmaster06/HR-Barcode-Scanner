@@ -71,7 +71,7 @@ export default function RealtimeNotifications() {
             {toast.applicantId && (
               <button 
                 onClick={() => {
-                  router.push('/dashboard/applicants');
+                  router.push(`/dashboard/applicants?id=${toast.applicantId}`);
                   setToasts(prev => prev.filter(t => t.id !== toast.id));
                 }}
                 className="mt-3 flex items-center gap-1 text-[10px] uppercase font-bold text-primary hover:text-primary/80 transition-colors w-fit bg-primary/5 px-2.5 py-1.5 rounded-lg"

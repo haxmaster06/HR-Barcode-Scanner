@@ -126,6 +126,10 @@ class DashboardController extends Controller
         // Active campaign count
         $activeCampaigns = Campaign::where('status', 'active')->count();
 
+        // Additional Scoring Stats
+        $avgScore = round(Applicant::where('score', '>', 0)->avg('score'), 1) ?? 0;
+        $highScore = Applicant::max('score') ?? 0;
+
         return response()->json([
             'status' => 'success',
             'data' => [
@@ -144,6 +148,12 @@ class DashboardController extends Controller
                     ],
                     'active_campaigns' => [
                         'value' => $activeCampaigns,
+                    ],
+                    'avg_score' => [
+                        'value' => $avgScore,
+                    ],
+                    'high_score' => [
+                        'value' => $highScore,
                     ]
                 ],
                 'velocity' => $velocity,

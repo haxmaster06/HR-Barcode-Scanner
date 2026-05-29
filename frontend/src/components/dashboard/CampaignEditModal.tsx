@@ -166,7 +166,7 @@ export default function CampaignEditModal({ isOpen, onClose, onSuccess, campaign
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6">
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-6">
       {/* Backdrop */}
       <div
         className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm transition-opacity"
@@ -174,13 +174,13 @@ export default function CampaignEditModal({ isOpen, onClose, onSuccess, campaign
       ></div>
 
       {/* Modal Container */}
-      <div className="relative w-full max-w-4xl bg-surface-container-lowest rounded-3xl shadow-2xl border border-outline-variant/20 flex flex-col max-h-[95vh] animate-in fade-in zoom-in-95 duration-200">
+      <div className="relative w-full max-w-4xl bg-surface-container-lowest rounded-t-3xl sm:rounded-3xl shadow-2xl border border-outline-variant/20 flex flex-col max-h-[85dvh] sm:max-h-[90vh] animate-in fade-in slide-in-from-bottom sm:zoom-in-95 duration-200">
 
         {/* Header */}
-        <div className="flex items-center justify-between px-8 py-6 border-b border-outline-variant/10">
+        <div className="flex items-center justify-between px-5 py-4 sm:px-8 sm:py-6 border-b border-outline-variant/10 shrink-0">
           <div>
-            <h2 className="text-2xl font-headline font-extrabold text-on-background tracking-tight">Edit Kampanye</h2>
-            <p className="text-on-surface-variant text-sm mt-1">Perbarui konfigurasi kampanye rekrutmen ini.</p>
+            <h2 className="text-xl sm:text-2xl font-headline font-extrabold text-on-background tracking-tight">Edit Kampanye</h2>
+            <p className="text-on-surface-variant text-xs sm:text-sm mt-0.5 sm:mt-1">Perbarui konfigurasi kampanye rekrutmen ini.</p>
           </div>
           <button
             type="button"
@@ -192,8 +192,8 @@ export default function CampaignEditModal({ isOpen, onClose, onSuccess, campaign
         </div>
 
         {/* Scrollable Form Body */}
-        <div className="overflow-y-auto px-8 py-6 custom-scrollbar">
-          <form id="campaign-edit-form" onSubmit={handleSubmit} className="space-y-8">
+        <div className="overflow-y-auto px-5 py-4 sm:px-8 sm:py-6 custom-scrollbar flex-1 min-h-0">
+          <form id="campaign-edit-form" onSubmit={handleSubmit} className="space-y-5 sm:space-y-8">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               {/* Title */}
               <div className="md:col-span-2">
@@ -429,7 +429,7 @@ export default function CampaignEditModal({ isOpen, onClose, onSuccess, campaign
         </div>
 
         {/* Footer Actions */}
-        <div className="px-8 py-5 border-t border-outline-variant/10 bg-surface-container-lowest flex gap-4 rounded-b-3xl">
+        <div className="px-5 py-4 sm:px-8 sm:py-5 border-t border-outline-variant/10 bg-surface-container-lowest flex gap-3 sm:gap-4 rounded-b-3xl shrink-0 pb-[max(1rem,env(safe-area-inset-bottom))]">
           <button
             type="button"
             onClick={onClose}

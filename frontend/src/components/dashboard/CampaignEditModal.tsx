@@ -166,7 +166,7 @@ export default function CampaignEditModal({ isOpen, onClose, onSuccess, campaign
   };
 
   return (
-    <div className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center p-0 sm:p-6">
+    <div className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center px-3 sm:p-6">
       {/* Backdrop */}
       <div
         className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm transition-opacity"

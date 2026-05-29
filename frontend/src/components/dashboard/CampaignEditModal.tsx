@@ -166,7 +166,7 @@ export default function CampaignEditModal({ isOpen, onClose, onSuccess, campaign
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-6">
+    <div className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center p-0 sm:p-6">
       {/* Backdrop */}
       <div
         className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm transition-opacity"
@@ -174,7 +174,7 @@ export default function CampaignEditModal({ isOpen, onClose, onSuccess, campaign
       ></div>
 
       {/* Modal Container */}
-      <div className="relative w-full max-w-4xl bg-surface-container-lowest rounded-t-3xl sm:rounded-3xl shadow-2xl border border-outline-variant/20 flex flex-col max-h-[85dvh] sm:max-h-[90vh] animate-in fade-in slide-in-from-bottom sm:zoom-in-95 duration-200">
+      <div className="relative w-full max-w-4xl bg-surface-container-lowest rounded-t-3xl sm:rounded-3xl shadow-2xl border border-outline-variant/20 flex flex-col max-h-[80dvh] max-h-[80vh] sm:max-h-[90vh] mb-[60px] sm:mb-0 animate-in fade-in slide-in-from-bottom sm:zoom-in-95 duration-200">
 
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-4 sm:px-8 sm:py-6 border-b border-outline-variant/10 shrink-0">
@@ -192,9 +192,9 @@ export default function CampaignEditModal({ isOpen, onClose, onSuccess, campaign
         </div>
 
         {/* Scrollable Form Body */}
-        <div className="overflow-y-auto px-5 py-4 sm:px-8 sm:py-6 custom-scrollbar flex-1 min-h-0">
-          <form id="campaign-edit-form" onSubmit={handleSubmit} className="space-y-5 sm:space-y-8">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div className="overflow-y-auto px-4 py-3 sm:px-8 sm:py-6 custom-scrollbar flex-1 min-h-0">
+          <form id="campaign-edit-form" onSubmit={handleSubmit} className="space-y-3 sm:space-y-8">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-6">
               {/* Title */}
               <div className="md:col-span-2">
                 <SmartAutocomplete
@@ -223,13 +223,13 @@ export default function CampaignEditModal({ isOpen, onClose, onSuccess, campaign
 
               {/* Location */}
               <div>
-                <label className="block text-[10px] font-bold uppercase tracking-widest text-outline-variant mb-2 ml-1">Location *</label>
+                <label className="block text-[10px] font-bold uppercase tracking-widest text-outline-variant mb-1 sm:mb-2 ml-1">Location *</label>
                 <input
                   required
                   type="text"
                   list="edit-location-suggestions"
                   placeholder="e.g. Remote / Jakarta"
-                  className="w-full bg-surface-container-low border-none rounded-xl px-4 py-3.5 text-sm focus:ring-2 focus:ring-primary/20 transition-all font-medium"
+                  className="w-full bg-surface-container-low border-none rounded-xl px-3 py-2.5 sm:px-4 sm:py-3.5 text-xs sm:text-sm focus:ring-2 focus:ring-primary/20 transition-all font-medium"
                   value={formData.location}
                   onChange={(e) => setFormData({ ...formData, location: e.target.value })}
                 />
@@ -242,7 +242,7 @@ export default function CampaignEditModal({ isOpen, onClose, onSuccess, campaign
 
               {/* Seniority */}
               <div>
-                <label className="block text-[10px] font-bold uppercase tracking-widest text-outline-variant mb-2 ml-1">Seniority Level</label>
+                <label className="block text-[10px] font-bold uppercase tracking-widest text-outline-variant mb-1 sm:mb-2 ml-1">Seniority Level</label>
                 <select
                   className="w-full bg-surface-container-low border-none rounded-xl px-4 py-3.5 text-sm focus:ring-2 focus:ring-primary/20 transition-all font-medium"
                   value={formData.seniority}
@@ -272,7 +272,7 @@ export default function CampaignEditModal({ isOpen, onClose, onSuccess, campaign
 
               {/* Target Salary */}
               <div>
-                <label className="block text-[10px] font-bold uppercase tracking-widest text-outline-variant mb-2 ml-1">Target Salary (Optional)</label>
+                <label className="block text-[10px] font-bold uppercase tracking-widest text-outline-variant mb-1 sm:mb-2 ml-1">Target Salary (Optional)</label>
                 <input
                   type="text"
                   placeholder="e.g. Rp 20M - 30M"
@@ -284,7 +284,7 @@ export default function CampaignEditModal({ isOpen, onClose, onSuccess, campaign
 
               {/* Status */}
               <div>
-                <label className="block text-[10px] font-bold uppercase tracking-widest text-outline-variant mb-2 ml-1">Status Kampanye</label>
+                <label className="block text-[10px] font-bold uppercase tracking-widest text-outline-variant mb-1 sm:mb-2 ml-1">Status Kampanye</label>
                 <select
                   className="w-full bg-surface-container-low border-none rounded-xl px-4 py-3.5 text-sm focus:ring-2 focus:ring-primary/20 transition-all font-medium"
                   value={formData.status}
@@ -304,7 +304,7 @@ export default function CampaignEditModal({ isOpen, onClose, onSuccess, campaign
 
               {/* Priority */}
               <div>
-                <label className="block text-[10px] font-bold uppercase tracking-widest text-outline-variant mb-2 ml-1">Prioritas</label>
+                <label className="block text-[10px] font-bold uppercase tracking-widest text-outline-variant mb-1 sm:mb-2 ml-1">Prioritas</label>
                 <select
                   className="w-full bg-surface-container-low border-none rounded-xl px-4 py-3.5 text-sm focus:ring-2 focus:ring-primary/20 transition-all font-medium"
                   value={formData.priority}
@@ -318,7 +318,7 @@ export default function CampaignEditModal({ isOpen, onClose, onSuccess, campaign
 
               {/* Batas Akhir Lamaran */}
               <div className="md:col-span-2">
-                <label className="block text-[10px] font-bold uppercase tracking-widest text-outline-variant mb-2 ml-1">Batas Akhir Lamaran (Job Deadline)</label>
+                <label className="block text-[10px] font-bold uppercase tracking-widest text-outline-variant mb-1 sm:mb-2 ml-1">Batas Akhir Lamaran (Job Deadline)</label>
                 <input
                   type="date"
                   className="w-full bg-surface-container-low border-none rounded-xl px-4 py-3.5 text-sm focus:ring-2 focus:ring-primary/20 transition-all font-medium"
@@ -331,18 +331,18 @@ export default function CampaignEditModal({ isOpen, onClose, onSuccess, campaign
 
             {/* Description */}
             <div>
-              <label className="block text-[10px] font-bold uppercase tracking-widest text-outline-variant mb-2 ml-1">Internal Description / Notes</label>
+              <label className="block text-[10px] font-bold uppercase tracking-widest text-outline-variant mb-1 sm:mb-2 ml-1">Internal Description / Notes</label>
               <textarea
-                rows={4}
+                rows={2}
                 placeholder="Outline specific requirements or campaign goals..."
-                className="w-full bg-surface-container-low border-none rounded-xl px-4 py-3.5 text-sm focus:ring-2 focus:ring-primary/20 transition-all font-medium resize-none"
+                className="w-full bg-surface-container-low border-none rounded-xl px-3 py-2.5 sm:px-4 sm:py-3.5 text-xs sm:text-sm focus:ring-2 focus:ring-primary/20 transition-all font-medium resize-none"
                 value={formData.description}
                 onChange={(e) => setFormData({ ...formData, description: e.target.value })}
               />
             </div>
 
             {/* Scoring Toggle */}
-            <div className={`p-5 rounded-2xl border flex items-center justify-between transition-all ${
+            <div className={`p-3 sm:p-5 rounded-2xl border flex items-center justify-between transition-all ${
               formData.is_scoring_enabled
                 ? 'bg-indigo-50/50 border-indigo-100'
                 : 'bg-slate-50 border-slate-100'
@@ -352,7 +352,7 @@ export default function CampaignEditModal({ isOpen, onClose, onSuccess, campaign
                   {formData.is_scoring_enabled ? 'analytics' : 'do_not_disturb_on'}
                 </span>
                 <div>
-                  <p className="text-sm font-bold text-on-surface">Kalkulasi Skor Otomatis</p>
+                  <p className="text-xs sm:text-sm font-bold text-on-surface">Kalkulasi Skor Otomatis</p>
                   <p className="text-[11px] text-on-surface-variant mt-0.5">
                     {formData.is_scoring_enabled ? 'Aktif — Skor akan dihitung untuk setiap pelamar baru.' : 'Nonaktif — Pelamar tidak akan dinilai otomatis.'}
                   </p>
@@ -374,11 +374,11 @@ export default function CampaignEditModal({ isOpen, onClose, onSuccess, campaign
             </div>
 
             {/* Barcode Expiry Configuration */}
-            <div className="bg-primary/5 p-6 rounded-2xl border border-primary/10 space-y-4">
+            <div className="bg-primary/5 p-4 sm:p-6 rounded-2xl border border-primary/10 space-y-3 sm:space-y-4">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2.5">
                   <span className="material-symbols-outlined text-primary text-[20px]">timer</span>
-                  <h3 className="text-sm font-bold text-on-surface">Konfigurasi Masa Berlaku Barcode</h3>
+                  <h3 className="text-xs sm:text-sm font-bold text-on-surface">Konfigurasi Masa Berlaku Barcode</h3>
                 </div>
                 <div className="flex bg-surface-container rounded-lg p-1 gap-1">
                   {[
@@ -429,11 +429,11 @@ export default function CampaignEditModal({ isOpen, onClose, onSuccess, campaign
         </div>
 
         {/* Footer Actions */}
-        <div className="px-5 py-4 sm:px-8 sm:py-5 border-t border-outline-variant/10 bg-surface-container-lowest flex gap-3 sm:gap-4 rounded-b-3xl shrink-0 pb-[max(1rem,env(safe-area-inset-bottom))]">
+        <div className="px-4 py-3 sm:px-8 sm:py-5 border-t border-outline-variant/10 bg-surface-container-lowest flex gap-3 sm:gap-4 rounded-b-3xl shrink-0 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
           <button
             type="button"
             onClick={onClose}
-            className="flex-1 bg-surface-container text-on-surface-variant font-bold py-3.5 rounded-2xl text-sm hover:bg-surface-container-high transition-all active:scale-95"
+            className="flex-1 bg-surface-container text-on-surface-variant font-bold py-2.5 sm:py-3.5 rounded-2xl text-xs sm:text-sm hover:bg-surface-container-high transition-all active:scale-95"
           >
             Batal
           </button>
@@ -441,7 +441,7 @@ export default function CampaignEditModal({ isOpen, onClose, onSuccess, campaign
             type="submit"
             form="campaign-edit-form"
             disabled={isSubmitting}
-            className="flex-[2] signature-texture-cta text-on-primary font-bold py-3.5 rounded-2xl text-sm shadow-xl hover:shadow-primary/20 transition-all active:scale-95 disabled:opacity-50 disabled:scale-100 flex items-center justify-center gap-2"
+            className="flex-[2] signature-texture-cta text-on-primary font-bold py-2.5 sm:py-3.5 rounded-2xl text-xs sm:text-sm shadow-xl hover:shadow-primary/20 transition-all active:scale-95 disabled:opacity-50 disabled:scale-100 flex items-center justify-center gap-2"
           >
             {isSubmitting ? (
               <>

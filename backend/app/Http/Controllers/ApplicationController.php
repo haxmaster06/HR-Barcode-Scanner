@@ -69,8 +69,8 @@ class ApplicationController extends Controller
             'document_sertifikat.*' => 'nullable|file|mimes:pdf,jpg,jpeg,png,webp|max:20480',
             'gender' => 'required|in:male,female',
             'document_transcript' => 'nullable|file|mimes:pdf,jpg,jpeg,png,webp|max:20480',
-            'portfolio_url' => 'nullable|url|max:500',
-            'github_url' => 'nullable|url|max:500',
+            'portfolio_url' => 'nullable|string|max:500',
+            'github_url' => 'nullable|string|max:500',
             'document_portfolio' => 'nullable|file|mimes:pdf,jpg,jpeg,png,webp|max:20480',
         ]);
 

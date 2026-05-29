@@ -16,7 +16,7 @@ import { useAuditTracker } from '@/hooks/useAuditTracker';
 export default function ApplicationPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = use(params);
   const totalSteps = 4;
-  const { currentStep, setCurrentStep, formData, updateFormData, nextStep, prevStep, isFirstStep, isLastStep, clearStorage, isLoaded } = useMultiStepForm(totalSteps, `hbm_applicant_form_${token}`);
+  const { currentStep, highestStep, setCurrentStep, formData, updateFormData, nextStep, prevStep, isFirstStep, isLastStep, clearStorage, isLoaded } = useMultiStepForm(totalSteps, `hbm_applicant_form_${token}`);
   const { trackEvent } = useAuditTracker(token);
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -145,8 +145,8 @@ export default function ApplicationPage({ params }: { params: Promise<{ token: s
         }).then((result) => {
           if (result.isConfirmed && Object.keys(serverErrors).length > 0) {
             // Map field names to steps for auto-navigation
-            const step1Fields = ['name', 'email', 'phone', 'address', 'birth_place', 'birth_date'];
-            const step2Fields = ['education', 'education_level_id', 'graduation_major', 'experience_years', 'photo_ktp', 'photo_self', 'document_cv', 'document_ijazah', 'document_sertifikat'];
+            const step1Fields = ['name', 'email', 'phone', 'address', 'birth_place', 'birth_date', 'gender', 'position_target', 'portfolio_url', 'github_url'];
+            const step2Fields = ['education', 'education_level_id', 'graduation_major', 'experience_years', 'current_job_title', 'photo_ktp', 'photo_self', 'document_cv', 'document_ijazah', 'document_sertifikat', 'document_portfolio', 'document_transcript'];
             
             const errorFields = Object.keys(serverErrors);
             let targetStep = currentStep;
@@ -263,8 +263,13 @@ export default function ApplicationPage({ params }: { params: Promise<{ token: s
         window.scrollTo({ top: 0, behavior: 'smooth' });
       } else {
         scrollToError();
-        trackEvent('frontend_validation_error', { step: currentStep, errors: validateStep(currentStep) ? {} : 'Data incomplete' });
-        // Option to show alert or just scroll
+        Swal.fire({
+          icon: 'warning',
+          title: 'Data Belum Lengkap',
+          text: 'Harap lengkapi semua bagian yang bertanda merah sebelum melanjutkan ke tahap berikutnya.',
+          confirmButtonColor: '#005AC2'
+        });
+        trackEvent('frontend_validation_error', { step: currentStep, errors: 'Data incomplete' });
       }
     }
   };
@@ -371,7 +376,31 @@ export default function ApplicationPage({ params }: { params: Promise<{ token: s
               <span className="text-sm sm:text-base">Kembali</span>
             </button>
             
-            <div className="flex-grow sm:flex-grow-0 flex items-center gap-4 w-auto sm:w-auto">
+            <div className="flex-grow sm:flex-grow-0 flex items-center gap-2 sm:gap-4 w-auto sm:w-auto">
+              {currentStep < highestStep && (
+                <button
+                  onClick={() => {
+                    if (validateStep(currentStep)) {
+                      setCurrentStep(highestStep);
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    } else {
+                      scrollToError();
+                      Swal.fire({
+                        icon: 'warning',
+                        title: 'Data Belum Lengkap',
+                        text: 'Harap lengkapi semua bagian yang bertanda merah sebelum melompat ke tahap berikutnya.',
+                        confirmButtonColor: '#005AC2'
+                      });
+                      trackEvent('frontend_validation_error', { step: currentStep, errors: 'Jump failed' });
+                    }
+                  }}
+                  disabled={isSubmitting}
+                  className="hidden sm:flex text-primary font-bold text-sm items-center gap-1 hover:underline px-4 transition-all"
+                >
+                  Ke Tahap {highestStep} <span className="material-symbols-outlined text-[16px]">fast_forward</span>
+                </button>
+              )}
+              
               <button
                 onClick={handleNext}
                 disabled={isSubmitting}

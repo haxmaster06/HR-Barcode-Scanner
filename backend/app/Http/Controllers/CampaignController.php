@@ -107,7 +107,9 @@ class CampaignController extends Controller
             'title' => 'sometimes|string|max:255',
             'department' => 'sometimes|string|max:255',
             'location' => 'sometimes|string|max:255',
-            'status' => 'sometimes|string|in:active,draft,closed',
+            'seniority' => 'sometimes|string|max:255',
+            'target_salary' => 'nullable|string|max:255',
+            'status' => 'sometimes|string|in:active,paused,closed',
             'priority' => 'sometimes|string|in:high,medium,low',
             'description' => 'nullable|string',
             'required_skills' => 'nullable|array',
@@ -120,6 +122,7 @@ class CampaignController extends Controller
         ]);
 
         $campaign->update($validated);
+        $campaign->load('minEducation');
 
         return response()->json([
             'status' => 'success',

@@ -6,6 +6,7 @@ import Link from 'next/link';
 import Swal from 'sweetalert2';
 import QuestionBuilder from '@/components/dashboard/QuestionBuilder';
 import CampaignCreateModal from '@/components/dashboard/CampaignCreateModal';
+import CampaignEditModal from '@/components/dashboard/CampaignEditModal';
 import { QRCodeCanvas } from 'qrcode.react';
 
 interface Campaign {
@@ -18,6 +19,11 @@ interface Campaign {
   priority: string;
   launched_at: string;
   location: string;
+  seniority?: string;
+  target_salary?: string;
+  description?: string;
+  min_education_id?: number;
+  min_education?: { id: number; name: string };
   barcode_expiry_type?: string;
   expires_at?: string;
   closed_at?: string;
@@ -38,6 +44,7 @@ function CampaignList() {
   // Pagination State
   const [currentPage, setCurrentPage] = useState(1);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const itemsPerPage = 7; // keep it 7 or 8 so less scrolling
 
   const fetchCampaigns = async () => {
@@ -192,71 +199,15 @@ function CampaignList() {
     );
   };
 
-  const handleEdit = async (campaign: Campaign) => {
-    const newTitle = prompt('Ubah Nama Kampanye:', campaign.title);
-    if (!newTitle || newTitle === campaign.title) return;
-    try {
-      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:7100'}/api/campaigns/${campaign.id}`, {
-        method: 'PUT',
-        headers: { 'Accept': 'application/json', 'Content-Type': 'application/json' },
-        body: JSON.stringify({ title: newTitle })
-      });
-      const result = await response.json();
-      if (result.status === 'success') {
-        setCampaigns(prev => prev.map(c => c.id === campaign.id ? { ...c, title: newTitle } : c));
-        if (selectedCampaign?.id === campaign.id) {
-          setSelectedCampaign({ ...campaign, title: newTitle });
-        }
-      }
-    } catch (error) {
-      console.error('Gagal mengubah nama:', error);
-    }
+  const handleEditCampaign = (campaign: Campaign) => {
+    setSelectedCampaign(campaign);
+    setIsEditModalOpen(true);
   };
 
-  const handleEditDeadline = async (campaign: Campaign) => {
-    const defaultDate = campaign.closed_at ? campaign.closed_at.slice(0, 10) : '';
-    
-    const { value: formValues } = await Swal.fire({
-      title: 'Ubah Batas Akhir',
-      html: `
-        <div style="margin-bottom: 1rem; text-align: center; font-size: 14px; opacity: 0.8;">Kosongkan form jika kampanye ini tanpa batas waktu (Selamanya).</div>
-        <input type="date" id="swal-input1" class="swal2-input" value="${defaultDate}" style="width: 80%; max-width: 300px;">
-      `,
-      focusConfirm: false,
-      showCancelButton: true,
-      confirmButtonText: 'Simpan',
-      cancelButtonText: 'Batal',
-      confirmButtonColor: '#4f46e5',
-      preConfirm: () => {
-        return (document.getElementById('swal-input1') as HTMLInputElement).value;
-      }
-    });
-
-    if (formValues === undefined) return;
-    const newDeadline = formValues as string;
-    
-    if (newDeadline === defaultDate) return;
-
-    try {
-      const payloadDate = newDeadline.trim() === '' ? null : newDeadline.trim();
-      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:7100'}/api/campaigns/${campaign.id}`, {
-        method: 'PUT',
-        headers: { 'Accept': 'application/json', 'Content-Type': 'application/json' },
-        body: JSON.stringify({ closed_at: payloadDate })
-      });
-      const result = await response.json();
-      if (result.status === 'success') {
-        setCampaigns(prev => prev.map(c => c.id === campaign.id ? { ...c, closed_at: payloadDate || undefined } : c));
-        if (selectedCampaign?.id === campaign.id) {
-          setSelectedCampaign({ ...campaign, closed_at: payloadDate || undefined });
-        }
-      } else {
-        alert('Gagal menyimpan perubahan');
-      }
-    } catch (error) {
-      console.error('Gagal memperbarui batas waktu:', error);
-      alert('Terjadi kesalahan jaringan.');
-    }
+  const handleEditSuccess = (updatedData: any) => {
+    const updatedCampaign = { ...selectedCampaign, ...updatedData } as Campaign;
+    setCampaigns(prev => prev.map(c => c.id === updatedCampaign.id ? updatedCampaign : c));
+    setSelectedCampaign(updatedCampaign);
   };
 
   const handleToggleScoring = async (campaign: Campaign) => {
@@ -631,20 +582,11 @@ function CampaignList() {
                     </span>
                     <div className="flex-1">
                       <p className="text-[10px] font-black uppercase tracking-widest opacity-60">Batas Akhir Lamaran</p>
-                      <div className="flex items-center gap-2">
-                        <p className="text-xs font-bold">
-                          {selectedCampaign.closed_at 
-                            ? new Date(selectedCampaign.closed_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })
-                            : 'Tanpa Batas'}
-                        </p>
-                        <button 
-                          onClick={() => handleEditDeadline(selectedCampaign)}
-                          className="hover:text-primary transition-colors flex items-center justify-center p-1 rounded-md hover:bg-slate-200/50"
-                          title="Ubah Batas Waktu"
-                        >
-                          <span className="material-symbols-outlined text-[14px]">edit</span>
-                        </button>
-                      </div>
+                      <p className="text-xs font-bold">
+                        {selectedCampaign.closed_at 
+                          ? new Date(selectedCampaign.closed_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })
+                          : 'Tanpa Batas'}
+                      </p>
                     </div>
                   </div>
 
@@ -706,11 +648,11 @@ function CampaignList() {
                   </button>
                   <div className="flex gap-2">
                     <button
-                      onClick={() => handleEdit(selectedCampaign)}
+                      onClick={() => handleEditCampaign(selectedCampaign)}
                       className="flex-1 bg-slate-100 text-slate-600 font-bold py-2.5 rounded-xl flex items-center justify-center gap-1.5 text-xs hover:bg-slate-200 active:scale-[0.98] transition-all"
                     >
                       <span className="material-symbols-outlined text-sm">edit</span>
-                      Edit Nama
+                      Edit Kampanye
                     </button>
                     <button
                       onClick={() => handleDelete(selectedCampaign.id)}
@@ -783,6 +725,13 @@ function CampaignList() {
         onSuccess={() => {
           fetchCampaigns();
         }}
+      />
+
+      <CampaignEditModal
+        isOpen={isEditModalOpen}
+        onClose={() => setIsEditModalOpen(false)}
+        onSuccess={handleEditSuccess}
+        campaign={selectedCampaign}
       />
     </div>
   );

@@ -80,10 +80,10 @@ export default function TopNav({ onMenuClick }: TopNavProps) {
         fetchInitialNotifications();
     };
 
-    channel.on('applicant.applied', handleApplicantApplied);
+    channel.listen('.applicant.applied', handleApplicantApplied);
 
     return () => {
-      channel?.subscription?.unbind('applicant.applied', handleApplicantApplied);
+      channel.stopListening('.applicant.applied', handleApplicantApplied);
     };
   }, []);
 

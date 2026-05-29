@@ -319,7 +319,7 @@ function PelamarContent() {
     channel.listen('.applicant.applied', handleApplicantApplied);
 
     return () => {
-      channel.stopListening('.applicant.applied');
+      channel.stopListening('.applicant.applied', handleApplicantApplied);
     };
   }, []);
 
@@ -553,7 +553,8 @@ function PelamarContent() {
                     className="w-full bg-surface-container-low border border-outline-variant/10 rounded-xl text-sm px-3 py-2.5 focus:ring-2 focus:ring-primary/20 transition-all shadow-sm cursor-pointer">
                     <option>Semua Status</option>
                     <option value="pending">Baru / Pending</option>
-                    <option value="reviewed">Direview</option>
+                    <option value="interviewing">Interview</option>
+                    <option value="qualified">Diterima</option>
                     <option value="rejected">Ditolak</option>
                   </select>
                 </div>

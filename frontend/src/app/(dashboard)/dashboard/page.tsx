@@ -75,16 +75,19 @@ export default function BerandaPage() {
 
     if (echo) {
       const channel = echo.channel('applicants');
-      channel.listen('ApplicantApplied', () => {
+      const handleApplicantApplied = () => {
         fetchDashboard(false);
-      });
-      channel.listen('ApplicantSubmitted', () => {
+      };
+      const handleApplicantSubmitted = () => {
         fetchDashboard(false);
-      });
+      };
+
+      channel.listen('.applicant.applied', handleApplicantApplied);
+      channel.listen('ApplicantSubmitted', handleApplicantSubmitted);
 
       return () => {
-        channel.stopListening('ApplicantApplied');
-        channel.stopListening('ApplicantSubmitted');
+        channel.stopListening('.applicant.applied', handleApplicantApplied);
+        channel.stopListening('ApplicantSubmitted', handleApplicantSubmitted);
       };
     }
   }, []);

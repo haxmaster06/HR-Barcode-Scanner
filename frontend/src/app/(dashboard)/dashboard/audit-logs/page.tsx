@@ -112,14 +112,15 @@ export default function AuditLogsPage() {
     // Real-time WebSockets via Laravel Echo
     if (echo) {
       const channel = echo.channel('audit-logs');
-      channel.listen('AuditLogCreated', () => {
+      const handleAuditLogCreated = () => {
         // Refetch silently when a new log arrives
         fetchStats();
         fetchLogs(false);
-      });
+      };
+      channel.listen('AuditLogCreated', handleAuditLogCreated);
 
       return () => {
-        channel.stopListening('AuditLogCreated');
+        channel.stopListening('AuditLogCreated', handleAuditLogCreated);
         echo?.leaveChannel('audit-logs');
       };
     }

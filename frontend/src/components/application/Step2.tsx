@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import ImageCropModal from './ImageCropModal';
+import Swal from 'sweetalert2';
 
 interface Step2Props {
   formData: any;
@@ -16,11 +17,41 @@ export default function Step2({ formData, updateFormData, campaign, errors = {} 
     updateFormData({ [e.target.name]: e.target.value });
   };
 
-  /** Opens crop modal after file selection */
+  /** Opens crop modal after file selection with validation */
   const handlePhotoSelect = (e: React.ChangeEvent<HTMLInputElement>, fieldName: string) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (!file.type.startsWith('image/')) return;
+
+    const fieldLabel = fieldName === 'photo_ktp' ? 'Foto KTP' : 'Foto Diri';
+
+    // Validate type is image (jpeg, png, webp)
+    const fileExt = file.name.split('.').pop()?.toLowerCase() || '';
+    const isImage = file.type.startsWith('image/') || ['jpg', 'jpeg', 'png', 'webp'].includes(fileExt);
+    if (!isImage) {
+      Swal.fire({
+        icon: 'error',
+        title: 'Format Gambar Tidak Sesuai',
+        html: `File <strong>${file.name}</strong> harus berupa gambar.<br><br>Format yang diperbolehkan hanya: <strong>JPG, JPEG, PNG, WEBP</strong>.`,
+        confirmButtonColor: '#005AC2',
+        confirmButtonText: 'Mengerti'
+      });
+      e.target.value = '';
+      return;
+    }
+
+    // Validate size (max 10MB, matching backend max:10240)
+    const maxSizeBytes = 10 * 1024 * 1024;
+    if (file.size > maxSizeBytes) {
+      Swal.fire({
+        icon: 'error',
+        title: 'Ukuran Gambar Terlalu Besar',
+        html: `Gambar <strong>${file.name}</strong> melebihi batas ukuran.<br><br>Ukuran maksimal yang diperbolehkan adalah <strong>10 MB</strong>.`,
+        confirmButtonColor: '#005AC2',
+        confirmButtonText: 'Mengerti'
+      });
+      e.target.value = '';
+      return;
+    }
 
     const objectUrl = URL.createObjectURL(file);
     setCropModal({ field: fieldName, src: objectUrl });
@@ -57,10 +88,50 @@ export default function Step2({ formData, updateFormData, campaign, errors = {} 
     }
   };
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>, fieldName: string) => {
+  const validateFile = (file: File, fieldLabel: string): boolean => {
+    const allowedExtensions = ['pdf', 'jpg', 'jpeg', 'png', 'webp'];
+    const allowedMimeTypes = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp', 'image/jpg'];
+    const maxSizeBytes = 20 * 1024 * 1024; // 20 MB
+
+    const fileExt = file.name.split('.').pop()?.toLowerCase() || '';
+    const fileMime = file.type?.toLowerCase() || '';
+
+    const isTypeValid = allowedExtensions.includes(fileExt) || allowedMimeTypes.includes(fileMime);
+    const isSizeValid = file.size <= maxSizeBytes;
+
+    if (!isTypeValid) {
+      Swal.fire({
+        icon: 'error',
+        title: 'Format File Tidak Sesuai',
+        html: `File <strong>${file.name}</strong> tidak dapat diunggah.<br><br>Format yang diperbolehkan untuk <strong>${fieldLabel}</strong> hanya: <strong>PDF, JPG, JPEG, PNG, WEBP</strong>.`,
+        confirmButtonColor: '#005AC2',
+        confirmButtonText: 'Mengerti'
+      });
+      return false;
+    }
+
+    if (!isSizeValid) {
+      Swal.fire({
+        icon: 'error',
+        title: 'Ukuran File Terlalu Besar',
+        html: `File <strong>${file.name}</strong> melebihi batas ukuran.<br><br>Ukuran maksimal yang diperbolehkan adalah <strong>20 MB</strong>.`,
+        confirmButtonColor: '#005AC2',
+        confirmButtonText: 'Mengerti'
+      });
+      return false;
+    }
+
+    return true;
+  };
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>, fieldName: string, fieldLabel: string) => {
     const file = e.target.files?.[0];
     if (file) {
-      updateFormData({ [fieldName]: file });
+      if (validateFile(file, fieldLabel)) {
+        updateFormData({ [fieldName]: file });
+      } else {
+        e.target.value = ''; // Reset input
+      }
     }
   };
 
@@ -251,7 +322,7 @@ export default function Step2({ formData, updateFormData, campaign, errors = {} 
                       <span className="material-symbols-outlined text-on-surface text-lg">crop</span>
                     </button>
                     <label className="w-10 h-10 rounded-xl bg-white/90 flex items-center justify-center shadow-lg hover:scale-105 transition-transform cursor-pointer" title="Ganti Foto">
-                      <input type="file" accept="image/jpeg,image/png" onChange={(e) => handlePhotoSelect(e, 'photo_self')} className="hidden" />
+                      <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => handlePhotoSelect(e, 'photo_self')} className="hidden" />
                       <span className="material-symbols-outlined text-on-surface text-lg">swap_horiz</span>
                     </label>
                   </div>
@@ -259,12 +330,12 @@ export default function Step2({ formData, updateFormData, campaign, errors = {} 
                 </>
               ) : (
                 <label className="flex flex-col items-center justify-center h-full cursor-pointer gap-2 p-4">
-                  <input type="file" accept="image/jpeg,image/png" onChange={(e) => handlePhotoSelect(e, 'photo_self')} className="hidden" required={!formData.photo_self} />
+                  <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => handlePhotoSelect(e, 'photo_self')} className="hidden" required={!formData.photo_self} />
                   <div className="w-14 h-14 rounded-xl bg-primary/8 flex items-center justify-center">
                     <span className="material-symbols-outlined text-3xl text-primary/60">photo_camera</span>
                   </div>
                   <p className="text-sm font-bold text-on-surface">Foto Diri</p>
-                  <p className="text-[10px] text-outline-variant text-center">Pasfoto portrait<br/>JPG/PNG maks. 3MB</p>
+                  <p className="text-[10px] text-outline-variant text-center">Pasfoto portrait<br/>JPG/PNG/WEBP maks. 10MB</p>
                 </label>
               )}
             </div>
@@ -285,7 +356,7 @@ export default function Step2({ formData, updateFormData, campaign, errors = {} 
                         <span className="material-symbols-outlined text-on-surface text-lg">crop</span>
                       </button>
                       <label className="w-10 h-10 rounded-xl bg-white/90 flex items-center justify-center shadow-lg hover:scale-105 transition-transform cursor-pointer" title="Ganti Foto">
-                        <input type="file" accept="image/jpeg,image/png" onChange={(e) => handlePhotoSelect(e, 'photo_ktp')} className="hidden" />
+                        <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => handlePhotoSelect(e, 'photo_ktp')} className="hidden" />
                         <span className="material-symbols-outlined text-on-surface text-lg">swap_horiz</span>
                       </label>
                     </div>
@@ -293,12 +364,12 @@ export default function Step2({ formData, updateFormData, campaign, errors = {} 
                   </>
                 ) : (
                   <label className="flex flex-col items-center justify-center h-full cursor-pointer gap-2 p-4">
-                    <input type="file" accept="image/jpeg,image/png" onChange={(e) => handlePhotoSelect(e, 'photo_ktp')} className="hidden" required={!formData.photo_ktp} />
+                    <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => handlePhotoSelect(e, 'photo_ktp')} className="hidden" required={!formData.photo_ktp} />
                     <div className="w-12 h-12 rounded-xl bg-primary/8 flex items-center justify-center">
                       <span className="material-symbols-outlined text-2xl text-primary/60">badge</span>
                     </div>
                     <p className="text-sm font-bold text-on-surface">Foto KTP</p>
-                    <p className="text-[10px] text-outline-variant">JPG/PNG maks. 3MB</p>
+                    <p className="text-[10px] text-outline-variant">JPG/PNG/WEBP maks. 10MB</p>
                   </label>
                 )}
               </div>
@@ -315,67 +386,79 @@ export default function Step2({ formData, updateFormData, campaign, errors = {} 
         {/* Upload Dokumen Opsional */}
         <div className="pt-2">
           <h3 className="text-sm font-semibold text-on-surface-variant mb-1 ml-1">Upload Dokumen Tambahan</h3>
-          <p className="text-[11px] text-outline-variant mb-3 ml-1 italic">Opsional — Lampirkan untuk memperkuat peluang Anda. (PDF/JPG/PNG maks. 5MB)</p>
+          <p className="text-[11px] text-outline-variant mb-3 ml-1 italic">Opsional — Lampirkan untuk memperkuat peluang Anda. (PDF, JPG, JPEG, PNG, WEBP maks. 20MB per file)</p>
           
-          <div className="space-y-2">
+          <div className="space-y-3">
             {/* CV */}
-            <div className="relative bg-surface-container-low rounded-xl hover:bg-surface-container-high/50 transition-all p-3.5 flex items-center gap-3 overflow-hidden group cursor-pointer border border-outline-variant/8 hover:border-primary/20">
-              <input type="file" accept=".pdf,image/jpeg,image/png" onChange={(e) => handleFileChange(e, 'document_cv')} className="absolute inset-0 opacity-0 cursor-pointer z-10" />
-              <div className={`w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0 ${formData.document_cv ? 'bg-primary/10' : 'bg-surface-container'}`}>
-                <span className={`material-symbols-outlined text-xl ${formData.document_cv ? 'text-primary' : 'text-outline-variant/50'}`}>
-                  {formData.document_cv ? 'check_circle' : 'description'}
-                </span>
+            <div>
+              <div className="relative bg-surface-container-low rounded-xl hover:bg-surface-container-high/50 transition-all p-3.5 flex items-center gap-3 overflow-hidden group cursor-pointer border border-outline-variant/8 hover:border-primary/20">
+                <input type="file" accept=".pdf,image/jpeg,image/png,image/webp" onChange={(e) => handleFileChange(e, 'document_cv', 'CV / Resume')} className="absolute inset-0 opacity-0 cursor-pointer z-10" />
+                <div className={`w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0 ${formData.document_cv ? 'bg-primary/10' : 'bg-surface-container'}`}>
+                  <span className={`material-symbols-outlined text-xl ${formData.document_cv ? 'text-primary' : 'text-outline-variant/50'}`}>
+                    {formData.document_cv ? 'check_circle' : 'description'}
+                  </span>
+                </div>
+                <div className="flex-1 truncate">
+                  <p className="text-sm font-bold text-on-surface">CV / Resume <span className="text-[10px] font-medium opacity-50 ml-1">(Opsional)</span></p>
+                  <p className="text-[10px] text-outline-variant truncate">{formData.document_cv?.name || 'PDF, JPG, PNG, WEBP (Maks. 20MB)'}</p>
+                </div>
+                <span className="material-symbols-outlined text-outline-variant/30 text-lg">upload</span>
               </div>
-              <div className="flex-1 truncate">
-                <p className="text-sm font-bold text-on-surface">CV / Resume <span className="text-[10px] font-medium opacity-50 ml-1">(Opsional)</span></p>
-                <p className="text-[10px] text-outline-variant truncate">{formData.document_cv?.name || 'Belum dipilih — klik untuk upload'}</p>
-              </div>
-              <span className="material-symbols-outlined text-outline-variant/30 text-lg">upload</span>
+              {errors.document_cv && <p className="text-error text-[11px] font-bold mt-1.5 ml-1 animate-in fade-in">{errors.document_cv}</p>}
             </div>
 
             {/* Ijazah */}
-            <div className="relative bg-surface-container-low rounded-xl hover:bg-surface-container-high/50 transition-all p-3.5 flex items-center gap-3 overflow-hidden group cursor-pointer border border-outline-variant/8 hover:border-primary/20">
-              <input type="file" accept=".pdf,image/jpeg,image/png" onChange={(e) => handleFileChange(e, 'document_ijazah')} className="absolute inset-0 opacity-0 cursor-pointer z-10" />
-              <div className={`w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0 ${formData.document_ijazah ? 'bg-primary/10' : 'bg-surface-container'}`}>
-                <span className={`material-symbols-outlined text-xl ${formData.document_ijazah ? 'text-primary' : 'text-outline-variant/50'}`}>
-                  {formData.document_ijazah ? 'check_circle' : 'workspace_premium'}
-                </span>
+            <div>
+              <div className="relative bg-surface-container-low rounded-xl hover:bg-surface-container-high/50 transition-all p-3.5 flex items-center gap-3 overflow-hidden group cursor-pointer border border-outline-variant/8 hover:border-primary/20">
+                <input type="file" accept=".pdf,image/jpeg,image/png,image/webp" onChange={(e) => handleFileChange(e, 'document_ijazah', 'Ijazah Terakhir')} className="absolute inset-0 opacity-0 cursor-pointer z-10" />
+                <div className={`w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0 ${formData.document_ijazah ? 'bg-primary/10' : 'bg-surface-container'}`}>
+                  <span className={`material-symbols-outlined text-xl ${formData.document_ijazah ? 'text-primary' : 'text-outline-variant/50'}`}>
+                    {formData.document_ijazah ? 'check_circle' : 'workspace_premium'}
+                  </span>
+                </div>
+                <div className="flex-1 truncate">
+                  <p className="text-sm font-bold text-on-surface">Ijazah Terakhir <span className="text-[10px] font-medium opacity-50 ml-1">(Opsional)</span></p>
+                  <p className="text-[10px] text-outline-variant truncate">{formData.document_ijazah?.name || 'PDF, JPG, PNG, WEBP (Maks. 20MB)'}</p>
+                </div>
+                <span className="material-symbols-outlined text-outline-variant/30 text-lg">upload</span>
               </div>
-              <div className="flex-1 truncate">
-                <p className="text-sm font-bold text-on-surface">Ijazah Terakhir <span className="text-[10px] font-medium opacity-50 ml-1">(Opsional)</span></p>
-                <p className="text-[10px] text-outline-variant truncate">{formData.document_ijazah?.name || 'Belum dipilih — klik untuk upload'}</p>
-              </div>
-              <span className="material-symbols-outlined text-outline-variant/30 text-lg">upload</span>
+              {errors.document_ijazah && <p className="text-error text-[11px] font-bold mt-1.5 ml-1 animate-in fade-in">{errors.document_ijazah}</p>}
             </div>
 
             {/* Transkrip Nilai */}
-            <div className="relative bg-surface-container-low rounded-xl hover:bg-surface-container-high/50 transition-all p-3.5 flex items-center gap-3 overflow-hidden group cursor-pointer border border-outline-variant/8 hover:border-primary/20">
-              <input type="file" accept=".pdf,image/jpeg,image/png" onChange={(e) => handleFileChange(e, 'document_transcript')} className="absolute inset-0 opacity-0 cursor-pointer z-10" />
-              <div className={`w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0 ${formData.document_transcript ? 'bg-primary/10' : 'bg-surface-container'}`}>
-                <span className={`material-symbols-outlined text-xl ${formData.document_transcript ? 'text-primary' : 'text-outline-variant/50'}`}>
-                  {formData.document_transcript ? 'check_circle' : 'receipt_long'}
-                </span>
+            <div>
+              <div className="relative bg-surface-container-low rounded-xl hover:bg-surface-container-high/50 transition-all p-3.5 flex items-center gap-3 overflow-hidden group cursor-pointer border border-outline-variant/8 hover:border-primary/20">
+                <input type="file" accept=".pdf,image/jpeg,image/png,image/webp" onChange={(e) => handleFileChange(e, 'document_transcript', 'Transkrip Nilai')} className="absolute inset-0 opacity-0 cursor-pointer z-10" />
+                <div className={`w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0 ${formData.document_transcript ? 'bg-primary/10' : 'bg-surface-container'}`}>
+                  <span className={`material-symbols-outlined text-xl ${formData.document_transcript ? 'text-primary' : 'text-outline-variant/50'}`}>
+                    {formData.document_transcript ? 'check_circle' : 'receipt_long'}
+                  </span>
+                </div>
+                <div className="flex-1 truncate">
+                  <p className="text-sm font-bold text-on-surface">Transkrip Nilai <span className="text-[10px] font-medium opacity-50 ml-1">(Opsional)</span></p>
+                  <p className="text-[10px] text-outline-variant truncate">{formData.document_transcript?.name || 'PDF, JPG, PNG, WEBP (Maks. 20MB)'}</p>
+                </div>
+                <span className="material-symbols-outlined text-outline-variant/30 text-lg">upload</span>
               </div>
-              <div className="flex-1 truncate">
-                <p className="text-sm font-bold text-on-surface">Transkrip Nilai <span className="text-[10px] font-medium opacity-50 ml-1">(Opsional)</span></p>
-                <p className="text-[10px] text-outline-variant truncate">{formData.document_transcript?.name || 'Belum dipilih — klik untuk upload'}</p>
-              </div>
-              <span className="material-symbols-outlined text-outline-variant/30 text-lg">upload</span>
+              {errors.document_transcript && <p className="text-error text-[11px] font-bold mt-1.5 ml-1 animate-in fade-in">{errors.document_transcript}</p>}
             </div>
 
             {/* Portfolio File */}
-            <div className="relative bg-surface-container-low rounded-xl hover:bg-surface-container-high/50 transition-all p-3.5 flex items-center gap-3 overflow-hidden group cursor-pointer border border-outline-variant/8 hover:border-primary/20">
-              <input type="file" accept=".pdf,image/jpeg,image/png" onChange={(e) => handleFileChange(e, 'document_portfolio')} className="absolute inset-0 opacity-0 cursor-pointer z-10" />
-              <div className={`w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0 ${formData.document_portfolio ? 'bg-primary/10' : 'bg-surface-container'}`}>
-                <span className={`material-symbols-outlined text-xl ${formData.document_portfolio ? 'text-primary' : 'text-outline-variant/50'}`}>
-                  {formData.document_portfolio ? 'check_circle' : 'folder_special'}
-                </span>
+            <div>
+              <div className="relative bg-surface-container-low rounded-xl hover:bg-surface-container-high/50 transition-all p-3.5 flex items-center gap-3 overflow-hidden group cursor-pointer border border-outline-variant/8 hover:border-primary/20">
+                <input type="file" accept=".pdf,image/jpeg,image/png,image/webp" onChange={(e) => handleFileChange(e, 'document_portfolio', 'File Portfolio')} className="absolute inset-0 opacity-0 cursor-pointer z-10" />
+                <div className={`w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0 ${formData.document_portfolio ? 'bg-primary/10' : 'bg-surface-container'}`}>
+                  <span className={`material-symbols-outlined text-xl ${formData.document_portfolio ? 'text-primary' : 'text-outline-variant/50'}`}>
+                    {formData.document_portfolio ? 'check_circle' : 'folder_special'}
+                  </span>
+                </div>
+                <div className="flex-1 truncate">
+                  <p className="text-sm font-bold text-on-surface">File Portfolio <span className="text-[10px] font-medium opacity-50 ml-1">(Opsional)</span></p>
+                  <p className="text-[10px] text-outline-variant truncate">{formData.document_portfolio?.name || 'PDF, JPG, PNG, WEBP (Maks. 20MB)'}</p>
+                </div>
+                <span className="material-symbols-outlined text-outline-variant/30 text-lg">upload</span>
               </div>
-              <div className="flex-1 truncate">
-                <p className="text-sm font-bold text-on-surface">File Portfolio <span className="text-[10px] font-medium opacity-50 ml-1">(Opsional)</span></p>
-                <p className="text-[10px] text-outline-variant truncate">{formData.document_portfolio?.name || 'Belum dipilih — klik untuk upload'}</p>
-              </div>
-              <span className="material-symbols-outlined text-outline-variant/30 text-lg">upload</span>
+              {errors.document_portfolio && <p className="text-error text-[11px] font-bold mt-1.5 ml-1 animate-in fade-in">{errors.document_portfolio}</p>}
             </div>
 
             {/* Sertifikat - Multiple */}
@@ -383,14 +466,20 @@ export default function Step2({ formData, updateFormData, campaign, errors = {} 
               <div className="relative bg-surface-container-low rounded-xl hover:bg-surface-container-high/50 transition-all p-3.5 flex items-center gap-3 overflow-hidden group cursor-pointer border border-outline-variant/8 hover:border-primary/20">
                 <input 
                   type="file" 
-                  accept=".pdf,image/jpeg,image/png" 
+                  accept=".pdf,image/jpeg,image/png,image/webp" 
                   multiple
                   onChange={(e) => {
                     const files = Array.from(e.target.files || []);
-                    if (files.length > 0) {
+                    const validFiles: File[] = [];
+                    for (const file of files) {
+                      if (validateFile(file, 'Sertifikat Pendukung')) {
+                        validFiles.push(file);
+                      }
+                    }
+                    if (validFiles.length > 0) {
                       const currentRaw = formData.document_sertifikat;
                       const current = Array.isArray(currentRaw) ? currentRaw : (currentRaw ? [currentRaw] : []);
-                      updateFormData({ document_sertifikat: [...current, ...files] });
+                      updateFormData({ document_sertifikat: [...current, ...validFiles] });
                     }
                     e.target.value = '';
                   }} 
@@ -406,11 +495,12 @@ export default function Step2({ formData, updateFormData, campaign, errors = {} 
                   <p className="text-[10px] text-outline-variant truncate">
                     {(formData.document_sertifikat?.length > 0)
                       ? `${formData.document_sertifikat.length} file terpilih — klik untuk tambah lagi`
-                      : 'Belum dipilih — bisa upload lebih dari 1 file'}
+                      : 'Bisa lebih dari 1 file | PDF, JPG, PNG, WEBP (Maks. 20MB)'}
                   </p>
                 </div>
                 <span className="material-symbols-outlined text-outline-variant/30 text-lg">add_circle</span>
               </div>
+              {errors.document_sertifikat && <p className="text-error text-[11px] font-bold mt-1.5 ml-1 animate-in fade-in">{errors.document_sertifikat}</p>}
 
               {/* List of uploaded sertifikat files */}
               {formData.document_sertifikat?.length > 0 && (

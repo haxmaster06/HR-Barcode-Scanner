@@ -19,14 +19,10 @@ class DashboardController extends Controller
     {
         // Fetch thresholds from config
         $tQual = (int) ScoringConfig::get('threshold_qualified', 70);
-        $tRej = (int) ScoringConfig::get('threshold_rejected', 40);
 
         $totalApplicants = Applicant::count();
         $qualifiedCandidates = Applicant::where('score', '>=', $tQual)->count();
-        $rejectedCandidates = Applicant::where(function($q) use ($tRej) {
-            $q->where('status', 'rejected')
-              ->orWhere(fn($sq) => $sq->where('score', '<', $tRej)->where('score', '>', 0));
-        })->count();
+        $rejectedCandidates = Applicant::where('status', 'rejected')->count();
         
         // Calculate velocity (last 30 days)
         $velocity = [];
@@ -115,9 +111,9 @@ class DashboardController extends Controller
         $applicantTrend = ($applicantTrendRaw >= 0 ? '+' : '') . "{$applicantTrendRaw}%";
 
         $lastWeekRejected = Applicant::whereBetween('created_at', [$lastWeekStart, $lastWeekEnd])
-            ->where(function($q) use ($tRej) { $q->where('status', 'rejected')->orWhere(fn($sq) => $sq->where('score', '<', $tRej)->where('score', '>', 0)); })->count();
+            ->where('status', 'rejected')->count();
         $thisWeekRejected = Applicant::where('created_at', '>=', $thisWeekStart)
-            ->where(function($q) use ($tRej) { $q->where('status', 'rejected')->orWhere(fn($sq) => $sq->where('score', '<', $tRej)->where('score', '>', 0)); })->count();
+            ->where('status', 'rejected')->count();
         $rejectedTrendRaw = $lastWeekRejected > 0 
             ? round((($thisWeekRejected - $lastWeekRejected) / $lastWeekRejected) * 100) 
             : 0;

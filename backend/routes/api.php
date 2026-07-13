@@ -9,6 +9,7 @@ use App\Http\Controllers\QrCodeController;
 use App\Http\Controllers\QuestionController;
 use App\Http\Controllers\MasterDataController;
 use App\Http\Controllers\QuestionnaireTemplateController;
+use App\Http\Controllers\AuditLogController;
 
 /*
 |--------------------------------------------------------------------------
@@ -17,6 +18,15 @@ use App\Http\Controllers\QuestionnaireTemplateController;
 */
 Route::get('/campaigns/{token}', [CampaignController::class, 'showByToken']);
 Route::post('/campaigns/{token}/apply', [ApplicationController::class, 'store']);
+Route::post('/audit-log', [AuditLogController::class, 'store']);
+
+// Applicant documents (PII) — self-authenticating via signed URL, no direct public
+// storage access. Signed URLs are only ever generated for authenticated HR users.
+Route::get('/files/applicant/{id}/{type}', [ApplicationController::class, 'serveFile'])
+    ->middleware('signed')
+    ->name('applicant.file');
+
+
 
 // Public Master Data (diakses oleh form pelamar untuk dropdown)
 Route::get('/master/education-levels', [MasterDataController::class, 'educationIndex']);
@@ -35,7 +45,8 @@ Route::get('/master/education-levels/list', [MasterDataController::class, 'educa
 */
 
 // Authentication
-Route::post('/login', [App\Http\Controllers\AuthController::class, 'login']);
+Route::post('/login', [App\Http\Controllers\AuthController::class, 'login'])
+    ->middleware('throttle:6,1');
 
 Route::middleware('auth:sanctum')->group(function () {
     // Authentication
@@ -48,7 +59,15 @@ Route::middleware('auth:sanctum')->group(function () {
     // Dashboard Stats
     Route::get('/dashboard', [DashboardController::class, 'index']);
 
+    // Audit Logs
+    Route::get('/audit-logs', [AuditLogController::class, 'index']);
+    Route::get('/audit-logs/stats', [AuditLogController::class, 'stats']);
+    Route::get('/audit-logs/sessions/{sessionId}', [AuditLogController::class, 'sessionTimeline']);
+    Route::delete('/audit-logs/{id}', [AuditLogController::class, 'destroy']);
+    Route::post('/audit-logs/bulk-delete', [AuditLogController::class, 'bulkDestroy']);
+
     // Campaign Management
+    Route::post('/campaigns-bulk-delete', [CampaignController::class, 'bulkDestroy']);
     Route::apiResource('campaigns', CampaignController::class)->except(['show']);
     Route::get('/campaigns/{id}', [CampaignController::class, 'show']);
     Route::get('/campaigns/{id}/qr', [QrCodeController::class, 'generate']);
@@ -56,8 +75,10 @@ Route::middleware('auth:sanctum')->group(function () {
     // Question Management
     Route::get('/campaigns/{id}/questions', [QuestionController::class, 'index']);
     Route::post('/campaigns/{id}/questions', [QuestionController::class, 'store']);
+    Route::post('/campaigns/{id}/questions/reorder', [QuestionController::class, 'reorder']);
     Route::put('/campaigns/{id}/questions/{questionId}', [QuestionController::class, 'update']);
     Route::delete('/campaigns/{id}/questions/{questionId}', [QuestionController::class, 'destroy']);
+    Route::delete('/campaigns/{id}/questions', [QuestionController::class, 'destroyAll']);
 
     // Applicants Management
     Route::get('/applicants', [ApplicationController::class, 'index']);
@@ -67,6 +88,8 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::delete('/applicants/{id}', [ApplicationController::class, 'destroy']);
     Route::post('/applicants/bulk-delete', [ApplicationController::class, 'bulkDestroy']);
     Route::get('/applicants/{id}/documents/{type}', [ApplicationController::class, 'downloadDocument']);
+    Route::get('/applicants/{id}/ktp-image', [ApplicationController::class, 'ktpImage']);
+    Route::post('/applicants/{id}/toggle-scoring', [ApplicationController::class, 'toggleScoring']);
 
     // Master Data Management (CUD — Read is public above)
     Route::post('/master/education-levels', [MasterDataController::class, 'educationStore']);
@@ -99,11 +122,13 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/questionnaire-templates', [QuestionnaireTemplateController::class, 'store']);
     Route::put('/questionnaire-templates/{id}', [QuestionnaireTemplateController::class, 'update']);
     Route::delete('/questionnaire-templates/{id}', [QuestionnaireTemplateController::class, 'destroy']);
+    Route::post('/questionnaire-templates/bulk-delete', [QuestionnaireTemplateController::class, 'bulkDestroy']);
     Route::post('/questionnaire-templates/from-campaign/{campaignId}', [QuestionnaireTemplateController::class, 'fromCampaign']);
     Route::post('/questionnaire-templates/{id}/apply/{campaignId}', [QuestionnaireTemplateController::class, 'applyToCampaign']);
     Route::post('/questionnaire-templates/{id}/items', [QuestionnaireTemplateController::class, 'storeItem']);
     Route::put('/questionnaire-templates/{id}/items/{itemId}', [QuestionnaireTemplateController::class, 'updateItem']);
     Route::delete('/questionnaire-templates/{id}/items/{itemId}', [QuestionnaireTemplateController::class, 'destroyItem']);
+    Route::delete('/questionnaire-templates/{id}/items-all', [QuestionnaireTemplateController::class, 'destroyAllItems']);
 
     // Notifications
     Route::get('/notifications', [\App\Http\Controllers\NotificationController::class, 'index']);

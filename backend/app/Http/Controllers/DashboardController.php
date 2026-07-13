@@ -19,13 +19,10 @@ class DashboardController extends Controller
     {
         // Fetch thresholds from config
         $tQual = (int) ScoringConfig::get('threshold_qualified', 70);
-        $tRej = (int) ScoringConfig::get('threshold_rejected', 40);
 
         $totalApplicants = Applicant::count();
         $qualifiedCandidates = Applicant::where('score', '>=', $tQual)->count();
-        $rejectedCandidates = Applicant::where(function($q) use ($tRej) {
-            $q->where('status', 'rejected')->orWhere('score', '<', $tRej);
-        })->count();
+        $rejectedCandidates = Applicant::where('status', 'rejected')->count();
         
         // Calculate velocity (last 30 days)
         $velocity = [];
@@ -50,21 +47,22 @@ class DashboardController extends Controller
             ];
         }
 
-        // Score Distribution Brackets from Config
-        $bElite = (int) ScoringConfig::get('score_elite_min', 80);
-        $bStrong = (int) ScoringConfig::get('score_strong_min', 60);
-        $bAvg = (int) ScoringConfig::get('score_average_min', 40);
-
-        $scoreDistribution = [
-            "Elite ({$bElite}-100)" => Applicant::where('score', '>=', $bElite)->count(),
-            "Strong ({$bStrong}-" . ($bElite - 1) . ")" => Applicant::where('score', '>=', $bStrong)->where('score', '<', $bElite)->count(),
-            "Average ({$bAvg}-" . ($bStrong - 1) . ")" => Applicant::where('score', '>=', $bAvg)->where('score', '<', $bStrong)->count(),
-            "Below (<{$bAvg})" => Applicant::where('score', '<', $bAvg)->count(),
+        // Pipeline Status
+        $statusPipelineRaw = Applicant::selectRaw('status, count(*) as count')
+            ->groupBy('status')
+            ->pluck('count', 'status')
+            ->toArray();
+            
+        $statusPipeline = [
+            'Pending' => $statusPipelineRaw['pending'] ?? 0,
+            'Interviewing' => $statusPipelineRaw['interviewing'] ?? 0,
+            'Qualified' => $statusPipelineRaw['qualified'] ?? 0,
+            'Rejected' => $statusPipelineRaw['rejected'] ?? 0,
         ];
 
-        // Top Potential Candidates
-        $topPotential = Applicant::with('campaign')
-            ->orderBy('score', 'desc')
+        // Recent Applicants
+        $recentApplicants = Applicant::with('campaign')
+            ->orderBy('created_at', 'desc')
             ->limit(5)
             ->get()
             ->map(function($app) {
@@ -72,10 +70,25 @@ class DashboardController extends Controller
                     'id' => $app->id,
                     'name' => $app->name,
                     'role' => $app->campaign->title ?? '-',
-                    'score' => $app->score,
+                    'status' => $app->status,
+                    'time_ago' => $app->created_at->diffForHumans(),
                     'initials' => collect(explode(' ', $app->name))->map(fn($n) => mb_substr($n, 0, 1))->join('')
                 ];
             });
+            
+        // Device Breakdown
+        $deviceBreakdownRaw = \App\Models\AuditLog::selectRaw('device_type, count(*) as count')
+            ->whereNotNull('device_type')
+            ->groupBy('device_type')
+            ->pluck('count', 'device_type')
+            ->toArray();
+            
+        $deviceBreakdown = [
+            'Mobile' => $deviceBreakdownRaw['mobile'] ?? 0,
+            'Desktop' => $deviceBreakdownRaw['desktop'] ?? 0,
+            'Tablet' => $deviceBreakdownRaw['tablet'] ?? 0,
+            'Unknown' => $deviceBreakdownRaw['unknown'] ?? 0,
+        ];
 
         // Priority Placements (active campaigns)
         $priorityPlacements = Campaign::withCount('applicants')
@@ -98,9 +111,9 @@ class DashboardController extends Controller
         $applicantTrend = ($applicantTrendRaw >= 0 ? '+' : '') . "{$applicantTrendRaw}%";
 
         $lastWeekRejected = Applicant::whereBetween('created_at', [$lastWeekStart, $lastWeekEnd])
-            ->where(function($q) use ($tRej) { $q->where('status', 'rejected')->orWhere('score', '<', $tRej); })->count();
+            ->where('status', 'rejected')->count();
         $thisWeekRejected = Applicant::where('created_at', '>=', $thisWeekStart)
-            ->where(function($q) use ($tRej) { $q->where('status', 'rejected')->orWhere('score', '<', $tRej); })->count();
+            ->where('status', 'rejected')->count();
         $rejectedTrendRaw = $lastWeekRejected > 0 
             ? round((($thisWeekRejected - $lastWeekRejected) / $lastWeekRejected) * 100) 
             : 0;
@@ -108,6 +121,10 @@ class DashboardController extends Controller
 
         // Active campaign count
         $activeCampaigns = Campaign::where('status', 'active')->count();
+
+        // Additional Scoring Stats
+        $avgScore = round(Applicant::where('score', '>', 0)->avg('score'), 1) ?? 0;
+        $highScore = Applicant::max('score') ?? 0;
 
         return response()->json([
             'status' => 'success',
@@ -127,12 +144,19 @@ class DashboardController extends Controller
                     ],
                     'active_campaigns' => [
                         'value' => $activeCampaigns,
+                    ],
+                    'avg_score' => [
+                        'value' => $avgScore,
+                    ],
+                    'high_score' => [
+                        'value' => $highScore,
                     ]
                 ],
                 'velocity' => $velocity,
                 'monthly_summary' => $monthlySummary,
-                'score_distribution' => $scoreDistribution,
-                'top_potential' => $topPotential,
+                'status_pipeline' => $statusPipeline,
+                'recent_applicants' => $recentApplicants,
+                'device_breakdown' => $deviceBreakdown,
                 'priority_placements' => $priorityPlacements
             ]
         ]);

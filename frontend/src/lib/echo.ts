@@ -4,7 +4,6 @@ import Pusher from 'pusher-js';
 // Necessary for Laravel Echo to find Pusher
 if (typeof window !== 'undefined') {
   (window as any).Pusher = Pusher;
-  Pusher.logToConsole = true; // Temporary debug
 }
 
 const echo = typeof window !== 'undefined' ? new Echo({
@@ -16,6 +15,11 @@ const echo = typeof window !== 'undefined' ? new Echo({
   forceTLS: (process.env.NEXT_PUBLIC_REVERB_SCHEME || 'http') === 'https',
   enabledTransports: ['ws', 'wss'],
 }) : null;
+
+// Debugging listeners silenced for production
+if (typeof window !== 'undefined' && echo) {
+  // Silent listeners for state monitoring if needed later
+}
 
 /**
  * Get the shared 'applicants' channel instance.

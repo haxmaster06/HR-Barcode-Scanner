@@ -95,6 +95,25 @@ class QuestionnaireTemplateController extends Controller
     }
 
     /**
+     * Bulk delete templates.
+     */
+    public function bulkDestroy(Request $request): JsonResponse
+    {
+        $request->validate([
+            'ids' => 'required|array',
+            'ids.*' => 'exists:questionnaire_templates,id',
+        ]);
+
+        $ids = $request->input('ids');
+        QuestionnaireTemplate::whereIn('id', $ids)->delete();
+
+        return response()->json([
+            'status'  => 'success',
+            'message' => count($ids) . ' template berhasil dihapus',
+        ]);
+    }
+
+    /**
      * Create a template FROM an existing campaign's questions.
      * POST /api/questionnaire-templates/from-campaign/{campaignId}
      */
@@ -131,6 +150,9 @@ class QuestionnaireTemplateController extends Controller
                 'type'           => $q->type,
                 'options'        => $q->options,
                 'logic_rules'    => $q->logic_rules,
+                'is_scored'      => $q->is_scored,
+                'media_path'     => $q->media_path,
+                'layout_type'    => $q->layout_type,
                 'weight'         => $q->weight,
                 'scoring_rules'  => $q->scoring_rules,
                 'sort_order'     => $q->sort_order,
@@ -176,6 +198,29 @@ class QuestionnaireTemplateController extends Controller
         $existingCount = $campaign->questions()->count();
         $mode = $request->input('mode', 'append'); // 'append' or 'replace'
 
+        if ($mode === 'append') {
+            $existingQuestions = $campaign->questions()->pluck('question')->map(fn($q) => trim(strtolower($q)))->toArray();
+            $templateQuestions = $template->items->pluck('question')->map(fn($q) => trim(strtolower($q)))->toArray();
+            
+            // Collect duplicates checking case-insensitively
+            $duplicates = [];
+            foreach ($template->items as $item) {
+                $trimmedQ = trim(strtolower($item->question));
+                if (in_array($trimmedQ, $existingQuestions)) {
+                    $duplicates[] = $item->question;
+                }
+            }
+            
+            if (!empty($duplicates) && !$request->input('confirm_duplicates', false)) {
+                return response()->json([
+                    'status' => 'error',
+                    'type' => 'duplicate_check',
+                    'message' => 'Beberapa pertanyaan dalam template sudah ada di kampanye ini.',
+                    'duplicates' => array_values(array_unique($duplicates))
+                ], 409); // 409 Conflict
+            }
+        }
+
         if ($mode === 'replace') {
             $campaign->questions()->delete();
         }
@@ -195,6 +240,9 @@ class QuestionnaireTemplateController extends Controller
                 'type'          => $item->type,
                 'options'       => $item->options,
                 'logic_rules'   => $item->logic_rules,
+                'is_scored'     => $item->is_scored,
+                'media_path'    => $item->media_path,
+                'layout_type'   => $item->layout_type,
                 'weight'        => $item->weight,
                 'scoring_rules' => $item->scoring_rules,
                 'sort_order'    => $item->sort_order + $sortOffset,
@@ -230,11 +278,18 @@ class QuestionnaireTemplateController extends Controller
             'parent_item_id' => 'nullable|exists:questionnaire_template_items,id',
             'options'        => 'nullable|array',
             'logic_rules'    => 'nullable|array',
+            'is_scored'      => 'boolean',
+            'layout_type'    => 'nullable|string|in:default,split,layered',
+            'media_path'     => 'nullable|file|mimes:jpg,jpeg,png,gif,svg|max:5120',
             'weight'         => 'integer|min:0',
             'scoring_rules'  => 'nullable|array',
             'sort_order'     => 'integer|min:0',
             'step'           => 'integer|min:1',
         ]);
+
+        if ($request->hasFile('media_path')) {
+            $validated['media_path'] = $request->file('media_path')->store('template_media', 'public');
+        }
 
         $item = $template->items()->create($validated);
 
@@ -252,6 +307,11 @@ class QuestionnaireTemplateController extends Controller
     {
         $template = QuestionnaireTemplate::findOrFail($templateId);
         $item     = $template->items()->findOrFail($itemId);
+        
+        if ($item->media_path) {
+            \Illuminate\Support\Facades\Storage::disk('public')->delete($item->media_path);
+        }
+        
         $item->delete();
 
         return response()->json([
@@ -274,11 +334,28 @@ class QuestionnaireTemplateController extends Controller
             'parent_item_id' => 'nullable|exists:questionnaire_template_items,id',
             'options'        => 'nullable|array',
             'logic_rules'    => 'nullable|array',
+            'is_scored'      => 'boolean',
+            'layout_type'    => 'nullable|string|in:default,split,layered',
+            'media_path'     => 'nullable',
             'weight'         => 'sometimes|integer|min:0',
             'scoring_rules'  => 'nullable|array',
             'sort_order'     => 'sometimes|integer|min:0',
             'step'           => 'sometimes|integer|min:1',
         ]);
+
+        if ($request->hasFile('media_path')) {
+            $validated['media_path'] = $request->file('media_path')->store('template_media', 'public');
+            if ($item->media_path) {
+                \Illuminate\Support\Facades\Storage::disk('public')->delete($item->media_path);
+            }
+        } elseif ($request->has('media_path') && is_null($request->media_path)) {
+            if ($item->media_path) {
+                \Illuminate\Support\Facades\Storage::disk('public')->delete($item->media_path);
+            }
+            $validated['media_path'] = null;
+        } else {
+            unset($validated['media_path']);
+        }
 
         $item->update($validated);
 
@@ -288,4 +365,27 @@ class QuestionnaireTemplateController extends Controller
             'data'    => $item,
         ]);
     }
+
+    /**
+     * Remove all items for a template.
+     */
+    public function destroyAllItems(string $templateId): JsonResponse
+    {
+        $template = QuestionnaireTemplate::findOrFail($templateId);
+        
+        // Optionally delete media files of items
+        foreach ($template->items as $item) {
+            if ($item->media_path) {
+                \Illuminate\Support\Facades\Storage::disk('public')->delete($item->media_path);
+            }
+        }
+        
+        $template->items()->delete();
+
+        return response()->json([
+            'status' => 'success',
+            'message' => 'Semua pertanyaan template berhasil dihapus'
+        ]);
+    }
 }
+

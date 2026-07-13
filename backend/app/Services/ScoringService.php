@@ -8,26 +8,47 @@ class ScoringService
 {
     public function calculate($campaign, $data)
     {
+        $isApplicantScoringEnabled = $data['is_scoring_enabled'] ?? null;
+
+        // EARLY RETURN: If scoring is disabled for this campaign AND not explicitly enabled for the applicant
+        if (isset($campaign->is_scoring_enabled) && !$campaign->is_scoring_enabled) {
+            if ($isApplicantScoringEnabled !== true) {
+                return [
+                    'total_score' => 0,
+                    'is_high_match' => false,
+                    'breakdown' => null,
+                ];
+            }
+        }
+
         $score = 0;
 
-        // Fetch weights from config
-        $wEdu = (int) ScoringConfig::get('weight_education', 15);
-        $wExp = (int) ScoringConfig::get('weight_experience', 25);
-        $wSkill = (int) ScoringConfig::get('weight_skills', 20);
-        $wDynamic = (int) ScoringConfig::get('weight_dynamic', 40);
+        // Fetch weights from config (database-driven, admin-configurable)
+        // v2.1: 4 dimensions — no more dynamic_questions in final score
+        $wEdu = (int) ScoringConfig::get('weight_education', 25);
+        $wExp = (int) ScoringConfig::get('weight_experience', 35);
+        $wDoc = (int) ScoringConfig::get('weight_document', 25);
+        $wCert = (int) ScoringConfig::get('weight_certificate_portfolio', 15);
         $highMatchThreshold = (int) ScoringConfig::get('high_match_threshold', 75);
 
-        // 1. Education Scoring (Dynamic Weight)
-        // Ratio based on hardcoded defaults (15 max)
+        // 1. Education Scoring
         $eduScore = 0;
         $eduType = $data['education'] ?? '';
         $educationBaseWeights = [
+            'S3' => 15,
+            'S2' => 13,
+            'D4/S1' => 10,
+            'D3' => 7,
+            'D2' => 5,
+            'D1' => 4,
+            'SMA/SMK' => 3,
+            'SMP' => 1,
+            'SD' => 0,
             'doctorate' => 15,
             'master' => 13,
             'bachelor' => 10,
             'associate' => 7,
             'high-school' => 3,
-            'other' => 5,
         ];
         
         if (isset($educationBaseWeights[$eduType])) {
@@ -36,8 +57,7 @@ class ScoringService
         }
         $score += $eduScore;
 
-        // 2. Experience Scoring (Dynamic Weight)
-        // Ratio based on hardcoded defaults (25 max)
+        // 2. Experience Scoring
         $expScore = 0;
         $expYears = $data['experience_years'] ?? '';
         $experienceBaseWeights = [
@@ -45,7 +65,8 @@ class ScoringService
             '11-15' => 20,
             '6-10' => 15,
             '3-5' => 10,
-            '0-2' => 3,
+            '0-2' => 5,
+            'fresh-graduate' => 2,
         ];
         
         if (isset($experienceBaseWeights[$expYears])) {
@@ -54,60 +75,49 @@ class ScoringService
         }
         $score += $expScore;
 
-        // 3. Skill Matching Scoring (Dynamic Weight)
-        $skillScoreRaw = 0;
-        $applicantSkills = $data['skills'] ?? [];
-        if (!is_array($applicantSkills)) {
-            $applicantSkills = is_string($applicantSkills) ? array_map('trim', explode(',', $applicantSkills)) : [];
-        }
-        
-        $requiredSkills = $campaign->required_skills ?? [];
-
-        if (empty($requiredSkills)) {
-            // Fallback: If no required skills are set, give points based on quantity (cap at max config)
-            $skillScoreRaw = min(count($applicantSkills) * ($wSkill / 5), $wSkill);
-        } else {
-            $requiredSkillsLower = array_map('strtolower', $requiredSkills);
-            $matchCount = 0;
-            foreach ($applicantSkills as $appSkill) {
-                if (in_array(strtolower(trim($appSkill)), $requiredSkillsLower)) {
-                    $matchCount++;
-                }
-            }
-            $percentageMatched = $matchCount / count($requiredSkills);
-            $skillScoreRaw = round($percentageMatched * $wSkill, 1);
-        }
-        $skillScore = min($skillScoreRaw, $wSkill);
-        $score += $skillScore;
-
-        // 4. Dynamic Weighted Scoring (Dynamic Weight)
-        $dynamicAnswers = $data['dynamic_answers'] ?? [];
-        $engagementScoreRaw = 0;
-        $questions = $campaign->questions;
-        
-        foreach ($questions as $q) {
-            $ans = $dynamicAnswers[$q->id] ?? null;
-            if (!$ans) continue;
-
-            $rules = $q->scoring_rules;
-            if ($rules && (is_array($rules) || is_object($rules))) {
-                if (is_array($ans)) {
-                    foreach ($ans as $subAns) {
-                        $engagementScoreRaw += $rules[$subAns] ?? 0;
-                    }
-                } else {
-                    $engagementScoreRaw += $rules[$ans] ?? 0;
-                }
-            } else {
-                $engagementScoreRaw += 2;
+        // 3. Document Completeness Scoring
+        $docScore = 0;
+        $docChecklist = [
+            'photo_ktp',
+            'photo_self',
+            'document_cv',
+            'document_ijazah',
+        ];
+        $docTotal = count($docChecklist);
+        $docFilled = 0;
+        foreach ($docChecklist as $field) {
+            if (!empty($data[$field] ?? null)) {
+                $docFilled++;
             }
         }
+        if ($docTotal > 0) {
+            $docScore = round(($docFilled / $docTotal) * $wDoc, 1);
+        }
+        $score += $docScore;
 
-        // We assume the rules were designed for a 40 point scale. 
-        // We scale it to the new dynamic weight.
-        $ratioDynamic = $engagementScoreRaw / 40; 
-        $engagementScore = min(round($ratioDynamic * $wDynamic, 1), $wDynamic);
-        $score += $engagementScore;
+        // 4. Certificate & Portfolio Scoring
+        $certScore = 0;
+        $certItems = [
+            'document_sertifikat',  // array of certificates
+            'document_transcript',
+            'document_portfolio',
+            'portfolio_url',
+            'github_url',
+        ];
+        $certTotal = count($certItems);
+        $certFilled = 0;
+        foreach ($certItems as $field) {
+            $val = $data[$field] ?? null;
+            if (is_array($val) && count($val) > 0) {
+                $certFilled++;
+            } elseif (!empty($val)) {
+                $certFilled++;
+            }
+        }
+        if ($certTotal > 0) {
+            $certScore = round(($certFilled / $certTotal) * $wCert, 1);
+        }
+        $score += $certScore;
 
         return [
             'total_score' => round($score, 1),
@@ -115,8 +125,8 @@ class ScoringService
             'breakdown' => [
                 'education' => $eduScore,
                 'experience' => $expScore,
-                'skills' => $skillScore,
-                'dynamic_questions' => $engagementScore,
+                'document_completeness' => $docScore,
+                'certificate_portfolio' => $certScore,
             ]
         ];
     }

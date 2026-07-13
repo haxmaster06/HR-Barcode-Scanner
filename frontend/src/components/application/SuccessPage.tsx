@@ -34,7 +34,7 @@ export default function SuccessPage() {
         </div>
       </div>
 
-      <div className="mt-8 w-full grid grid-cols-1 md:grid-cols-3 gap-4">
+      {/* <div className="mt-8 w-full grid grid-cols-1 md:grid-cols-3 gap-4">
         {[
           { icon: 'analytics', title: 'Pantau Status', desc: 'Pantau perkembangan lamaran secara real-time.' },
           { icon: 'groups', title: 'Review Ahli', desc: 'Recruiter biasanya meninjau dalam 3-5 hari kerja.' },
@@ -48,7 +48,7 @@ export default function SuccessPage() {
             <p className="text-xs text-on-surface-variant leading-relaxed">{item.desc}</p>
           </div>
         ))}
-      </div>
+      </div> */}
     </div>
   );
 }

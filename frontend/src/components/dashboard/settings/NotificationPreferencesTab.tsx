@@ -81,7 +81,7 @@ export default function NotificationPreferencesTab() {
               onClick={() => handleToggle(setting.id)}
               className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${setting.enabled ? 'bg-primary' : 'bg-outline-variant/30'}`}
             >
-              <span className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${setting.enabled ? 'translate-x-5' : 'translate-x-0'}`} />
+              <span className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-surface-container-lowest shadow ring-0 transition duration-200 ease-in-out ${setting.enabled ? 'translate-x-5' : 'translate-x-0'}`} />
             </button>
           </div>
         ))}
@@ -108,7 +108,7 @@ export default function NotificationPreferencesTab() {
             onClick={() => setIsQuietMode(!isQuietMode)}
             className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${isQuietMode ? 'bg-amber-600' : 'bg-outline-variant/30'}`}
           >
-            <span className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${isQuietMode ? 'translate-x-5' : 'translate-x-0'}`} />
+            <span className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-surface-container-lowest shadow ring-0 transition duration-200 ease-in-out ${isQuietMode ? 'translate-x-5' : 'translate-x-0'}`} />
           </button>
         </div>
 
@@ -140,7 +140,7 @@ export default function NotificationPreferencesTab() {
       <div className="bg-surface-container-lowest p-6 rounded-2xl border border-outline-variant/20 shadow-sm">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-4">
-            <div className={`w-10 h-10 rounded-xl flex items-center justify-center transition-colors ${settings.find(s=>s.id==='opt_sound')?.enabled ? 'bg-primary/10 text-primary' : 'bg-slate-100 text-slate-400'}`}>
+            <div className={`w-10 h-10 rounded-xl flex items-center justify-center transition-colors ${settings.find(s=>s.id==='opt_sound')?.enabled ? 'bg-primary/10 text-primary' : 'bg-surface-container text-outline-variant'}`}>
               <span className="material-symbols-outlined">{settings.find(s=>s.id==='opt_sound')?.enabled ? 'volume_up' : 'volume_off'}</span>
             </div>
             <div>
@@ -152,7 +152,7 @@ export default function NotificationPreferencesTab() {
             onClick={() => handleToggle('opt_sound')}
             className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${settings.find(s=>s.id==='opt_sound')?.enabled ? 'bg-primary' : 'bg-outline-variant/30'}`}
           >
-            <span className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${settings.find(s=>s.id==='opt_sound')?.enabled ? 'translate-x-5' : 'translate-x-0'}`} />
+            <span className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-surface-container-lowest shadow ring-0 transition duration-200 ease-in-out ${settings.find(s=>s.id==='opt_sound')?.enabled ? 'translate-x-5' : 'translate-x-0'}`} />
           </button>
         </div>
       </div>

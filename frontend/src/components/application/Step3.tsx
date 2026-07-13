@@ -1,6 +1,60 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { useEditor, EditorContent } from '@tiptap/react';
+import StarterKit from '@tiptap/starter-kit';
+import Placeholder from '@tiptap/extension-placeholder';
+
+const RichTextEditor = ({ value, onChange, placeholder, onPasteBlock }: { value: string, onChange: (val: string) => void, placeholder: string, onPasteBlock: (e: any) => void }) => {
+  const editor = useEditor({
+    extensions: [
+      StarterKit,
+      Placeholder.configure({ placeholder }),
+    ],
+    content: value,
+    onUpdate: ({ editor }) => {
+      onChange(editor.getHTML());
+    },
+    editorProps: {
+      attributes: {
+        class: 'w-full min-h-[96px] bg-transparent p-4 outline-none text-sm text-on-surface font-medium prose prose-sm max-w-none prose-p:my-1 prose-li:my-0 focus:ring-0',
+      },
+      handlePaste: (view, event, slice) => {
+        onPasteBlock(event);
+        return true; // Prevent default paste
+      },
+    },
+  });
+
+  useEffect(() => {
+    if (editor && value !== editor.getHTML()) {
+      editor.commands.setContent(value);
+    }
+  }, [value, editor]);
+
+  if (!editor) return null;
+
+  return (
+    <div className="rich-text-editor-container border rounded-xl overflow-hidden bg-surface-container-low border-outline-variant/30 focus-within:border-primary/30 focus-within:ring-2 focus-within:ring-primary/10 transition-all duration-300">
+      <div className="flex flex-wrap items-center gap-1 p-2 border-b border-outline-variant/20 bg-surface-container/50">
+        <button type="button" onClick={() => editor.chain().focus().toggleBold().run()} className={`p-1.5 rounded hover:bg-surface-container-high transition-colors ${editor.isActive('bold') ? 'text-primary bg-primary/10' : 'text-on-surface-variant'}`} title="Bold">
+          <span className="material-symbols-outlined text-[18px]">format_bold</span>
+        </button>
+        <button type="button" onClick={() => editor.chain().focus().toggleItalic().run()} className={`p-1.5 rounded hover:bg-surface-container-high transition-colors ${editor.isActive('italic') ? 'text-primary bg-primary/10' : 'text-on-surface-variant'}`} title="Italic">
+          <span className="material-symbols-outlined text-[18px]">format_italic</span>
+        </button>
+        <div className="w-px h-4 bg-outline-variant/30 mx-1"></div>
+        <button type="button" onClick={() => editor.chain().focus().toggleBulletList().run()} className={`p-1.5 rounded hover:bg-surface-container-high transition-colors ${editor.isActive('bulletList') ? 'text-primary bg-primary/10' : 'text-on-surface-variant'}`} title="Bullet List">
+          <span className="material-symbols-outlined text-[18px]">format_list_bulleted</span>
+        </button>
+        <button type="button" onClick={() => editor.chain().focus().toggleOrderedList().run()} className={`p-1.5 rounded hover:bg-surface-container-high transition-colors ${editor.isActive('orderedList') ? 'text-primary bg-primary/10' : 'text-on-surface-variant'}`} title="Numbered List">
+          <span className="material-symbols-outlined text-[18px]">format_list_numbered</span>
+        </button>
+      </div>
+      <EditorContent editor={editor} />
+    </div>
+  );
+};
 
 interface Question {
   id: number;
@@ -21,9 +75,10 @@ interface Step3Props {
   campaign: any;
   nextStep?: () => void;
   prevStep?: () => void;
+  errors?: Record<string, string>;
 }
 
-export default function Step3({ formData, updateFormData, campaign, nextStep, prevStep }: Step3Props) {
+export default function Step3({ formData, updateFormData, campaign, nextStep, prevStep, errors = {} }: Step3Props) {
   const [currentQIndex, setCurrentQIndex] = useState(0);
   const [cheatWarnings, setCheatWarnings] = useState(formData.integrity_warnings || 0);
   const [showCheatModal, setShowCheatModal] = useState(false);
@@ -125,6 +180,18 @@ export default function Step3({ formData, updateFormData, campaign, nextStep, pr
   const q = visibleQuestions[currentQIndex];
 
   const handleNextQ = () => {
+    // Basic validation for current question
+    const isFile = q.type === 'file';
+    const answer = isFile ? formData.files?.[q.id] : formData.dynamic_answers?.[q.id];
+    
+    if (!answer || (Array.isArray(answer) && answer.length === 0)) {
+      // Trigger visual shake or local error
+      const element = document.getElementById(`q-container-${q.id}`);
+      element?.classList.add('animate-shake', 'border-error');
+      setTimeout(() => element?.classList.remove('animate-shake'), 500);
+      return;
+    }
+
     if (currentQIndex < visibleQuestions.length - 1) {
       setCurrentQIndex(currentQIndex + 1);
     } else {
@@ -140,7 +207,7 @@ export default function Step3({ formData, updateFormData, campaign, nextStep, pr
     }
   };
 
-  const inputPremiumClass = "w-full bg-surface-container-low border-2 border-transparent rounded-xl p-4 focus:ring-4 focus:ring-primary/5 focus:bg-surface-container-lowest focus:border-primary/20 transition-all duration-300 text-on-surface text-sm font-medium outline-none";
+  const inputPremiumClass = "w-full bg-surface-container-low border-2 border-outline-variant/60 rounded-xl p-4 focus:ring-4 focus:ring-primary/5 focus:bg-surface-container-lowest focus:border-primary/20 transition-all duration-300 text-on-surface text-sm font-medium outline-none";
 
   return (
     <div 
@@ -199,16 +266,77 @@ export default function Step3({ formData, updateFormData, campaign, nextStep, pr
 
       <div className="space-y-8">
         {visibleQuestions.length > 0 && q ? (
-          <div key={q.id} className="bg-surface-container-lowest p-6 md:p-10 rounded-2xl ambient-shadow border border-outline-variant/20 animate-in fade-in zoom-in-95 duration-300">
-            <div className="mb-6">
-              {/* Added select-none to prevent highlighting/copying the question text */}
-              <h3 className="text-lg md:text-xl font-bold font-headline leading-relaxed text-on-background select-none pointer-events-none">{q.question}</h3>
-              {q.parent_id && (
-                <span className="inline-block mt-2 text-[9px] font-bold text-primary uppercase tracking-widest bg-primary/5 px-2 py-0.5 rounded border border-primary/10">Pertanyaan Lanjutan</span>
-              )}
-            </div>
-            
-            <div>
+          <div key={q.id} id={`q-container-${q.id}`} className="bg-surface-container-lowest p-6 md:p-10 rounded-2xl ambient-shadow border border-outline-variant/20 animate-in fade-in zoom-in-95 duration-300 transition-colors">
+            {/* Dynamic Layout Header based on layout_type */}
+            {(() => {
+              const mediaUrl = q.media_path ? `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:7100'}/storage/${q.media_path}` : null;
+              
+              const QuestionText = ({ align = 'left' }: { align?: 'left' | 'center' }) => (
+                <div className={`w-full ${align === 'center' ? 'text-center' : ''}`}>
+                  <h3 className="text-lg md:text-xl font-bold font-headline leading-relaxed text-on-background select-none pointer-events-none tracking-tight">{q.question}</h3>
+                  {q.parent_id && (
+                    <span className="inline-block mt-3 text-[9px] font-bold text-primary uppercase tracking-widest bg-primary/5 px-2.5 py-1 rounded border border-primary/10">Pertanyaan Lanjutan</span>
+                  )}
+                </div>
+              );
+
+              if (!mediaUrl) {
+                return (
+                  <div className="mb-8">
+                    <QuestionText />
+                  </div>
+                );
+              }
+
+              if (q.layout_type === 'split') {
+                return (
+                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 mb-10 w-full animate-in fade-in slide-in-from-bottom-4 duration-500">
+                    <div className="lg:col-span-6 flex items-center justify-center p-4 bg-surface-container-low/40 rounded-[2rem] border border-outline-variant/10 shadow-inner group overflow-hidden">
+                      <img 
+                        src={mediaUrl} 
+                        alt="Ilustrasi Pertanyaan" 
+                        className="max-h-[350px] w-auto max-w-full object-contain rounded-xl mix-blend-multiply transition-transform duration-700 ease-out group-hover:scale-105" 
+                      />
+                    </div>
+                    <div className="lg:col-span-6 flex flex-col justify-center px-2">
+                      <QuestionText />
+                    </div>
+                  </div>
+                );
+              }
+
+              if (q.layout_type === 'layered') {
+                return (
+                  <div className="flex flex-col gap-6 mb-10 w-full animate-in fade-in slide-in-from-bottom-4 duration-500">
+                    <div className="w-full relative rounded-3xl overflow-hidden shadow-2xl shadow-primary/5 border border-outline-variant/20 group bg-surface-container-low/30 flex items-center justify-center p-2 md:p-4">
+                      <div className="absolute inset-0 bg-primary/5 mix-blend-overlay z-10 pointer-events-none transition-colors duration-500 group-hover:bg-transparent"></div>
+                      <img 
+                        src={mediaUrl} 
+                        alt="Ilustrasi Layer" 
+                        className="w-full h-auto max-h-[500px] object-contain rounded-2xl transition-transform duration-1000 ease-in-out group-hover:scale-[1.01]" 
+                      />
+                    </div>
+                    <div className="w-full px-2 lg:px-6 mt-2">
+                      <QuestionText align="center" />
+                    </div>
+                  </div>
+                );
+              }
+
+              // Default layout
+              return (
+                <div className="mb-8 flex flex-col items-start animate-in fade-in duration-300">
+                  <img 
+                    src={mediaUrl} 
+                    alt="Ilustrasi" 
+                    className="max-h-[250px] w-auto max-w-full rounded-2xl shadow-lg shadow-surface-container-highest/20 mb-6 border border-outline-variant/10 object-contain" 
+                  />
+                  <QuestionText />
+                </div>
+              );
+            })()}
+
+            <div className="w-full mt-2">
               {/* Short Text */}
               {q.type === 'text' && (
                 <input
@@ -224,26 +352,21 @@ export default function Step3({ formData, updateFormData, campaign, nextStep, pr
                 />
               )}
 
-              {/* Long Paragraph */}
+              {/* Long Paragraph (Rich Text Editor) */}
               {q.type === 'textarea' && (
-                <textarea
+                <RichTextEditor 
                   value={formData.dynamic_answers?.[q.id] || ''}
-                  onChange={(e) => handleAnswerChange(q.id, e.target.value)}
-                  onPaste={handlePasteBlock}
-                  onDrop={(e) => e.preventDefault()}
-                  autoComplete="off"
-                  spellCheck="false"
-                  rows={4}
-                  className={`${inputPremiumClass} resize-none`}
+                  onChange={(val) => handleAnswerChange(q.id, val)}
                   placeholder="Berikan penjelasan detail..."
-                ></textarea>
+                  onPasteBlock={handlePasteBlock}
+                />
               )}
 
               {/* Multiple Choice */}
               {q.type === 'multiple_choice' && (
                 <div className="space-y-3">
                   {q.options?.map((option: string) => (
-                    <label key={option} className={`group flex items-center p-4 rounded-xl cursor-pointer transition-all duration-200 border ${formData.dynamic_answers?.[q.id] === option ? 'bg-primary/5 border-primary/30 ring-1 ring-primary/20' : 'bg-surface-container-low border-transparent hover:border-outline-variant'}`}>
+                    <label key={option} className={`group flex items-center p-4 rounded-xl cursor-pointer transition-all duration-200 border ${formData.dynamic_answers?.[q.id] === option ? 'bg-primary/5 border-primary/30 ring-1 ring-primary/20' : 'bg-surface-container-low border-outline-variant/60 hover:border-outline-variant'}`}>
                       <input
                         type="radio"
                         name={`q-${q.id}`}

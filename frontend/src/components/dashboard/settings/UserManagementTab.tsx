@@ -130,8 +130,8 @@ export default function UserManagementTab() {
           <span className="material-symbols-outlined animate-spin text-primary text-3xl">refresh</span>
         </div>
       ) : (
-        <div className="border border-outline-variant/20 rounded-xl overflow-hidden">
-          <table className="w-full text-left border-collapse">
+        <div className="border border-outline-variant/20 rounded-xl overflow-x-auto">
+          <table className="w-full min-w-[480px] text-left border-collapse">
             <thead>
               <tr className="bg-surface-container border-b border-outline-variant/20">
                 <th className="px-4 py-3 text-[11px] font-black uppercase text-on-surface-variant tracking-wider">Nama</th>
@@ -141,14 +141,14 @@ export default function UserManagementTab() {
             </thead>
             <tbody className="divide-y divide-outline-variant/10">
               {users.map(u => (
-                <tr key={u.id} className="hover:bg-slate-50/50 transition-colors">
+                <tr key={u.id} className="hover:bg-surface-container-low/50 transition-colors">
                   <td className="px-4 py-3 font-semibold text-sm text-on-surface">{u.name}</td>
                   <td className="px-4 py-3 text-sm text-on-surface-variant">{u.email}</td>
                   <td className="px-4 py-3 text-right">
-                    <button onClick={() => openModal(u)} className="p-1.5 text-slate-400 hover:text-primary transition-colors" title="Edit">
+                    <button onClick={() => openModal(u)} className="p-1.5 text-outline-variant hover:text-primary transition-colors" title="Edit">
                       <span className="material-symbols-outlined text-[18px]">edit</span>
                     </button>
-                    <button onClick={() => handleDelete(u.id)} className="p-1.5 text-slate-400 hover:text-error transition-colors" title="Hapus">
+                    <button onClick={() => handleDelete(u.id)} className="p-1.5 text-outline-variant hover:text-error transition-colors" title="Hapus">
                       <span className="material-symbols-outlined text-[18px]">delete</span>
                     </button>
                   </td>
@@ -174,7 +174,7 @@ export default function UserManagementTab() {
               <h3 className="font-headline font-bold text-on-surface text-lg">
                 {editingUser ? 'Edit Admin' : 'Tambah Admin Baru'}
               </h3>
-              <button onClick={closeModal} className="text-slate-400 hover:text-error transition-colors">
+              <button onClick={closeModal} className="text-outline-variant hover:text-error transition-colors">
                 <span className="material-symbols-outlined">close</span>
               </button>
             </div>
@@ -226,7 +226,7 @@ export default function UserManagementTab() {
               <button 
                 type="button" 
                 onClick={closeModal}
-                className="px-5 py-2 text-sm font-semibold text-on-surface-variant hover:bg-slate-100 rounded-lg transition-colors"
+                className="px-5 py-2 text-sm font-semibold text-on-surface-variant hover:bg-surface-container rounded-lg transition-colors"
                 disabled={isSaving}
               >
                 Batal

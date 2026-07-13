@@ -14,6 +14,7 @@ class Applicant extends Model
         'name',
         'email',
         'phone',
+        'position_target',
         'address',
         'birth_place',
         'birth_date',

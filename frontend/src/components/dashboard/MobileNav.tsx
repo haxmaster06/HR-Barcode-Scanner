@@ -36,7 +36,7 @@ export default function MobileNav({ isDrawerOpen, setIsDrawerOpen }: MobileNavPr
   return (
     <>
       {/* Bottom Navigation Bar (Mobile Only) */}
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-[60] bg-white border-t border-slate-200 px-2 py-1.5 flex items-center justify-around shadow-[0_-4px_20px_-5px_rgba(0,0,0,0.05)]">
+      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-[60] bg-surface-container-lowest border-t border-outline-variant/25 px-2 py-1.5 flex items-center justify-around shadow-[0_-4px_20px_-5px_rgba(0,0,0,0.05)]">
         {navItems.map((item) => {
           const isActive = pathname === item.href || (item.href !== '/dashboard' && pathname.startsWith(item.href));
           return (
@@ -44,21 +44,21 @@ export default function MobileNav({ isDrawerOpen, setIsDrawerOpen }: MobileNavPr
               key={item.href}
               href={item.href}
               className={`flex flex-col items-center gap-0.5 min-w-[64px] py-1 transition-all ${
-                isActive ? 'text-indigo-600' : 'text-slate-400'
+                isActive ? 'text-primary' : 'text-outline-variant'
               }`}
             >
               <div className={`relative px-4 py-1 rounded-full transition-all ${
-                isActive ? 'bg-indigo-50' : ''
+                isActive ? 'bg-primary/10' : ''
               }`}>
                 <span className="material-symbols-outlined text-[22px]">
                   {item.icon}
                 </span>
                 {isActive && (
-                  <span className="absolute -top-1 -right-1 w-1.5 h-1.5 bg-indigo-600 rounded-full animate-pulse" />
+                  <span className="absolute -top-1 -right-1 w-1.5 h-1.5 bg-primary rounded-full animate-pulse" />
                 )}
               </div>
               <span className={`text-[10px] font-bold tracking-tight ${
-                isActive ? 'text-indigo-700' : 'text-slate-500'
+                isActive ? 'text-primary' : 'text-on-surface-variant'
               }`}>
                 {item.label}
               </span>
@@ -81,22 +81,22 @@ export default function MobileNav({ isDrawerOpen, setIsDrawerOpen }: MobileNavPr
         
         {/* Drawer Content */}
         <aside 
-          className={`absolute top-0 left-0 bottom-0 w-[280px] bg-white shadow-2xl transition-transform duration-300 ease-out flex flex-col ${
+          className={`absolute top-0 left-0 bottom-0 w-[280px] bg-surface-container-lowest shadow-2xl transition-transform duration-300 ease-out flex flex-col ${
             isDrawerOpen ? 'translate-x-0' : '-translate-x-full'
           }`}
         >
           {/* Header */}
-          <div className="p-6 border-b border-slate-100 flex items-center justify-between">
+          <div className="p-6 border-b border-outline-variant/15 flex items-center justify-between">
             <div className="flex items-center gap-3">
               <img src="/logo-hbm-bulat.png" alt="Logo" className="w-8 h-8" />
               <div>
-                <h2 className="text-sm font-black text-slate-800 tracking-tight">HBM RECRUIT</h2>
-                <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Admin Panel</p>
+                <h2 className="text-sm font-black text-on-surface tracking-tight">HBM RECRUIT</h2>
+                <p className="text-[10px] font-bold text-outline-variant uppercase tracking-widest">Admin Panel</p>
               </div>
             </div>
             <button 
               onClick={() => setIsDrawerOpen(false)}
-              className="w-8 h-8 rounded-full bg-slate-50 flex items-center justify-center text-slate-400 hover:text-slate-600 active:scale-95 transition-all"
+              className="w-8 h-8 rounded-full bg-surface-container-low flex items-center justify-center text-outline-variant hover:text-on-surface-variant active:scale-95 transition-all"
             >
               <span className="material-symbols-outlined text-lg">close</span>
             </button>
@@ -113,37 +113,37 @@ export default function MobileNav({ isDrawerOpen, setIsDrawerOpen }: MobileNavPr
                   onClick={() => setIsDrawerOpen(false)}
                   className={`flex items-center gap-3 px-4 py-3 rounded-xl transition-all ${
                     isActive 
-                      ? 'bg-indigo-50 text-indigo-700 font-bold' 
-                      : 'text-slate-600 hover:bg-slate-50'
+                      ? 'bg-primary/10 text-primary font-bold' 
+                      : 'text-on-surface-variant hover:bg-surface-container-low'
                   }`}
                 >
-                  <span className={`material-symbols-outlined text-[20px] ${isActive ? 'text-indigo-600' : 'text-slate-400'}`}>
+                  <span className={`material-symbols-outlined text-[20px] ${isActive ? 'text-primary' : 'text-outline-variant'}`}>
                     {item.icon}
                   </span>
                   <span className="text-sm">{item.label}</span>
-                  {isActive && <div className="ml-auto w-1.5 h-1.5 bg-indigo-600 rounded-full" />}
+                  {isActive && <div className="ml-auto w-1.5 h-1.5 bg-primary rounded-full" />}
                 </Link>
               );
             })}
             
-            <div className="pt-4 mt-4 border-t border-slate-100">
+            <div className="pt-4 mt-4 border-t border-outline-variant/15">
               <Link
                 href="/dashboard/audit-logs"
                 onClick={() => setIsDrawerOpen(false)}
                 className={`flex items-center gap-3 px-4 py-3 rounded-xl mb-2 transition-all ${
                   pathname.startsWith('/dashboard/audit-logs') 
-                    ? 'bg-indigo-50 text-indigo-700 font-bold' 
-                    : 'text-slate-600 hover:bg-slate-50'
+                    ? 'bg-primary/10 text-primary font-bold' 
+                    : 'text-on-surface-variant hover:bg-surface-container-low'
                 }`}
               >
-                <span className={`material-symbols-outlined text-[20px] ${pathname.startsWith('/dashboard/audit-logs') ? 'text-indigo-600' : 'text-slate-400'}`}>monitor_heart</span>
+                <span className={`material-symbols-outlined text-[20px] ${pathname.startsWith('/dashboard/audit-logs') ? 'text-primary' : 'text-outline-variant'}`}>monitor_heart</span>
                 <span className="text-sm">Audit Log</span>
-                {pathname.startsWith('/dashboard/audit-logs') && <div className="ml-auto w-1.5 h-1.5 bg-indigo-600 rounded-full" />}
+                {pathname.startsWith('/dashboard/audit-logs') && <div className="ml-auto w-1.5 h-1.5 bg-primary rounded-full" />}
               </Link>
               <Link
                 href="/dashboard/campaigns/?create=true"
                 onClick={() => setIsDrawerOpen(false)}
-                className="flex items-center gap-3 px-4 py-3 rounded-xl bg-gradient-to-r from-indigo-600 to-blue-600 text-white font-bold shadow-lg shadow-indigo-100 mb-2"
+                className="flex items-center gap-3 px-4 py-3 rounded-xl bg-gradient-to-r from-primary to-primary-dim text-white font-bold shadow-lg shadow-primary/10 mb-2"
               >
                 <span className="material-symbols-outlined text-[20px]">add_circle</span>
                 <span className="text-sm">Buat Kampanye</span>
@@ -151,16 +151,16 @@ export default function MobileNav({ isDrawerOpen, setIsDrawerOpen }: MobileNavPr
               <Link
                 href="/dashboard/settings"
                 onClick={() => setIsDrawerOpen(false)}
-                className="flex items-center gap-3 px-4 py-3 rounded-xl text-slate-600 hover:bg-slate-50"
+                className="flex items-center gap-3 px-4 py-3 rounded-xl text-on-surface-variant hover:bg-surface-container-low"
               >
-                <span className="material-symbols-outlined text-[20px] text-slate-400">settings</span>
+                <span className="material-symbols-outlined text-[20px] text-outline-variant">settings</span>
                 <span className="text-sm">Pengaturan</span>
               </Link>
             </div>
           </div>
 
           {/* Footer / Logout */}
-          <div className="p-4 border-t border-slate-100">
+          <div className="p-4 border-t border-outline-variant/15">
             <button 
               onClick={() => {
                 // Logout logic here or redirect to logout

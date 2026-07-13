@@ -198,6 +198,29 @@ class QuestionnaireTemplateController extends Controller
         $existingCount = $campaign->questions()->count();
         $mode = $request->input('mode', 'append'); // 'append' or 'replace'
 
+        if ($mode === 'append') {
+            $existingQuestions = $campaign->questions()->pluck('question')->map(fn($q) => trim(strtolower($q)))->toArray();
+            $templateQuestions = $template->items->pluck('question')->map(fn($q) => trim(strtolower($q)))->toArray();
+            
+            // Collect duplicates checking case-insensitively
+            $duplicates = [];
+            foreach ($template->items as $item) {
+                $trimmedQ = trim(strtolower($item->question));
+                if (in_array($trimmedQ, $existingQuestions)) {
+                    $duplicates[] = $item->question;
+                }
+            }
+            
+            if (!empty($duplicates) && !$request->input('confirm_duplicates', false)) {
+                return response()->json([
+                    'status' => 'error',
+                    'type' => 'duplicate_check',
+                    'message' => 'Beberapa pertanyaan dalam template sudah ada di kampanye ini.',
+                    'duplicates' => array_values(array_unique($duplicates))
+                ], 409); // 409 Conflict
+            }
+        }
+
         if ($mode === 'replace') {
             $campaign->questions()->delete();
         }
@@ -342,4 +365,27 @@ class QuestionnaireTemplateController extends Controller
             'data'    => $item,
         ]);
     }
+
+    /**
+     * Remove all items for a template.
+     */
+    public function destroyAllItems(string $templateId): JsonResponse
+    {
+        $template = QuestionnaireTemplate::findOrFail($templateId);
+        
+        // Optionally delete media files of items
+        foreach ($template->items as $item) {
+            if ($item->media_path) {
+                \Illuminate\Support\Facades\Storage::disk('public')->delete($item->media_path);
+            }
+        }
+        
+        $template->items()->delete();
+
+        return response()->json([
+            'status' => 'success',
+            'message' => 'Semua pertanyaan template berhasil dihapus'
+        ]);
+    }
 }
+

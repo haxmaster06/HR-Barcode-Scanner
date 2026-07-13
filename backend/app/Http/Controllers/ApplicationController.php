@@ -11,6 +11,7 @@ use App\Events\ApplicantApplied;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\URL;
 
 class ApplicationController extends Controller
 {
@@ -132,6 +133,7 @@ class ApplicationController extends Controller
                 'education' => $validated['education'],
                 'education_level_id' => $validated['education_level_id'],
                 'experience_years' => $validated['experience_years'],
+                'current_job_title' => $validated['current_job_title'] ?? null,
                 'photo_ktp' => $photoKtpPath,
                 'photo_self' => $photoSelfPath,
                 'document_cv' => $docCvPath,
@@ -145,6 +147,7 @@ class ApplicationController extends Controller
                 'position_target' => $validated['position_target'] ?? $campaign->title,
                 'score' => $scoreData['total_score'],
                 'status' => 'pending',
+                'submitted_at' => now(),
                 'metadata' => [
                     'education' => $validated['education'],
                     'graduation_major' => $validated['graduation_major'],
@@ -352,6 +355,9 @@ class ApplicationController extends Controller
         $perPage = $request->get('per_page', 15);
         $applicants = $query->paginate($perPage);
 
+        // Attach signed file URLs so the dashboard never links to raw /storage/ paths.
+        $applicants->getCollection()->each(fn ($applicant) => $this->attachFileUrls($applicant));
+
         return response()->json($applicants);
     }
 
@@ -361,7 +367,127 @@ class ApplicationController extends Controller
     public function show(string $id): JsonResponse
     {
         $applicant = Applicant::with(['campaign', 'answers.question'])->findOrFail($id);
+        $this->attachFileUrls($applicant);
         return response()->json(['status' => 'success', 'data' => $applicant]);
+    }
+
+    /**
+     * Build short-lived signed URLs for an applicant's uploaded files and attach
+     * them as `file_urls`. The dashboard uses these instead of direct /storage/
+     * links, so the raw files can stay off the public web root.
+     */
+    private function attachFileUrls(Applicant $applicant): void
+    {
+        $ttl = now()->addHours(6);
+        $urls = [];
+
+        $simpleTypes = [
+            'photo_ktp',
+            'photo_self',
+            'document_cv',
+            'document_ijazah',
+            'document_transcript',
+            'document_portfolio',
+        ];
+        foreach ($simpleTypes as $type) {
+            if ($applicant->{$type}) {
+                $urls[$type] = URL::temporarySignedRoute('applicant.file', $ttl, [
+                    'id' => $applicant->id,
+                    'type' => $type,
+                ]);
+            }
+        }
+
+        if (is_array($applicant->document_sertifikat)) {
+            $urls['document_sertifikat'] = [];
+            foreach (array_keys($applicant->document_sertifikat) as $index) {
+                $urls['document_sertifikat'][] = URL::temporarySignedRoute('applicant.file', $ttl, [
+                    'id' => $applicant->id,
+                    'type' => 'document_sertifikat',
+                    'index' => $index,
+                ]);
+            }
+        }
+
+        $metadata = $applicant->metadata ?? [];
+        if (is_string($metadata)) {
+            $metadata = json_decode($metadata, true) ?? [];
+        }
+        $fileUploads = $metadata['file_uploads'] ?? [];
+        if (is_array($fileUploads) && !empty($fileUploads)) {
+            $urls['dynamic'] = [];
+            foreach (array_keys($fileUploads) as $questionId) {
+                $urls['dynamic'][$questionId] = URL::temporarySignedRoute('applicant.file', $ttl, [
+                    'id' => $applicant->id,
+                    'type' => 'dynamic',
+                    'qid' => $questionId,
+                ]);
+            }
+        }
+
+        $applicant->setAttribute('file_urls', $urls);
+        $applicant->makeVisible('file_urls');
+    }
+
+    /**
+     * Stream an applicant's uploaded file. Reached only through a valid signed
+     * URL (see attachFileUrls). The real storage path is always resolved from
+     * the applicant record — never from client input — so it can't be abused to
+     * read arbitrary files.
+     */
+    public function serveFile(Request $request, string $id, string $type)
+    {
+        $applicant = Applicant::findOrFail($id);
+
+        // KTP is stored encrypted; decrypt and stream it directly.
+        if ($type === 'photo_ktp') {
+            $path = $applicant->photo_ktp;
+            if (!$path) {
+                abort(404);
+            }
+            $decrypted = app(\App\Services\KtpEncryptionService::class)->decrypt($path);
+            if ($decrypted === null) {
+                abort(404);
+            }
+            $extension = strtolower(pathinfo($path, PATHINFO_EXTENSION));
+            $mime = match ($extension) {
+                'png' => 'image/png',
+                'webp' => 'image/webp',
+                default => 'image/jpeg',
+            };
+            return response($decrypted, 200)
+                ->header('Content-Type', $mime)
+                ->header('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
+        }
+
+        // Resolve the storage path from the applicant record based on type.
+        if ($type === 'document_sertifikat') {
+            $certs = $applicant->document_sertifikat;
+            $index = (int) $request->query('index', 0);
+            if (!is_array($certs) || !isset($certs[$index])) {
+                abort(404);
+            }
+            $path = $certs[$index];
+        } elseif ($type === 'dynamic') {
+            $metadata = $applicant->metadata ?? [];
+            if (is_string($metadata)) {
+                $metadata = json_decode($metadata, true) ?? [];
+            }
+            $qid = $request->query('qid');
+            $path = $metadata['file_uploads'][$qid] ?? null;
+        } else {
+            $allowed = ['photo_self', 'document_cv', 'document_ijazah', 'document_transcript', 'document_portfolio'];
+            if (!in_array($type, $allowed, true)) {
+                abort(400);
+            }
+            $path = $applicant->{$type};
+        }
+
+        if (!$path || !Storage::disk('public')->exists($path)) {
+            abort(404);
+        }
+
+        return Storage::disk('public')->response($path);
     }
 
     /**
@@ -497,12 +623,60 @@ class ApplicationController extends Controller
     }
 
     /**
+     * Delete all uploaded files belonging to an applicant, so they don't
+     * accumulate as orphans in storage after the record is removed.
+     */
+    private function deleteApplicantFiles(Applicant $applicant): void
+    {
+        $ktpEncryption = app(\App\Services\KtpEncryptionService::class);
+
+        // KTP is encrypted and may live on either disk — let the service handle it.
+        if ($applicant->photo_ktp) {
+            $ktpEncryption->delete($applicant->photo_ktp);
+        }
+
+        // Single-path document/photo fields stored on the public disk.
+        $singlePaths = array_filter([
+            $applicant->photo_self,
+            $applicant->document_cv,
+            $applicant->document_ijazah,
+            $applicant->document_transcript,
+            $applicant->document_portfolio,
+        ]);
+        foreach ($singlePaths as $path) {
+            Storage::disk('public')->delete($path);
+        }
+
+        // Sertifikat is an array of paths.
+        if (is_array($applicant->document_sertifikat)) {
+            foreach ($applicant->document_sertifikat as $path) {
+                if ($path) {
+                    Storage::disk('public')->delete($path);
+                }
+            }
+        }
+
+        // Dynamic questionnaire file uploads live in metadata.file_uploads.
+        $metadata = $applicant->metadata ?? [];
+        if (is_string($metadata)) {
+            $metadata = json_decode($metadata, true) ?? [];
+        }
+        foreach (($metadata['file_uploads'] ?? []) as $path) {
+            if (is_string($path) && $path !== '') {
+                Storage::disk('public')->delete($path);
+            }
+        }
+    }
+
+    /**
      * Delete an applicant and related data.
      */
     public function destroy(string $id): JsonResponse
     {
         $applicant = Applicant::findOrFail($id);
-        
+
+        $this->deleteApplicantFiles($applicant);
+
         // Delete related answers first
         $applicant->answers()->delete();
         $applicant->delete();
@@ -526,6 +700,7 @@ class ApplicationController extends Controller
         $applicants = Applicant::whereIn('id', $validated['ids'])->get();
 
         foreach ($applicants as $applicant) {
+            $this->deleteApplicantFiles($applicant);
             $applicant->answers()->delete();
             $applicant->delete();
         }

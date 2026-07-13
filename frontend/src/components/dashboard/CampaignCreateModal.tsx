@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import Swal from 'sweetalert2';
 import SmartAutocomplete from '@/components/dashboard/shared/SmartAutocomplete';
 
 interface CampaignCreateModalProps {
@@ -12,6 +13,7 @@ interface CampaignCreateModalProps {
 export default function CampaignCreateModal({ isOpen, onClose, onSuccess }: CampaignCreateModalProps) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [existingLocations, setExistingLocations] = useState<string[]>([]);
+  const [educationName, setEducationName] = useState('');
   const [formData, setFormData] = useState({
     title: '',
     department: '',
@@ -71,6 +73,7 @@ export default function CampaignCreateModal({ isOpen, onClose, onSuccess }: Camp
         closed_at: '',
         min_education_id: '',
       });
+      setEducationName('');
     }
   }, [isOpen]);
 
@@ -100,16 +103,49 @@ export default function CampaignCreateModal({ isOpen, onClose, onSuccess }: Camp
         body: JSON.stringify(payload),
       });
 
+      const result = await response.json();
+
       if (response.ok) {
+        Swal.fire({
+          title: 'Berhasil!',
+          text: 'Kampanye rekrutmen berhasil diinisialisasi.',
+          icon: 'success',
+          toast: true,
+          position: 'top-end',
+          showConfirmButton: false,
+          timer: 3000,
+        });
         onSuccess();
         onClose();
       } else {
-        console.error('Failed to create campaign');
-        alert('Gagal membuat kampanye. Periksa kembali form Anda.');
+        console.error('Failed to create campaign:', result);
+        
+        let errorDetails = '';
+        if (result.errors) {
+          errorDetails = '<ul class="text-left text-xs text-red-500 mt-2 list-disc pl-5">';
+          Object.values(result.errors).flat().forEach((err: any) => {
+            errorDetails += `<li>${err}</li>`;
+          });
+          errorDetails += '</ul>';
+        }
+
+        Swal.fire({
+          title: 'Gagal Membuat Kampanye!',
+          html: `Periksa kembali form Anda.<br/>${errorDetails || result.message || ''}`,
+          icon: 'error',
+          confirmButtonText: 'OK',
+          confirmButtonColor: '#3085d6',
+        });
       }
     } catch (error) {
       console.error('Error creating campaign:', error);
-      alert('Terjadi kesalahan jaringan.');
+      Swal.fire({
+        title: 'Kesalahan Jaringan!',
+        text: 'Gagal terhubung ke server. Silakan coba beberapa saat lagi.',
+        icon: 'error',
+        confirmButtonText: 'OK',
+        confirmButtonColor: '#3085d6',
+      });
     } finally {
       setIsSubmitting(false);
     }
@@ -176,7 +212,7 @@ export default function CampaignCreateModal({ isOpen, onClose, onSuccess }: Camp
                   type="text"
                   list="location-suggestions"
                   placeholder="e.g. Remote / Jakarta"
-                  className="w-full bg-surface-container-low border-none rounded-xl px-4 py-3.5 text-sm focus:ring-2 focus:ring-primary/20 transition-all font-medium"
+                  className="input-modern"
                   value={formData.location}
                   onChange={(e) => setFormData({ ...formData, location: e.target.value })}
                 />
@@ -190,7 +226,7 @@ export default function CampaignCreateModal({ isOpen, onClose, onSuccess }: Camp
               <div>
                 <label className="block text-[10px] font-bold uppercase tracking-widest text-outline-variant mb-2 ml-1">Seniority Level</label>
                 <select
-                  className="w-full bg-surface-container-low border-none rounded-xl px-4 py-3.5 text-sm focus:ring-2 focus:ring-primary/20 transition-all font-medium"
+                  className="input-modern"
                   value={formData.seniority}
                   onChange={(e) => setFormData({ ...formData, seniority: e.target.value })}
                 >
@@ -206,11 +242,13 @@ export default function CampaignCreateModal({ isOpen, onClose, onSuccess }: Camp
                 <SmartAutocomplete
                   label="Pendidikan Minimal"
                   placeholder="e.g. SMA/SMK, S1 Teknik"
-                  value=""
+                  value={educationName}
                   onChange={(val) => setFormData({ ...formData, min_education_id: val })}
+                  onSelect={(item) => setEducationName(item.name)}
                   apiEndpoint="/master/education-levels"
                   storeEndpoint="/master/education-levels"
                   valueKey="id"
+                  allowNew={false}
                 />
               </div>
 
@@ -219,7 +257,7 @@ export default function CampaignCreateModal({ isOpen, onClose, onSuccess }: Camp
                 <input
                   type="text"
                   placeholder="e.g. Rp 20M - 30M"
-                  className="w-full bg-surface-container-low border-none rounded-xl px-4 py-3.5 text-sm focus:ring-2 focus:ring-primary/20 transition-all font-medium"
+                  className="input-modern"
                   value={formData.target_salary}
                   onChange={(e) => setFormData({ ...formData, target_salary: e.target.value })}
                 />
@@ -229,7 +267,7 @@ export default function CampaignCreateModal({ isOpen, onClose, onSuccess }: Camp
                 <label className="block text-[10px] font-bold uppercase tracking-widest text-outline-variant mb-2 ml-1">Batas Akhir Lamaran (Job Deadline)</label>
                 <input
                   type="date"
-                  className="w-full bg-surface-container-low border-none rounded-xl px-4 py-3.5 text-sm focus:ring-2 focus:ring-primary/20 transition-all font-medium"
+                  className="input-modern"
                   value={formData.closed_at}
                   onChange={(e) => setFormData({ ...formData, closed_at: e.target.value })}
                 />
@@ -243,7 +281,7 @@ export default function CampaignCreateModal({ isOpen, onClose, onSuccess }: Camp
               <textarea
                 rows={4}
                 placeholder="Outline specific requirements or campaign goals..."
-                className="w-full bg-surface-container-low border-none rounded-xl px-4 py-3.5 text-sm focus:ring-2 focus:ring-primary/20 transition-all font-medium resize-none"
+                className="input-modern resize-none"
                 value={formData.description}
                 onChange={(e) => setFormData({ ...formData, description: e.target.value })}
               />
@@ -267,7 +305,7 @@ export default function CampaignCreateModal({ isOpen, onClose, onSuccess }: Camp
                       onClick={() => setFormData({ ...formData, barcode_expiry_type: type.id })}
                       className={`px-4 py-1.5 rounded-md text-[10px] font-black uppercase tracking-wider transition-all ${
                         formData.barcode_expiry_type === type.id 
-                          ? 'bg-white text-primary shadow-sm' 
+                          ? 'bg-surface-container-lowest text-primary shadow-sm' 
                           : 'text-on-surface-variant hover:text-on-surface'
                       }`}
                     >
@@ -284,7 +322,7 @@ export default function CampaignCreateModal({ isOpen, onClose, onSuccess }: Camp
                     <input
                       required
                       type="datetime-local"
-                      className="w-full bg-surface-container-low border-none rounded-xl px-4 py-3.5 text-sm focus:ring-2 focus:ring-primary/20 transition-all font-medium"
+                      className="input-modern"
                       value={formData.expires_at}
                       onChange={(e) => setFormData({ ...formData, expires_at: e.target.value })}
                     />
@@ -317,7 +355,7 @@ export default function CampaignCreateModal({ isOpen, onClose, onSuccess }: Camp
             type="submit"
             form="campaign-form"
             disabled={isSubmitting}
-            className="flex-[2] signature-texture-cta text-on-primary font-bold py-3.5 rounded-2xl text-sm shadow-xl hover:shadow-primary/20 transition-all active:scale-95 disabled:opacity-50 disabled:scale-100 flex items-center justify-center gap-2"
+            className="flex-[2] bg-primary hover:bg-primary-dim text-on-primary font-bold py-3.5 rounded-xl text-sm shadow-lg shadow-primary/20 hover:shadow-primary/30 transition-all active:scale-95 disabled:opacity-50 disabled:scale-100 flex items-center justify-center gap-2"
           >
             {isSubmitting ? (
               <>

@@ -141,4 +141,18 @@ class QuestionController extends Controller
             'message' => 'Urutan pertanyaan berhasil diperbarui'
         ]);
     }
+
+    /**
+     * Remove all questions for a campaign.
+     */
+    public function destroyAll($campaignId)
+    {
+        $campaign = Campaign::findOrFail($campaignId);
+        $campaign->questions()->delete();
+
+        return response()->json([
+            'status' => 'success',
+            'message' => 'Semua pertanyaan berhasil dihapus'
+        ]);
+    }
 }

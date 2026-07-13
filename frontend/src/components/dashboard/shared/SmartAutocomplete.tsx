@@ -51,15 +51,91 @@ export default function SmartAutocomplete({
   
   const wrapperRef = useRef<HTMLDivElement>(null);
 
+  const handleBlurOrClickOutside = async () => {
+    if (!searchTerm || !searchTerm.trim()) {
+      onChange('');
+      return;
+    }
+
+    const trimmedSearch = searchTerm.trim();
+    // Check if it's an exact match in existing options
+    const match = options.find(opt => opt.name.toLowerCase() === trimmedSearch.toLowerCase());
+    
+    if (match) {
+      onChange(match[valueKey]);
+      onSelect?.(match);
+      setSearchTerm(match.name);
+    } else if (allowNew) {
+      // For valueKey === 'name', update immediately to ensure form submission works
+      if (valueKey === 'name') {
+        onChange(trimmedSearch);
+      }
+
+      setIsCreating(true);
+      try {
+        const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:7100'}/api${storeEndpoint}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ 
+            [fieldName]: trimmedSearch,
+            ...extraStoreData,
+            ...(showCategoryDialog ? { category: skillCategory } : {})
+          }),
+        });
+
+        if (response.ok) {
+          const result = await response.json();
+          const newItem = result.data;
+          onChange(newItem[valueKey]);
+          onSelect?.(newItem);
+          setSearchTerm(newItem.name);
+          if (onNewCreated) onNewCreated(newItem);
+          fetchOptions(); // Refresh list
+        }
+      } catch (err) {
+        console.error('Auto-create master data error:', err);
+      } finally {
+        setIsCreating(false);
+      }
+    } else {
+      // If not allowed to create, and there's no match:
+      // For valueKey === 'name', we can still set the parent state to the typed text
+      // For valueKey === 'id', reset it because it must be a valid option ID.
+      if (valueKey === 'name') {
+        onChange(trimmedSearch);
+      } else {
+        onChange('');
+        setSearchTerm('');
+      }
+    }
+  };
+
   useEffect(() => {
+    const isOutside = (target: Node | null) =>
+      wrapperRef.current && target && !wrapperRef.current.contains(target);
+
     const handleClickOutside = (event: MouseEvent) => {
-      if (wrapperRef.current && !wrapperRef.current.contains(event.target as Node)) {
+      if (isOutside(event.target as Node)) {
+        setIsOpen(false);
+        handleBlurOrClickOutside();
+      }
+    };
+    // Tutup dropdown saat fokus pindah ke input/elemen lain (mis. klik field lain,
+    // atau berpindah dengan Tab) — bukan hanya saat klik di luar.
+    const handleFocusIn = (event: FocusEvent) => {
+      if (isOutside(event.target as Node)) {
         setIsOpen(false);
       }
     };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
+    // Fase capture (true) agar handler selalu jalan lebih dulu, kebal jika ada
+    // komponen di atasnya yang menghentikan propagasi event.
+    document.addEventListener('mousedown', handleClickOutside, true);
+    document.addEventListener('focusin', handleFocusIn, true);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside, true);
+      document.removeEventListener('focusin', handleFocusIn, true);
+    };
+  }, [searchTerm, options, allowNew, valueKey, extraStoreData, showCategoryDialog, skillCategory]);
 
   useEffect(() => {
     if (isOpen) {
@@ -149,13 +225,26 @@ export default function SmartAutocomplete({
           type="text"
           placeholder={placeholder}
           autoComplete="off"
-          className="w-full bg-surface-container-low border-none rounded-xl px-4 py-3.5 text-sm focus:ring-2 focus:ring-primary/20 transition-all font-medium pr-10"
+          className="input-modern pr-10"
           value={searchTerm}
           onChange={(e) => {
-            setSearchTerm(e.target.value);
+            const val = e.target.value;
+            setSearchTerm(val);
+            if (valueKey === 'name') {
+              onChange(val);
+            }
             if (!isOpen) setIsOpen(true);
           }}
           onFocus={() => setIsOpen(true)}
+          onBlur={(e) => {
+            // Jangan tutup bila fokus pindah ke elemen DI DALAM komponen ini
+            // (item dropdown / input kategori). Klik area kosong → relatedTarget
+            // null → dropdown ditutup.
+            if (wrapperRef.current && e.relatedTarget && wrapperRef.current.contains(e.relatedTarget as Node)) {
+              return;
+            }
+            setTimeout(() => setIsOpen(false), 120);
+          }}
         />
         <span className="absolute right-3 top-1/2 -translate-y-1/2 material-symbols-outlined text-outline-variant text-[18px] pointer-events-none">
           {loading ? 'sync' : 'search'}
@@ -164,14 +253,15 @@ export default function SmartAutocomplete({
 
       {isOpen && (searchTerm.length > 0 || options.length > 0) && (
         <div className="absolute z-50 w-full mt-2 bg-surface-container-lowest border border-outline-variant/20 rounded-2xl shadow-2xl overflow-hidden max-h-64 overflow-y-auto animate-in fade-in zoom-in-95 duration-200">
-          <div className="p-2 space-y-1">
+          <div className="p-1.5 space-y-0.5">
             {filteredOptions.length > 0 ? (
               filteredOptions.map((opt) => (
                 <button
                   key={opt.id}
                   type="button"
+                  onMouseDown={(e) => e.preventDefault()}
                   onClick={() => handleSelect(opt)}
-                  className="w-full text-left px-3 py-2.5 rounded-lg hover:bg-primary/5 hover:text-primary transition-all text-sm font-medium flex items-center justify-between group"
+                  className="w-full text-left px-3 py-2 rounded-lg hover:bg-primary/5 hover:text-primary transition-colors text-sm font-medium flex items-center justify-between group"
                 >
                   <span>{opt.name}</span>
                   <span className="material-symbols-outlined opacity-0 group-hover:opacity-100 text-[16px]">check_circle</span>
@@ -188,6 +278,7 @@ export default function SmartAutocomplete({
                 {!showCategoryInput ? (
                   <button
                     type="button"
+                    onMouseDown={(e) => e.preventDefault()}
                     onClick={handleCreateNew}
                     disabled={isCreating}
                     className="w-full text-left px-3 py-2.5 rounded-lg bg-primary/10 text-primary hover:bg-primary/20 transition-all text-xs font-bold flex items-center gap-2"
@@ -201,7 +292,7 @@ export default function SmartAutocomplete({
                     <input 
                       type="text" 
                       placeholder="e.g. Technical, Soft Skills, Design"
-                      className="w-full bg-white border-none rounded-lg px-3 py-2 text-xs focus:ring-1 focus:ring-primary font-medium"
+                      className="w-full bg-surface-container-lowest border-none rounded-lg px-3 py-2 text-xs focus:ring-1 focus:ring-primary font-medium"
                       value={skillCategory}
                       onChange={(e) => setSkillCategory(e.target.value)}
                       onKeyDown={(e) => e.key === 'Enter' && handleCreateNew()}

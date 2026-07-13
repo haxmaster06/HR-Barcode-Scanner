@@ -239,8 +239,8 @@ export default function ScoringConfigTab() {
   if (loading) {
     return (
       <div className="flex flex-col items-center justify-center py-20 animate-pulse">
-        <div className="w-12 h-12 rounded-full border-4 border-slate-100 border-t-primary animate-spin mb-4"></div>
-        <p className="text-slate-400 text-sm font-medium">Memuat konfigurasi...</p>
+        <div className="w-12 h-12 rounded-full border-4 border-outline-variant/15 border-t-primary animate-spin mb-4"></div>
+        <p className="text-outline-variant text-sm font-medium">Memuat konfigurasi...</p>
       </div>
     );
   }
@@ -418,11 +418,11 @@ export default function ScoringConfigTab() {
           <button 
             onClick={handleRecalculate}
             disabled={recalculating}
-            className={`px-8 py-3 rounded-xl font-bold text-sm shadow-md transition-all flex items-center gap-2 ${recalculating ? 'bg-slate-100 text-slate-400 cursor-not-allowed' : 'bg-surface-container-high text-on-surface hover:bg-surface-container-highest active:scale-95'}`}
+            className={`px-8 py-3 rounded-xl font-bold text-sm shadow-md transition-all flex items-center gap-2 ${recalculating ? 'bg-surface-container text-outline-variant cursor-not-allowed' : 'bg-surface-container-high text-on-surface hover:bg-surface-container-highest active:scale-95'}`}
           >
             {recalculating ? (
               <>
-                <div className="w-4 h-4 border-2 border-slate-300 border-t-primary rounded-full animate-spin"></div>
+                <div className="w-4 h-4 border-2 border-outline-variant/40 border-t-primary rounded-full animate-spin"></div>
                 Memproses...
               </>
             ) : (

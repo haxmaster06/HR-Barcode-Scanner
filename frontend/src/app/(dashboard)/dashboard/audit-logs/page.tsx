@@ -205,7 +205,7 @@ export default function AuditLogsPage() {
       submission_failed: 'bg-red-100 text-red-700',
       file_upload_error: 'bg-orange-100 text-orange-700',
     };
-    const c = config[type] || 'bg-slate-100 text-slate-700';
+    const c = config[type] || 'bg-surface-container text-on-surface';
     return (
       <span className={`px-2.5 py-1 rounded-md text-[11px] font-bold uppercase tracking-wider ${c}`}>
         {type.replace('_', ' ')}
@@ -217,11 +217,11 @@ export default function AuditLogsPage() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-          <h1 className="text-2xl font-extrabold text-slate-800 tracking-tight flex items-center gap-2">
-            <span className="material-symbols-outlined text-indigo-600">monitor_heart</span>
+          <h1 className="text-2xl font-extrabold text-on-surface tracking-tight flex items-center gap-2">
+            <span className="material-symbols-outlined text-primary">monitor_heart</span>
             Audit Log & Analisis
           </h1>
-          <p className="text-sm text-slate-500 mt-1">Pantau perjalanan pelamar dan performa rekrutmen secara real-time.</p>
+          <p className="text-sm text-on-surface-variant mt-1">Pantau perjalanan pelamar dan performa rekrutmen secara real-time.</p>
         </div>
         
         {selectedIds.length > 0 && (
@@ -241,15 +241,15 @@ export default function AuditLogsPage() {
           { label: 'QR Scan & Views', value: stats.total_views.toLocaleString(), icon: 'qr_code_scanner', color: 'text-blue-600', bg: 'bg-blue-100' },
           { label: 'Mulai Form', value: stats.total_started.toLocaleString(), icon: 'edit_document', color: 'text-amber-600', bg: 'bg-amber-100' },
           { label: 'Submit Berhasil', value: stats.total_submitted.toLocaleString(), icon: 'how_to_reg', color: 'text-emerald-600', bg: 'bg-emerald-100' },
-          { label: 'Conversion Rate', value: `${stats.conversion_rate}%`, icon: 'trending_up', color: 'text-indigo-600', bg: 'bg-indigo-100' },
+          { label: 'Conversion Rate', value: `${stats.conversion_rate}%`, icon: 'trending_up', color: 'text-primary', bg: 'bg-primary/15' },
         ].map((stat, i) => (
-          <div key={i} className="bg-white rounded-2xl border border-slate-100 p-5 shadow-sm flex items-center gap-4 hover:shadow-md transition-shadow">
+          <div key={i} className="bg-surface-container-lowest rounded-2xl border border-outline-variant/15 p-5 shadow-sm flex items-center gap-4 hover:shadow-md transition-shadow">
             <div className={`w-12 h-12 rounded-xl flex items-center justify-center ${stat.bg}`}>
               <span className={`material-symbols-outlined ${stat.color}`}>{stat.icon}</span>
             </div>
             <div>
-              <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">{stat.label}</p>
-              <h3 className="text-2xl font-black text-slate-800">{stat.value}</h3>
+              <p className="text-xs font-bold text-outline-variant uppercase tracking-wider">{stat.label}</p>
+              <h3 className="text-2xl font-black text-on-surface">{stat.value}</h3>
             </div>
           </div>
         ))}
@@ -269,17 +269,17 @@ export default function AuditLogsPage() {
         if (!heatmapData) return null;
 
         return (
-          <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-6 overflow-x-auto">
-            <h3 className="text-sm font-bold text-slate-800 mb-4 flex items-center gap-2">
-              <span className="material-symbols-outlined text-indigo-600">bar_chart</span>
+          <div className="bg-surface-container-lowest rounded-2xl border border-outline-variant/15 shadow-sm p-6 overflow-x-auto">
+            <h3 className="text-sm font-bold text-on-surface mb-4 flex items-center gap-2">
+              <span className="material-symbols-outlined text-primary">bar_chart</span>
               Traffic Heatmap (Jam vs Tanggal)
             </h3>
             <div className="flex gap-2 min-w-max">
               {/* Y-axis Labels */}
-              <div className="flex flex-col gap-1 pr-2 border-r border-slate-100">
+              <div className="flex flex-col gap-1 pr-2 border-r border-outline-variant/15">
                 <div className="h-6"></div>
                 {heatmapData.hours.map(h => (
-                  <div key={h} className="h-6 flex items-center justify-end text-[10px] font-bold text-slate-400 w-12">
+                  <div key={h} className="h-6 flex items-center justify-end text-[10px] font-bold text-outline-variant w-12">
                     {h.toString().padStart(2, '0')}:00
                   </div>
                 ))}
@@ -289,7 +289,7 @@ export default function AuditLogsPage() {
               <div className="flex gap-1 flex-1">
                 {heatmapData.dates.map((date: string) => (
                   <div key={date} className="flex flex-col gap-1 flex-1 min-w-[40px] max-w-[60px]">
-                    <div className="h-6 flex items-center justify-center text-[10px] font-bold text-slate-400 whitespace-nowrap px-1">
+                    <div className="h-6 flex items-center justify-center text-[10px] font-bold text-outline-variant whitespace-nowrap px-1">
                       {format(new Date(date), 'dd MMM', { locale: id })}
                     </div>
                     {heatmapData.hours.map(h => {
@@ -300,7 +300,7 @@ export default function AuditLogsPage() {
                       return (
                         <div 
                           key={`${date}-${h}`} 
-                          className="h-6 w-full rounded-sm bg-indigo-600 transition-all hover:ring-2 hover:ring-indigo-400 cursor-help relative group"
+                          className="h-6 w-full rounded-sm bg-primary transition-all hover:ring-2 hover:ring-primary/50 cursor-help relative group"
                           style={{ opacity: count === 0 ? 0.03 : intensity }}
                         >
                           <div className="opacity-0 group-hover:opacity-100 absolute bottom-full mb-1 left-1/2 -translate-x-1/2 bg-slate-800 text-white text-[10px] py-1 px-2 rounded whitespace-nowrap z-10 pointer-events-none transition-opacity">
@@ -318,14 +318,14 @@ export default function AuditLogsPage() {
       })()}
 
       {/* Filters & Table */}
-      <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden flex flex-col">
+      <div className="bg-surface-container-lowest rounded-2xl border border-outline-variant/15 shadow-sm overflow-hidden flex flex-col">
         {/* Filters */}
-        <div className="p-4 border-b border-slate-100 bg-slate-50/50 flex flex-wrap gap-4 items-center">
+        <div className="p-4 border-b border-outline-variant/15 bg-surface-container-low/50 flex flex-wrap gap-4 items-center">
           <div className="flex-1 min-w-[200px]">
             <select
               value={campaignId}
               onChange={(e) => { setCampaignId(e.target.value); setPage(1); }}
-              className="w-full bg-white border border-slate-200 rounded-lg px-4 py-2.5 text-sm font-medium focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none"
+              className="w-full bg-surface-container-lowest border border-outline-variant/25 rounded-lg px-4 py-2.5 text-sm font-medium focus:ring-2 focus:ring-primary focus:border-primary outline-none"
             >
               <option value="">Semua Kampanye</option>
               {campaignsList.map(c => (
@@ -338,7 +338,7 @@ export default function AuditLogsPage() {
             <select
               value={eventType}
               onChange={(e) => { setEventType(e.target.value); setPage(1); }}
-              className="w-full bg-white border border-slate-200 rounded-lg px-4 py-2.5 text-sm font-medium focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none"
+              className="w-full bg-surface-container-lowest border border-outline-variant/25 rounded-lg px-4 py-2.5 text-sm font-medium focus:ring-2 focus:ring-primary focus:border-primary outline-none"
             >
               <option value="">Semua Event</option>
               <option value="qr_scan">QR Scan</option>
@@ -353,7 +353,7 @@ export default function AuditLogsPage() {
             <select
               value={dateRange}
               onChange={(e) => { setDateRange(e.target.value); setPage(1); }}
-              className="w-full bg-white border border-slate-200 rounded-lg px-4 py-2.5 text-sm font-medium focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none"
+              className="w-full bg-surface-container-lowest border border-outline-variant/25 rounded-lg px-4 py-2.5 text-sm font-medium focus:ring-2 focus:ring-primary focus:border-primary outline-none"
             >
               <option value="1">Hari Ini</option>
               <option value="7">7 Hari Terakhir</option>
@@ -366,58 +366,58 @@ export default function AuditLogsPage() {
         <div className="overflow-x-auto min-h-[300px]">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="bg-slate-50 border-b border-slate-100">
+              <tr className="bg-surface-container-low border-b border-outline-variant/15">
                 <th className="py-4 px-6 w-12">
                   <input
                     type="checkbox"
-                    className="w-4 h-4 rounded text-indigo-600 border-slate-300 focus:ring-indigo-500"
+                    className="w-4 h-4 rounded text-primary border-outline-variant/40 focus:ring-primary"
                     onChange={handleSelectAll}
                     checked={logs.length > 0 && selectedIds.length === logs.length}
                   />
                 </th>
-                <th className="py-4 px-6 text-[11px] font-black uppercase tracking-widest text-slate-400">Waktu</th>
-                <th className="py-4 px-6 text-[11px] font-black uppercase tracking-widest text-slate-400">Kampanye</th>
-                <th className="py-4 px-6 text-[11px] font-black uppercase tracking-widest text-slate-400">Event</th>
-                <th className="py-4 px-6 text-[11px] font-black uppercase tracking-widest text-slate-400">IP & Device</th>
-                <th className="py-4 px-6 text-[11px] font-black uppercase tracking-widest text-slate-400">Session</th>
-                <th className="py-4 px-6 text-[11px] font-black uppercase tracking-widest text-slate-400 text-right">Aksi</th>
+                <th className="py-4 px-6 text-[11px] font-black uppercase tracking-widest text-outline-variant">Waktu</th>
+                <th className="py-4 px-6 text-[11px] font-black uppercase tracking-widest text-outline-variant">Kampanye</th>
+                <th className="py-4 px-6 text-[11px] font-black uppercase tracking-widest text-outline-variant">Event</th>
+                <th className="py-4 px-6 text-[11px] font-black uppercase tracking-widest text-outline-variant">IP & Device</th>
+                <th className="py-4 px-6 text-[11px] font-black uppercase tracking-widest text-outline-variant">Session</th>
+                <th className="py-4 px-6 text-[11px] font-black uppercase tracking-widest text-outline-variant text-right">Aksi</th>
               </tr>
             </thead>
             <tbody>
               {loading ? (
                 <tr>
                   <td colSpan={6} className="py-12 text-center">
-                    <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-600 mx-auto"></div>
+                    <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto"></div>
                   </td>
                 </tr>
               ) : logs.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-12 text-center text-slate-500">
+                  <td colSpan={6} className="py-12 text-center text-on-surface-variant">
                     <span className="material-symbols-outlined text-4xl mb-2 opacity-50">search_off</span>
                     <p>Tidak ada data log yang ditemukan.</p>
                   </td>
                 </tr>
               ) : (
                 logs.map((log) => (
-                  <tr key={log.id} className={`border-b border-slate-50 hover:bg-slate-50/50 transition-colors ${selectedIds.includes(log.id) ? 'bg-indigo-50/30' : ''}`}>
+                  <tr key={log.id} className={`border-b border-slate-50 hover:bg-surface-container-low/50 transition-colors ${selectedIds.includes(log.id) ? 'bg-primary/10/30' : ''}`}>
                     <td className="py-4 px-6">
                       <input
                         type="checkbox"
-                        className="w-4 h-4 rounded text-indigo-600 border-slate-300 focus:ring-indigo-500"
+                        className="w-4 h-4 rounded text-primary border-outline-variant/40 focus:ring-primary"
                         checked={selectedIds.includes(log.id)}
                         onChange={(e) => handleSelectOne(e, log.id)}
                       />
                     </td>
                     <td className="py-4 px-6">
-                      <div className="text-sm font-bold text-slate-700">
+                      <div className="text-sm font-bold text-on-surface">
                         {format(new Date(log.created_at), 'dd MMM yyyy', { locale: id })}
                       </div>
-                      <div className="text-xs text-slate-500">
+                      <div className="text-xs text-on-surface-variant">
                         {format(new Date(log.created_at), 'HH:mm:ss', { locale: id })}
                       </div>
                     </td>
                     <td className="py-4 px-6">
-                      <div className="text-sm font-medium text-slate-800">
+                      <div className="text-sm font-medium text-on-surface">
                         {log.campaign?.title || '-'}
                       </div>
                     </td>
@@ -425,8 +425,8 @@ export default function AuditLogsPage() {
                       {renderEventBadge(log.event_type)}
                     </td>
                     <td className="py-4 px-6">
-                      <div className="text-xs font-mono text-slate-500">{log.ip_address}</div>
-                      <div className="text-xs text-slate-400 capitalize flex items-center gap-1 mt-1">
+                      <div className="text-xs font-mono text-on-surface-variant">{log.ip_address}</div>
+                      <div className="text-xs text-outline-variant capitalize flex items-center gap-1 mt-1">
                         <span className="material-symbols-outlined text-[14px]">
                           {log.device_type === 'mobile' ? 'smartphone' : 'computer'}
                         </span>
@@ -434,7 +434,7 @@ export default function AuditLogsPage() {
                       </div>
                     </td>
                     <td className="py-4 px-6">
-                      <div className="text-[10px] font-mono bg-slate-100 text-slate-500 px-2 py-1 rounded inline-block truncate max-w-[100px]">
+                      <div className="text-[10px] font-mono bg-surface-container text-on-surface-variant px-2 py-1 rounded inline-block truncate max-w-[100px]">
                         {log.session_id}
                       </div>
                     </td>
@@ -442,7 +442,7 @@ export default function AuditLogsPage() {
                       <div className="flex items-center justify-end gap-2">
                         <button
                           onClick={() => setSelectedSessionId(log.session_id)}
-                          className="p-2 text-indigo-600 bg-indigo-50 hover:bg-indigo-100 rounded-lg transition-colors inline-flex items-center"
+                          className="p-2 text-primary bg-primary/10 hover:bg-primary/15 rounded-lg transition-colors inline-flex items-center"
                           title="Lihat Timeline Sesi"
                         >
                           <span className="material-symbols-outlined text-[18px]">timeline</span>
@@ -465,28 +465,28 @@ export default function AuditLogsPage() {
 
         {/* Pagination */}
         {!loading && totalItems > 0 && (
-          <div className="p-4 border-t border-slate-100 flex items-center justify-between bg-slate-50/50">
-            <span className="text-sm text-slate-500">
-              Menampilkan <span className="font-bold text-slate-700">{(page - 1) * 15 + 1}</span> - <span className="font-bold text-slate-700">{Math.min(page * 15, totalItems)}</span> dari <span className="font-bold text-slate-700">{totalItems}</span> log
+          <div className="p-4 border-t border-outline-variant/15 flex items-center justify-between bg-surface-container-low/50">
+            <span className="text-sm text-on-surface-variant">
+              Menampilkan <span className="font-bold text-on-surface">{(page - 1) * 15 + 1}</span> - <span className="font-bold text-on-surface">{Math.min(page * 15, totalItems)}</span> dari <span className="font-bold text-on-surface">{totalItems}</span> log
             </span>
             
             <div className="flex gap-1">
               <button
                 onClick={() => handlePageChange(page - 1)}
                 disabled={page === 1}
-                className="w-8 h-8 flex items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                className="w-8 h-8 flex items-center justify-center rounded-lg border border-outline-variant/25 text-on-surface-variant hover:bg-surface-container disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
               >
                 <span className="material-symbols-outlined text-[18px]">chevron_left</span>
               </button>
               
-              <div className="px-4 h-8 flex items-center justify-center text-sm font-bold text-slate-700">
+              <div className="px-4 h-8 flex items-center justify-center text-sm font-bold text-on-surface">
                 {page} / {totalPages}
               </div>
 
               <button
                 onClick={() => handlePageChange(page + 1)}
                 disabled={page === totalPages}
-                className="w-8 h-8 flex items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                className="w-8 h-8 flex items-center justify-center rounded-lg border border-outline-variant/25 text-on-surface-variant hover:bg-surface-container disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
               >
                 <span className="material-symbols-outlined text-[18px]">chevron_right</span>
               </button>

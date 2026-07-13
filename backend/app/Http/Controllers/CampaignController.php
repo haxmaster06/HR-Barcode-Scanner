@@ -26,6 +26,13 @@ class CampaignController extends Controller
      */
     public function store(Request $request): JsonResponse
     {
+        if ($request->has('closed_at')) {
+            $request->merge(['closed_at' => $this->normalizeDate($request->closed_at)]);
+        }
+        if ($request->has('expires_at')) {
+            $request->merge(['expires_at' => $this->normalizeDate($request->expires_at)]);
+        }
+
         $validated = $request->validate([
             'title' => 'required|string|max:255',
             'department' => 'required|string|max:255',
@@ -103,6 +110,29 @@ class CampaignController extends Controller
     {
         $campaign = Campaign::findOrFail($id);
 
+        if ($request->has('closed_at')) {
+            $request->merge(['closed_at' => $this->normalizeDate($request->closed_at)]);
+        }
+        if ($request->has('expires_at')) {
+            $request->merge(['expires_at' => $this->normalizeDate($request->expires_at)]);
+        }
+
+        // Validate duplicates before publishing (setting status to active)
+        if ($request->input('status') === 'active' && $campaign->status !== 'active') {
+            $duplicateQuestions = $campaign->questions()
+                ->select('question')
+                ->groupBy('question')
+                ->havingRaw('COUNT(id) > 1')
+                ->pluck('question');
+
+            if ($duplicateQuestions->isNotEmpty()) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Gagal mengaktifkan kampanye. Terdapat pertanyaan ganda di kuesioner: "' . $duplicateQuestions->first() . '"'
+                ], 422);
+            }
+        }
+
         $validated = $request->validate([
             'title' => 'sometimes|string|max:255',
             'department' => 'sometimes|string|max:255',
@@ -161,5 +191,45 @@ class CampaignController extends Controller
             'status' => 'success',
             'message' => count($validated['ids']) . ' Kampanye berhasil dihapus'
         ]);
+    }
+
+    /**
+     * Normalize date string to format compatible with database.
+     */
+    private function normalizeDate(?string $dateString): ?string
+    {
+        if (empty($dateString)) {
+            return null;
+        }
+
+        // Check if format is DD/MM/YYYY (e.g. 30/06/2026)
+        if (preg_match('/^\d{2}\/\d{2}\/\d{4}$/', $dateString)) {
+            try {
+                return \Carbon\Carbon::createFromFormat('d/m/Y', $dateString)->format('Y-m-d');
+            } catch (\Exception $e) {
+                // ignore
+            }
+        }
+
+        // Check if format is DD/MM/YYYY HH:ii:ss or DD/MM/YYYY HH:ii
+        if (preg_match('/^\d{2}\/\d{2}\/\d{4}\s\d{2}:\d{2}(:\d{2})?$/', $dateString)) {
+            try {
+                $format = strlen($dateString) > 16 ? 'd/m/Y H:i:s' : 'd/m/Y H:i';
+                return \Carbon\Carbon::createFromFormat($format, $dateString)->format('Y-m-d H:i:s');
+            } catch (\Exception $e) {
+                // ignore
+            }
+        }
+
+        // Check if format is YYYY-MM-DDTHH:MM (datetime-local format)
+        if (preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/', $dateString)) {
+            try {
+                return \Carbon\Carbon::createFromFormat('Y-m-d\TH:i', $dateString)->format('Y-m-d H:i:s');
+            } catch (\Exception $e) {
+                // ignore
+            }
+        }
+
+        return $dateString;
     }
 }

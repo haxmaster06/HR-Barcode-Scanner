@@ -95,7 +95,7 @@ export default function CampaignEditModal({ isOpen, onClose, onSuccess, campaign
     if (formData.status === 'closed' && campaign.status !== 'closed') {
       const confirm = await Swal.fire({
         title: 'Tutup Kampanye?',
-        html: `<p class="text-sm text-slate-600">Mengubah status ke <strong>"Closed"</strong> akan menutup akses lamaran bagi pelamar. Pelamar yang mengakses link ini akan melihat pesan <em>"Lowongan sudah ditutup"</em>.</p>`,
+        html: `<p class="text-sm text-on-surface-variant">Mengubah status ke <strong>"Closed"</strong> akan menutup akses lamaran bagi pelamar. Pelamar yang mengakses link ini akan melihat pesan <em>"Lowongan sudah ditutup"</em>.</p>`,
         icon: 'warning',
         showCancelButton: true,
         confirmButtonColor: '#e11d48',
@@ -110,7 +110,7 @@ export default function CampaignEditModal({ isOpen, onClose, onSuccess, campaign
     if (formData.status === 'paused' && campaign.status !== 'paused') {
       const confirm = await Swal.fire({
         title: 'Tangguhkan Kampanye?',
-        html: `<p class="text-sm text-slate-600">Mengubah status ke <strong>"Paused"</strong> akan menangguhkan sementara akses lamaran bagi pelamar.</p>`,
+        html: `<p class="text-sm text-on-surface-variant">Mengubah status ke <strong>"Paused"</strong> akan menangguhkan sementara akses lamaran bagi pelamar.</p>`,
         icon: 'info',
         showCancelButton: true,
         confirmButtonColor: '#f59e0b',
@@ -229,7 +229,7 @@ export default function CampaignEditModal({ isOpen, onClose, onSuccess, campaign
                   type="text"
                   list="edit-location-suggestions"
                   placeholder="e.g. Remote / Jakarta"
-                  className="w-full bg-surface-container-low border-none rounded-xl px-3 py-2.5 sm:px-4 sm:py-3.5 text-xs sm:text-sm focus:ring-2 focus:ring-primary/20 transition-all font-medium"
+                  className="input-modern"
                   value={formData.location}
                   onChange={(e) => setFormData({ ...formData, location: e.target.value })}
                 />
@@ -244,7 +244,7 @@ export default function CampaignEditModal({ isOpen, onClose, onSuccess, campaign
               <div>
                 <label className="block text-[10px] font-bold uppercase tracking-widest text-outline-variant mb-1 sm:mb-2 ml-1">Seniority Level</label>
                 <select
-                  className="w-full bg-surface-container-low border-none rounded-xl px-4 py-3.5 text-sm focus:ring-2 focus:ring-primary/20 transition-all font-medium"
+                  className="input-modern"
                   value={formData.seniority}
                   onChange={(e) => setFormData({ ...formData, seniority: e.target.value })}
                 >
@@ -267,6 +267,7 @@ export default function CampaignEditModal({ isOpen, onClose, onSuccess, campaign
                   apiEndpoint="/master/education-levels"
                   storeEndpoint="/master/education-levels"
                   valueKey="id"
+                  allowNew={false}
                 />
               </div>
 
@@ -276,7 +277,7 @@ export default function CampaignEditModal({ isOpen, onClose, onSuccess, campaign
                 <input
                   type="text"
                   placeholder="e.g. Rp 20M - 30M"
-                  className="w-full bg-surface-container-low border-none rounded-xl px-4 py-3.5 text-sm focus:ring-2 focus:ring-primary/20 transition-all font-medium"
+                  className="input-modern"
                   value={formData.target_salary}
                   onChange={(e) => setFormData({ ...formData, target_salary: e.target.value })}
                 />
@@ -286,7 +287,7 @@ export default function CampaignEditModal({ isOpen, onClose, onSuccess, campaign
               <div>
                 <label className="block text-[10px] font-bold uppercase tracking-widest text-outline-variant mb-1 sm:mb-2 ml-1">Status Kampanye</label>
                 <select
-                  className="w-full bg-surface-container-low border-none rounded-xl px-4 py-3.5 text-sm focus:ring-2 focus:ring-primary/20 transition-all font-medium"
+                  className="input-modern"
                   value={formData.status}
                   onChange={(e) => setFormData({ ...formData, status: e.target.value })}
                 >
@@ -306,7 +307,7 @@ export default function CampaignEditModal({ isOpen, onClose, onSuccess, campaign
               <div>
                 <label className="block text-[10px] font-bold uppercase tracking-widest text-outline-variant mb-1 sm:mb-2 ml-1">Prioritas</label>
                 <select
-                  className="w-full bg-surface-container-low border-none rounded-xl px-4 py-3.5 text-sm focus:ring-2 focus:ring-primary/20 transition-all font-medium"
+                  className="input-modern"
                   value={formData.priority}
                   onChange={(e) => setFormData({ ...formData, priority: e.target.value })}
                 >
@@ -321,7 +322,7 @@ export default function CampaignEditModal({ isOpen, onClose, onSuccess, campaign
                 <label className="block text-[10px] font-bold uppercase tracking-widest text-outline-variant mb-1 sm:mb-2 ml-1">Batas Akhir Lamaran (Job Deadline)</label>
                 <input
                   type="date"
-                  className="w-full bg-surface-container-low border-none rounded-xl px-4 py-3.5 text-sm focus:ring-2 focus:ring-primary/20 transition-all font-medium"
+                  className="input-modern"
                   value={formData.closed_at}
                   onChange={(e) => setFormData({ ...formData, closed_at: e.target.value })}
                 />
@@ -335,7 +336,7 @@ export default function CampaignEditModal({ isOpen, onClose, onSuccess, campaign
               <textarea
                 rows={2}
                 placeholder="Outline specific requirements or campaign goals..."
-                className="w-full bg-surface-container-low border-none rounded-xl px-3 py-2.5 sm:px-4 sm:py-3.5 text-xs sm:text-sm focus:ring-2 focus:ring-primary/20 transition-all font-medium resize-none"
+                className="input-modern resize-none"
                 value={formData.description}
                 onChange={(e) => setFormData({ ...formData, description: e.target.value })}
               />
@@ -344,11 +345,11 @@ export default function CampaignEditModal({ isOpen, onClose, onSuccess, campaign
             {/* Scoring Toggle */}
             <div className={`p-3 sm:p-5 rounded-2xl border flex items-center justify-between transition-all ${
               formData.is_scoring_enabled
-                ? 'bg-indigo-50/50 border-indigo-100'
-                : 'bg-slate-50 border-slate-100'
+                ? 'bg-primary/5 border-primary/15'
+                : 'bg-surface-container-low border-outline-variant/15'
             }`}>
               <div className="flex items-center gap-3">
-                <span className={`material-symbols-outlined text-xl ${formData.is_scoring_enabled ? 'text-indigo-600' : 'text-slate-400'}`}>
+                <span className={`material-symbols-outlined text-xl ${formData.is_scoring_enabled ? 'text-primary' : 'text-outline-variant'}`}>
                   {formData.is_scoring_enabled ? 'analytics' : 'do_not_disturb_on'}
                 </span>
                 <div>
@@ -362,11 +363,11 @@ export default function CampaignEditModal({ isOpen, onClose, onSuccess, campaign
                 type="button"
                 onClick={() => setFormData({ ...formData, is_scoring_enabled: !formData.is_scoring_enabled })}
                 className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
-                  formData.is_scoring_enabled ? 'bg-indigo-600' : 'bg-slate-200'
+                  formData.is_scoring_enabled ? 'bg-primary' : 'bg-surface-container-high'
                 }`}
               >
                 <span
-                  className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                  className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-surface-container-lowest shadow ring-0 transition duration-200 ease-in-out ${
                     formData.is_scoring_enabled ? 'translate-x-5' : 'translate-x-0'
                   }`}
                 />
@@ -391,7 +392,7 @@ export default function CampaignEditModal({ isOpen, onClose, onSuccess, campaign
                       onClick={() => setFormData({ ...formData, barcode_expiry_type: type.id })}
                       className={`px-4 py-1.5 rounded-md text-[10px] font-black uppercase tracking-wider transition-all ${
                         formData.barcode_expiry_type === type.id
-                          ? 'bg-white text-primary shadow-sm'
+                          ? 'bg-surface-container-lowest text-primary shadow-sm'
                           : 'text-on-surface-variant hover:text-on-surface'
                       }`}
                     >
@@ -408,7 +409,7 @@ export default function CampaignEditModal({ isOpen, onClose, onSuccess, campaign
                     <input
                       required
                       type="datetime-local"
-                      className="w-full bg-surface-container-low border-none rounded-xl px-4 py-3.5 text-sm focus:ring-2 focus:ring-primary/20 transition-all font-medium"
+                      className="input-modern"
                       value={formData.expires_at}
                       onChange={(e) => setFormData({ ...formData, expires_at: e.target.value })}
                     />

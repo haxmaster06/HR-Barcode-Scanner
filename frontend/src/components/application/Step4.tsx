@@ -177,7 +177,7 @@ export default function Step4({ formData, setStep, campaign }: Step4Props) {
           {visibleQuestions.length > 0 ? (
             <div className="space-y-3">
               {visibleQuestions.map((q: any) => (
-                <div key={q.id} className="py-3 px-4 rounded-xl bg-surface-container-low/30 border border-transparent hover:border-outline-variant/15 transition-colors">
+                <div key={q.id} className="py-3 px-4 rounded-xl bg-surface-container-low/30 border border-outline-variant/60 hover:border-outline-variant/15 transition-colors">
                   <p className="text-[11px] font-semibold text-on-surface-variant/70 uppercase tracking-wider mb-1">{q.question}</p>
                   <div className="text-sm font-medium text-on-surface">{getAnswerText(q)}</div>
                 </div>
@@ -216,7 +216,7 @@ export default function Step4({ formData, setStep, campaign }: Step4Props) {
               </p>
 
               <div className="bg-primary/5 p-3 rounded-xl flex items-center gap-2.5 border border-primary/10">
-                <span className="material-symbols-outlined text-primary text-lg">verified</span>
+                <span className="material-symbols-outlined text-primary text-[15px]">verified</span>
                 <span className="text-[10px] font-bold text-primary uppercase tracking-wider leading-tight">Data enkripsi aktif</span>
               </div>
             </div>

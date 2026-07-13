@@ -17,7 +17,7 @@ const RichTextEditor = ({ value, onChange, placeholder, onPasteBlock }: { value:
     },
     editorProps: {
       attributes: {
-        class: 'w-full min-h-[120px] bg-transparent p-4 outline-none text-sm text-on-surface font-medium prose prose-sm max-w-none prose-p:my-1 prose-li:my-0 focus:ring-0',
+        class: 'w-full min-h-[96px] bg-transparent p-4 outline-none text-sm text-on-surface font-medium prose prose-sm max-w-none prose-p:my-1 prose-li:my-0 focus:ring-0',
       },
       handlePaste: (view, event, slice) => {
         onPasteBlock(event);
@@ -207,7 +207,7 @@ export default function Step3({ formData, updateFormData, campaign, nextStep, pr
     }
   };
 
-  const inputPremiumClass = "w-full bg-surface-container-low border-2 border-transparent rounded-xl p-4 focus:ring-4 focus:ring-primary/5 focus:bg-surface-container-lowest focus:border-primary/20 transition-all duration-300 text-on-surface text-sm font-medium outline-none";
+  const inputPremiumClass = "w-full bg-surface-container-low border-2 border-outline-variant/60 rounded-xl p-4 focus:ring-4 focus:ring-primary/5 focus:bg-surface-container-lowest focus:border-primary/20 transition-all duration-300 text-on-surface text-sm font-medium outline-none";
 
   return (
     <div 
@@ -366,7 +366,7 @@ export default function Step3({ formData, updateFormData, campaign, nextStep, pr
               {q.type === 'multiple_choice' && (
                 <div className="space-y-3">
                   {q.options?.map((option: string) => (
-                    <label key={option} className={`group flex items-center p-4 rounded-xl cursor-pointer transition-all duration-200 border ${formData.dynamic_answers?.[q.id] === option ? 'bg-primary/5 border-primary/30 ring-1 ring-primary/20' : 'bg-surface-container-low border-transparent hover:border-outline-variant'}`}>
+                    <label key={option} className={`group flex items-center p-4 rounded-xl cursor-pointer transition-all duration-200 border ${formData.dynamic_answers?.[q.id] === option ? 'bg-primary/5 border-primary/30 ring-1 ring-primary/20' : 'bg-surface-container-low border-outline-variant/60 hover:border-outline-variant'}`}>
                       <input
                         type="radio"
                         name={`q-${q.id}`}

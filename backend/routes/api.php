@@ -20,6 +20,12 @@ Route::get('/campaigns/{token}', [CampaignController::class, 'showByToken']);
 Route::post('/campaigns/{token}/apply', [ApplicationController::class, 'store']);
 Route::post('/audit-log', [AuditLogController::class, 'store']);
 
+// Applicant documents (PII) — self-authenticating via signed URL, no direct public
+// storage access. Signed URLs are only ever generated for authenticated HR users.
+Route::get('/files/applicant/{id}/{type}', [ApplicationController::class, 'serveFile'])
+    ->middleware('signed')
+    ->name('applicant.file');
+
 
 
 // Public Master Data (diakses oleh form pelamar untuk dropdown)
@@ -39,7 +45,8 @@ Route::get('/master/education-levels/list', [MasterDataController::class, 'educa
 */
 
 // Authentication
-Route::post('/login', [App\Http\Controllers\AuthController::class, 'login']);
+Route::post('/login', [App\Http\Controllers\AuthController::class, 'login'])
+    ->middleware('throttle:6,1');
 
 Route::middleware('auth:sanctum')->group(function () {
     // Authentication
@@ -71,6 +78,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/campaigns/{id}/questions/reorder', [QuestionController::class, 'reorder']);
     Route::put('/campaigns/{id}/questions/{questionId}', [QuestionController::class, 'update']);
     Route::delete('/campaigns/{id}/questions/{questionId}', [QuestionController::class, 'destroy']);
+    Route::delete('/campaigns/{id}/questions', [QuestionController::class, 'destroyAll']);
 
     // Applicants Management
     Route::get('/applicants', [ApplicationController::class, 'index']);
@@ -120,6 +128,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/questionnaire-templates/{id}/items', [QuestionnaireTemplateController::class, 'storeItem']);
     Route::put('/questionnaire-templates/{id}/items/{itemId}', [QuestionnaireTemplateController::class, 'updateItem']);
     Route::delete('/questionnaire-templates/{id}/items/{itemId}', [QuestionnaireTemplateController::class, 'destroyItem']);
+    Route::delete('/questionnaire-templates/{id}/items-all', [QuestionnaireTemplateController::class, 'destroyAllItems']);
 
     // Notifications
     Route::get('/notifications', [\App\Http\Controllers\NotificationController::class, 'index']);

@@ -4,6 +4,7 @@
 /backend/.env
 /backend/.env.backup
 /backend/.env.production
+/backend/.env.staging
 /backend/vendor/
 /backend/node_modules/
 /backend/storage/*.key
@@ -42,3 +43,7 @@ Thumbs.db
 .idea/
 .cursor/
 *.log
+
+# Agent / Claude Code tooling artifacts (bukan kode aplikasi)
+/.agents/
+/skills-lock.json

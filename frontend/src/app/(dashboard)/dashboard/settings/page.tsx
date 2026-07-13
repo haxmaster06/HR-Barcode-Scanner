@@ -97,7 +97,7 @@ export default function SettingsPage() {
                     <p className="text-xs text-on-surface-variant mt-0.5">Tema <em>light mode</em> wajib untuk pengalaman eksklusif.</p>
                   </div>
                   <div className="w-12 h-6 bg-primary rounded-full relative shadow-inner cursor-not-allowed opacity-80">
-                    <div className="absolute right-1 top-1 w-4 h-4 bg-white rounded-full shadow-sm"></div>
+                    <div className="absolute right-1 top-1 w-4 h-4 bg-surface-container-lowest rounded-full shadow-sm"></div>
                   </div>
                 </div>
               </div>

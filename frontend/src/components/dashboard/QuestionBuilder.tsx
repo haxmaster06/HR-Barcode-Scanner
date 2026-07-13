@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
+import Swal from 'sweetalert2';
 import {
   DndContext,
   closestCenter,
@@ -197,7 +198,13 @@ export default function QuestionBuilder({ resourceId, resourceType = 'campaign',
         ? `${API}/api/questionnaire-templates/${resourceId}`
         : `${API}/api/campaigns/${resourceId}/questions`;
         
-      const res = await fetch(url);
+      const token = localStorage.getItem('admin_token') || localStorage.getItem('token') || '';
+      const res = await fetch(url, {
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Accept': 'application/json'
+        }
+      });
       const json = await res.json();
       if (json.status === 'success') {
         if (resourceType === 'template') {
@@ -221,7 +228,13 @@ export default function QuestionBuilder({ resourceId, resourceType = 'campaign',
   const fetchTemplateList = async () => {
     setTemplateLoading(true);
     try {
-      const res = await fetch(`${API}/api/questionnaire-templates`);
+      const token = localStorage.getItem('admin_token') || localStorage.getItem('token') || '';
+      const res = await fetch(`${API}/api/questionnaire-templates`, {
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Accept': 'application/json'
+        }
+      });
       const json = await res.json();
       if (json.status === 'success') setTemplateList(json.data);
     } catch (e) { console.error(e); }
@@ -229,12 +242,25 @@ export default function QuestionBuilder({ resourceId, resourceType = 'campaign',
   };
 
   const handleSaveAsTemplate = async () => {
-    if (!templateName.trim()) return alert('Nama template wajib diisi!');
+    if (!templateName.trim()) {
+      Swal.fire({
+        title: 'Nama Template Wajib Diisi!',
+        icon: 'warning',
+        confirmButtonText: 'OK',
+        confirmButtonColor: '#3085d6',
+      });
+      return;
+    }
     setTemplateSaving(true);
     try {
+      const token = localStorage.getItem('admin_token') || localStorage.getItem('token') || '';
       const res = await fetch(`${API}/api/questionnaire-templates/from-campaign/${resourceId}`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+        headers: { 
+          'Content-Type': 'application/json', 
+          'Accept': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
         body: JSON.stringify({ name: templateName, description: templateDesc }),
       });
       const json = await res.json();
@@ -243,24 +269,67 @@ export default function QuestionBuilder({ resourceId, resourceType = 'campaign',
         setShowSaveTemplateModal(false);
         setTemplateName(''); setTemplateDesc('');
       } else {
-        alert(json.message || 'Gagal menyimpan template');
+        Swal.fire('Gagal!', json.message || 'Gagal menyimpan template', 'error');
       }
-    } catch { alert('Gagal menyimpan template'); }
-    finally { setTemplateSaving(false); }
+    } catch { 
+      Swal.fire('Gagal!', 'Gagal menyimpan template', 'error'); 
+    } finally { 
+      setTemplateSaving(false); 
+    }
   };
 
-  const handleLoadTemplate = async (templateId: number) => {
-    const mode = questions.length > 0
-      ? confirm('Kampanye ini sudah memiliki pertanyaan. Pilih OK untuk MENGGANTI semua, atau Cancel untuk MENAMBAHKAN di akhir.')
-        ? 'replace' : 'append'
-      : 'replace';
+  const handleLoadTemplate = async (templateId: number, confirmDuplicates = false) => {
+    let mode: 'replace' | 'append' = 'replace';
+    
+    if (questions.length > 0 && !confirmDuplicates) {
+      const confirmMode = await Swal.fire({
+        title: 'Peringatan: Kuesioner Sudah Terisi!',
+        html: `<div class="text-left text-xs text-slate-600">` +
+          `<p class="mb-3 font-medium">Kampanye ini sudah memiliki pertanyaan kuesioner aktif.</p>` +
+          `<div class="bg-amber-50 border border-amber-200 text-amber-800 p-3 rounded-xl flex items-start gap-2 mb-4 font-bold">` +
+            `<span class="material-symbols-outlined text-amber-600 shrink-0 text-base">warning</span>` +
+            `<p>Mencampurkan 2 template kuesioner yang berbeda dapat merusak logika percabangan dan membingungkan pelamar.</p>` +
+          `</div>` +
+          `<p class="font-bold text-slate-700 mb-1">Pilih tindakan:</p>` +
+          `<ul class="list-disc pl-5 space-y-1 mb-2 font-medium">` +
+            `<li><b>Ganti Semua:</b> Menghapus seluruh kuesioner lama dan menggantinya dengan template baru (Direkomendasikan).</li>` +
+            `<li><b>Tambahkan di Akhir:</b> Menggabungkan template baru ke kuesioner yang sudah ada.</li>` +
+          `</ul>` +
+          `</div>`,
+        icon: 'warning',
+        showDenyButton: true,
+        showCancelButton: true,
+        confirmButtonColor: '#d33',
+        denyButtonColor: '#3085d6',
+        cancelButtonColor: '#aaa',
+        confirmButtonText: 'Ganti Semua (Reset)',
+        denyButtonText: 'Tambahkan di Akhir (Gabung)',
+        cancelButtonText: 'Batal',
+        allowOutsideClick: true,
+      });
+      
+      if (confirmMode.isConfirmed) {
+        mode = 'replace';
+      } else if (confirmMode.isDenied) {
+        mode = 'append';
+      } else {
+        return; // Batal (Cancel / ESC / Click outside), do nothing
+      }
+    } else {
+      mode = confirmDuplicates ? 'append' : 'replace';
+    }
 
     setTemplateSaving(true);
     try {
+      const token = localStorage.getItem('admin_token') || localStorage.getItem('token') || '';
       const res = await fetch(`${API}/api/questionnaire-templates/${templateId}/apply/${resourceId}`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-        body: JSON.stringify({ mode }),
+        headers: { 
+          'Content-Type': 'application/json', 
+          'Accept': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({ mode, confirm_duplicates: confirmDuplicates }),
       });
       const json = await res.json();
       if (res.ok) {
@@ -268,10 +337,34 @@ export default function QuestionBuilder({ resourceId, resourceType = 'campaign',
         setShowLoadTemplateModal(false);
         fetchQuestions();
       } else {
-        alert(json.message || 'Gagal menerapkan template');
+        if (res.status === 409 && json.type === 'duplicate_check') {
+          const confirmDup = await Swal.fire({
+            title: 'Pertanyaan Duplikat Terdeteksi!',
+            html: `<div class="text-left text-xs"><p class="mb-2 font-bold text-slate-700">Beberapa pertanyaan berikut sudah ada di kampanye ini:</p>` +
+              `<ul class="list-disc pl-5 mb-3 space-y-1 font-medium text-slate-600">` +
+              json.duplicates.map((d: string) => `<li>"${d}"</li>`).join('') +
+              `</ul><p class="font-bold text-slate-700">Apakah Anda yakin ingin tetap menggabungkannya?</p></div>`,
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#3085d6',
+            cancelButtonColor: '#d33',
+            confirmButtonText: 'Ya, Gabungkan',
+            cancelButtonText: 'Batal',
+          });
+          
+          if (confirmDup.isConfirmed) {
+            handleLoadTemplate(templateId, true);
+            return;
+          }
+        } else {
+          Swal.fire('Gagal!', json.message || 'Gagal menerapkan template', 'error');
+        }
       }
-    } catch { alert('Gagal menerapkan template'); }
-    finally { setTemplateSaving(false); }
+    } catch { 
+      Swal.fire('Gagal!', 'Gagal menerapkan template', 'error'); 
+    } finally { 
+      setTemplateSaving(false); 
+    }
   };
 
   const handleAddOption = () => {
@@ -303,9 +396,33 @@ export default function QuestionBuilder({ resourceId, resourceType = 'campaign',
   };
 
   const handleSaveQuestion = async () => {
-    if (!newQuestion.question) return alert("Pertanyaan wajib diisi!");
+    if (!newQuestion.question.trim()) {
+      Swal.fire({
+        title: 'Pertanyaan Wajib Diisi!',
+        icon: 'warning',
+        confirmButtonText: 'OK',
+        confirmButtonColor: '#3085d6',
+      });
+      return;
+    }
     
-    const payload: any = { ...newQuestion };
+    // Check if the question text already exists (case-insensitive, trimmed)
+    const isDuplicate = questions.some(q => q.question.trim().toLowerCase() === newQuestion.question.trim().toLowerCase());
+    if (isDuplicate) {
+      const confirmSave = await Swal.fire({
+        title: 'Pertanyaan Duplikat!',
+        text: `Pertanyaan "${newQuestion.question.trim()}" sudah ada dalam kuesioner ini. Apakah Anda yakin ingin tetap menambahkannya?`,
+        icon: 'question',
+        showCancelButton: true,
+        confirmButtonColor: '#3085d6',
+        cancelButtonColor: '#d33',
+        confirmButtonText: 'Ya, Tambahkan',
+        cancelButtonText: 'Batal',
+      });
+      if (!confirmSave.isConfirmed) return;
+    }
+    
+    const payload: any = { ...newQuestion, question: newQuestion.question.trim() };
     
     if (['multiple_choice', 'dropdown', 'checkbox'].includes(newQuestion.type)) {
       if (tempOption.trim() !== '') {
@@ -319,7 +436,14 @@ export default function QuestionBuilder({ resourceId, resourceType = 'campaign',
       }
       
       if (!payload.options || payload.options.length === 0) {
-        return alert("Tipe pertanyaan ini membutuhkan minimal 1 opsi jawaban! Ketik opsi dan klik tombol '+' (atau tekan Enter).");
+        Swal.fire({
+          title: 'Opsi Jawaban Dibutuhkan!',
+          text: 'Tipe pertanyaan ini membutuhkan minimal 1 opsi jawaban. Ketik opsi dan klik tombol "+" (atau tekan Enter).',
+          icon: 'warning',
+          confirmButtonText: 'OK',
+          confirmButtonColor: '#3085d6',
+        });
+        return;
       }
     }
     
@@ -333,8 +457,12 @@ export default function QuestionBuilder({ resourceId, resourceType = 'campaign',
       }
 
       const hasFile = !!newQuestion.media_file;
+      const token = localStorage.getItem('admin_token') || localStorage.getItem('token') || '';
       let body: any;
-      let headers: any = { 'Accept': 'application/json' };
+      let headers: any = { 
+        'Accept': 'application/json',
+        'Authorization': `Bearer ${token}`
+      };
 
       if (hasFile) {
         body = new FormData();
@@ -390,29 +518,111 @@ export default function QuestionBuilder({ resourceId, resourceType = 'campaign',
           media_file: null
         });
       } else {
-        alert(json.message || 'Gagal menyimpan pertanyaan');
+        Swal.fire('Gagal!', json.message || 'Gagal menyimpan pertanyaan', 'error');
       }
     } catch (e) {
       console.error(e);
-      alert('Gagal menyimpan pertanyaan');
+      Swal.fire('Gagal!', 'Gagal menyimpan pertanyaan', 'error');
     }
   };
 
   const handleDelete = async (questionId: number) => {
-    if (!confirm('Hapus pertanyaan ini? Seluruh cabang di bawahnya juga akan terhapus.')) return;
+    const confirmDelete = await Swal.fire({
+      title: 'Hapus Pertanyaan?',
+      text: 'Seluruh cabang di bawahnya juga akan terhapus secara permanen.',
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: '#d33',
+      cancelButtonColor: '#3085d6',
+      confirmButtonText: 'Ya, Hapus',
+      cancelButtonText: 'Batal',
+    });
+    
+    if (!confirmDelete.isConfirmed) return;
+    
     try {
       const url = resourceType === 'template'
         ? `${API}/api/questionnaire-templates/${resourceId}/items/${questionId}`
         : `${API}/api/campaigns/${resourceId}/questions/${questionId}`;
 
+      const token = localStorage.getItem('admin_token') || localStorage.getItem('token') || '';
       const res = await fetch(url, {
-        method: 'DELETE'
+        method: 'DELETE',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Accept': 'application/json'
+        }
       });
       if (res.ok) {
         setQuestions(questions.filter(q => q.id !== questionId));
+        Swal.fire({
+          title: 'Dihapus!',
+          text: 'Pertanyaan berhasil dihapus.',
+          icon: 'success',
+          toast: true,
+          position: 'top-end',
+          showConfirmButton: false,
+          timer: 3000,
+        });
       }
     } catch(e) {
        console.error("Gagal menghapus:", e);
+       Swal.fire('Gagal!', 'Gagal menghapus pertanyaan.', 'error');
+    }
+  };
+
+  const handleClearAllQuestions = async () => {
+    const confirmClear = await Swal.fire({
+      title: resourceType === 'template' ? 'Kosongkan Seluruh Template?' : 'Kosongkan Seluruh Pertanyaan?',
+      text: resourceType === 'template' 
+        ? 'Semua pertanyaan di template ini akan dihapus secara permanen. Tindakan ini tidak dapat dibatalkan.'
+        : 'Semua pertanyaan di kuesioner kampanye ini akan dihapus secara permanen. Tindakan ini tidak dapat dibatalkan.',
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: '#d33',
+      cancelButtonColor: '#3085d6',
+      confirmButtonText: 'Ya, Hapus Semua',
+      cancelButtonText: 'Batal',
+    });
+
+    if (!confirmClear.isConfirmed) return;
+
+    setLoading(true);
+    try {
+      const url = resourceType === 'template'
+        ? `${API}/api/questionnaire-templates/${resourceId}/items-all`
+        : `${API}/api/campaigns/${resourceId}/questions`;
+
+      const token = localStorage.getItem('admin_token') || localStorage.getItem('token') || '';
+      const res = await fetch(url, {
+        method: 'DELETE',
+        headers: { 
+          'Accept': 'application/json',
+          'Authorization': `Bearer ${token}`
+        }
+      });
+      
+      const json = await res.json();
+
+      if (res.ok) {
+        setQuestions([]);
+        Swal.fire({
+          title: 'Berhasil!',
+          text: 'Seluruh kuesioner berhasil dikosongkan.',
+          icon: 'success',
+          toast: true,
+          position: 'top-end',
+          showConfirmButton: false,
+          timer: 3000,
+        });
+      } else {
+        Swal.fire('Gagal!', json.message || 'Gagal mengosongkan kuesioner.', 'error');
+      }
+    } catch (e) {
+      console.error(e);
+      Swal.fire('Gagal!', 'Gagal mengosongkan kuesioner.', 'error');
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -454,6 +664,16 @@ export default function QuestionBuilder({ resourceId, resourceType = 'campaign',
     }
   }, [questions, resourceId, resourceType]);
 
+  const getDuplicateQuestions = () => {
+    const counts: Record<string, number> = {};
+    questions.forEach(q => {
+      const text = q.question.trim().toLowerCase();
+      counts[text] = (counts[text] || 0) + 1;
+    });
+    return Object.keys(counts).filter(text => counts[text] > 1);
+  };
+  const duplicates = getDuplicateQuestions();
+
   if (loading) return (
     <div className="space-y-3">
       {[1,2,3].map(i => <div key={i} className="animate-pulse h-16 bg-surface-container-low w-full rounded-xl"></div>)}
@@ -477,6 +697,15 @@ export default function QuestionBuilder({ resourceId, resourceType = 'campaign',
             >
               <span className="material-symbols-outlined text-base">save</span>
               Simpan Template
+            </button>
+          )}
+          {questions.length > 0 && (
+            <button
+              onClick={handleClearAllQuestions}
+              className="flex items-center gap-1.5 bg-rose-50 border border-rose-200 text-rose-600 px-3 py-2 rounded-xl text-xs font-bold hover:bg-rose-100/50 transition-all shadow-sm"
+            >
+              <span className="material-symbols-outlined text-base">delete_sweep</span>
+              {resourceType === 'template' ? 'Kosongkan Template' : 'Kosongkan Kuesioner'}
             </button>
           )}
           {resourceType === 'campaign' && (
@@ -550,7 +779,7 @@ export default function QuestionBuilder({ resourceId, resourceType = 'campaign',
               </div>
 
               {/* Type, Scoring Toggle & Weight Row */}
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
                   <label className="qb-label">Tipe Input</label>
                   <select 
@@ -731,6 +960,27 @@ export default function QuestionBuilder({ resourceId, resourceType = 'campaign',
         </div>
       )}
 
+      {/* Duplicate Alert Banner */}
+      {duplicates.length > 0 && (
+        <div className="bg-amber-50 border border-amber-200 text-amber-800 p-4 rounded-2xl flex items-start gap-3 animate-in fade-in slide-in-from-top-4 duration-300">
+          <span className="material-symbols-outlined text-amber-600 shrink-0 mt-0.5">warning</span>
+          <div className="text-xs">
+            <p className="font-extrabold uppercase tracking-wider mb-1">Peringatan: Pertanyaan Duplikat Terdeteksi</p>
+            <p className="font-medium text-amber-700/95">Terdapat pertanyaan dengan teks yang sama di kuesioner ini. Harap tinjau ulang pertanyaan berikut untuk menghindari kebingungan pelamar:</p>
+            <ul className="list-disc pl-5 mt-1.5 space-y-1 font-bold">
+              {duplicates.map((text, idx) => {
+                const matched = questions.filter(q => q.question.trim().toLowerCase() === text);
+                return (
+                  <li key={idx}>
+                    &quot;{matched[0]?.question}&quot; (Muncul {matched.length} kali)
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        </div>
+      )}
+
       {/* Questions List */}
       <div className="space-y-2">
         {questions.length === 0 && !showAddForm ? (
@@ -770,18 +1020,18 @@ export default function QuestionBuilder({ resourceId, resourceType = 'campaign',
               <div>
                 <label className="block text-[10px] font-extrabold uppercase tracking-[0.12em] text-slate-400 mb-1">Nama Template</label>
                 <input type="text" value={templateName} onChange={e => setTemplateName(e.target.value)} placeholder="Contoh: Template QC Inspector"
-                  className="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-indigo-100 focus:border-indigo-300 transition-all" />
+                  className="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-primary/15 focus:border-primary/30 transition-all" />
               </div>
               <div>
                 <label className="block text-[10px] font-extrabold uppercase tracking-[0.12em] text-slate-400 mb-1">Deskripsi (opsional)</label>
                 <input type="text" value={templateDesc} onChange={e => setTemplateDesc(e.target.value)} placeholder="Keterangan singkat"
-                  className="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-indigo-100 focus:border-indigo-300 transition-all" />
+                  className="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-primary/15 focus:border-primary/30 transition-all" />
               </div>
             </div>
             <div className="flex justify-end gap-2">
               <button onClick={() => setShowSaveTemplateModal(false)} className="px-4 py-2 text-sm font-bold text-slate-500 hover:bg-slate-50 rounded-xl">Batal</button>
               <button onClick={handleSaveAsTemplate} disabled={templateSaving}
-                className="px-5 py-2 bg-gradient-to-r from-indigo-600 to-blue-600 text-white rounded-xl text-sm font-bold shadow-md disabled:opacity-50 transition-all flex items-center gap-2">
+                className="px-5 py-2 bg-gradient-to-r from-primary to-primary-dim text-white rounded-xl text-sm font-bold shadow-md disabled:opacity-50 transition-all flex items-center gap-2">
                 {templateSaving ? <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"></span> : <span className="material-symbols-outlined text-sm">save</span>}
                 Simpan
               </button>
@@ -807,13 +1057,13 @@ export default function QuestionBuilder({ resourceId, resourceType = 'campaign',
               ) : (
                 templateList.map(tpl => (
                   <button key={tpl.id} onClick={() => handleLoadTemplate(tpl.id)} disabled={templateSaving}
-                    className="w-full text-left p-3.5 rounded-xl border border-slate-100 hover:border-indigo-200 hover:bg-indigo-50/50 transition-all group disabled:opacity-50">
+                    className="w-full text-left p-3.5 rounded-xl border border-slate-100 hover:border-primary/20 hover:bg-primary/5 transition-all group disabled:opacity-50">
                     <div className="flex items-center justify-between">
                       <div className="min-w-0">
-                        <p className="text-sm font-bold text-slate-700 group-hover:text-indigo-600 truncate">{tpl.name}</p>
+                        <p className="text-sm font-bold text-slate-700 group-hover:text-primary truncate">{tpl.name}</p>
                         {tpl.description && <p className="text-[11px] text-slate-400 truncate mt-0.5">{tpl.description}</p>}
                       </div>
-                      <span className="bg-indigo-50 text-indigo-600 text-[10px] font-bold px-2 py-1 rounded-lg shrink-0 ml-2">{tpl.items_count} soal</span>
+                      <span className="bg-primary/10 text-primary text-[10px] font-bold px-2 py-1 rounded-lg shrink-0 ml-2">{tpl.items_count} soal</span>
                     </div>
                   </button>
                 ))

@@ -117,7 +117,7 @@ export default function MaintenanceModeTab() {
             }`}
           >
             <div
-              className={`absolute top-0.5 w-6 h-6 bg-white rounded-full shadow-md transition-all duration-300 ${
+              className={`absolute top-0.5 w-6 h-6 bg-surface-container-lowest rounded-full shadow-md transition-all duration-300 ${
                 enabled ? 'left-7' : 'left-0.5'
               }`}
             ></div>
@@ -144,10 +144,10 @@ export default function MaintenanceModeTab() {
               <span className="material-symbols-outlined text-amber-600 text-lg">visibility</span>
               <span className="text-xs font-bold text-amber-700 uppercase tracking-wider">Preview Tampilan Pelamar</span>
             </div>
-            <div className="bg-white rounded-lg p-4 text-center border border-amber-100">
+            <div className="bg-surface-container-lowest rounded-lg p-4 text-center border border-amber-100">
               <span className="material-symbols-outlined text-3xl text-amber-500 mb-2">construction</span>
-              <h3 className="font-bold text-sm text-slate-800 mb-1">Mode Pemeliharaan</h3>
-              <p className="text-xs text-slate-500">{message || 'Belum ada pesan.'}</p>
+              <h3 className="font-bold text-sm text-on-surface mb-1">Mode Pemeliharaan</h3>
+              <p className="text-xs text-on-surface-variant">{message || 'Belum ada pesan.'}</p>
             </div>
           </div>
         )}

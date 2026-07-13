@@ -306,7 +306,7 @@ export default function MasterDataPage() {
   const renderFormFields = () => {
     const statusToggle = (
       <div className="pt-2">
-        <label className="block text-[10px] font-extrabold uppercase tracking-[0.12em] text-slate-400 mb-2.5">Status Aktivitas</label>
+        <label className="block text-[10px] font-extrabold uppercase tracking-[0.12em] text-outline-variant mb-2.5">Status Aktivitas</label>
         <div className="flex gap-3">
           <button
             type="button"
@@ -314,7 +314,7 @@ export default function MasterDataPage() {
             className={`flex-1 py-2 px-4 rounded-xl text-xs font-bold transition-all border ${
               (String(formData.is_active) === 'true')
                 ? 'bg-emerald-50 border-emerald-200 text-emerald-600 ring-2 ring-emerald-100'
-                : 'bg-white border-slate-200 text-slate-400 hover:border-slate-300'
+                : 'bg-surface-container-lowest border-outline-variant/25 text-outline-variant hover:border-outline-variant/40'
             }`}
           >
             Aktif
@@ -325,7 +325,7 @@ export default function MasterDataPage() {
             className={`flex-1 py-2 px-4 rounded-xl text-xs font-bold transition-all border ${
               (String(formData.is_active) === 'false')
                 ? 'bg-rose-50 border-rose-200 text-rose-600 ring-2 ring-rose-100'
-                : 'bg-white border-slate-200 text-slate-400 hover:border-slate-300'
+                : 'bg-surface-container-lowest border-outline-variant/25 text-outline-variant hover:border-outline-variant/40'
             }`}
           >
             Nonaktif
@@ -339,23 +339,23 @@ export default function MasterDataPage() {
         return (
           <>
             <div>
-              <label className="block text-[10px] font-extrabold uppercase tracking-[0.12em] text-slate-400 mb-1.5">Nama Jenjang</label>
+              <label className="block text-[10px] font-extrabold uppercase tracking-[0.12em] text-outline-variant mb-1.5">Nama Jenjang</label>
               <input
                 type="text"
                 value={formData.name || ''}
                 onChange={e => setFormData({ ...formData, name: e.target.value })}
                 placeholder="Contoh: D3, S1, S2"
-                className="w-full bg-white border border-slate-200 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-indigo-100 focus:border-indigo-300 transition-all"
+                className="w-full bg-surface-container-lowest border border-outline-variant/25 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-primary/15 focus:border-primary/30 transition-all"
               />
             </div>
             <div>
-              <label className="block text-[10px] font-extrabold uppercase tracking-[0.12em] text-slate-400 mb-1.5">Level Urutan</label>
+              <label className="block text-[10px] font-extrabold uppercase tracking-[0.12em] text-outline-variant mb-1.5">Level Urutan</label>
               <input
                 type="number"
                 value={formData.level || ''}
                 onChange={e => setFormData({ ...formData, level: e.target.value })}
                 placeholder="1-10 (semakin tinggi = semakin tinggi jenjang)"
-                className="w-full bg-white border border-slate-200 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-indigo-100 focus:border-indigo-300 transition-all"
+                className="w-full bg-surface-container-lowest border border-outline-variant/25 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-primary/15 focus:border-primary/30 transition-all"
               />
             </div>
             {statusToggle}
@@ -365,23 +365,23 @@ export default function MasterDataPage() {
         return (
           <>
             <div>
-              <label className="block text-[10px] font-extrabold uppercase tracking-[0.12em] text-slate-400 mb-1.5">Nama Jabatan</label>
+              <label className="block text-[10px] font-extrabold uppercase tracking-[0.12em] text-outline-variant mb-1.5">Nama Jabatan</label>
               <input
                 type="text"
                 value={formData.name || ''}
                 onChange={e => setFormData({ ...formData, name: e.target.value })}
                 placeholder="Contoh: Manager, Supervisor"
-                className="w-full bg-white border border-slate-200 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-indigo-100 focus:border-indigo-300 transition-all"
+                className="w-full bg-surface-container-lowest border border-outline-variant/25 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-primary/15 focus:border-primary/30 transition-all"
               />
             </div>
             <div>
-              <label className="block text-[10px] font-extrabold uppercase tracking-[0.12em] text-slate-400 mb-1.5">Deskripsi</label>
+              <label className="block text-[10px] font-extrabold uppercase tracking-[0.12em] text-outline-variant mb-1.5">Deskripsi</label>
               <input
                 type="text"
                 value={formData.description || ''}
                 onChange={e => setFormData({ ...formData, description: e.target.value })}
                 placeholder="Keterangan singkat jabatan"
-                className="w-full bg-white border border-slate-200 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-indigo-100 focus:border-indigo-300 transition-all"
+                className="w-full bg-surface-container-lowest border border-outline-variant/25 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-primary/15 focus:border-primary/30 transition-all"
               />
             </div>
             {statusToggle}
@@ -391,17 +391,17 @@ export default function MasterDataPage() {
         return (
           <>
             <div>
-              <label className="block text-[10px] font-extrabold uppercase tracking-[0.12em] text-slate-400 mb-1.5">Nama Posisi</label>
+              <label className="block text-[10px] font-extrabold uppercase tracking-[0.12em] text-outline-variant mb-1.5">Nama Posisi</label>
               <input
                 type="text"
                 value={formData.name || ''}
                 onChange={e => setFormData({ ...formData, name: e.target.value })}
                 placeholder="Contoh: Operator Produksi, Staff HRD"
-                className="w-full bg-white border border-slate-200 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-indigo-100 focus:border-indigo-300 transition-all"
+                className="w-full bg-surface-container-lowest border border-outline-variant/25 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-primary/15 focus:border-primary/30 transition-all"
               />
             </div>
             <div>
-              <label className="block text-[10px] font-extrabold uppercase tracking-[0.12em] text-slate-400 mb-1.5">Departemen</label>
+              <label className="block text-[10px] font-extrabold uppercase tracking-[0.12em] text-outline-variant mb-1.5">Departemen</label>
               <SmartAutocomplete
                 label=""
                 value={formData.department || ''}
@@ -418,21 +418,21 @@ export default function MasterDataPage() {
         return (
           <>
             <div>
-              <label className="block text-[10px] font-extrabold uppercase tracking-[0.12em] text-slate-400 mb-1.5">Nama Keterampilan</label>
+              <label className="block text-[10px] font-extrabold uppercase tracking-[0.12em] text-outline-variant mb-1.5">Nama Keterampilan</label>
               <input
                 type="text"
                 value={formData.name || ''}
                 onChange={e => setFormData({ ...formData, name: e.target.value })}
                 placeholder="Contoh: PHP, React, Leadership"
-                className="w-full bg-white border border-slate-200 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-indigo-100 focus:border-indigo-300 transition-all"
+                className="w-full bg-surface-container-lowest border border-outline-variant/25 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-primary/15 focus:border-primary/30 transition-all"
               />
             </div>
             <div>
-              <label className="block text-[10px] font-extrabold uppercase tracking-[0.12em] text-slate-400 mb-1.5">Kategori</label>
+              <label className="block text-[10px] font-extrabold uppercase tracking-[0.12em] text-outline-variant mb-1.5">Kategori</label>
               <select
                 value={formData.category || ''}
                 onChange={e => setFormData({ ...formData, category: e.target.value })}
-                className="w-full bg-white border border-slate-200 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-indigo-100 focus:border-indigo-300 transition-all"
+                className="w-full bg-surface-container-lowest border border-outline-variant/25 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-primary/15 focus:border-primary/30 transition-all"
               >
                 <option value="">-- Pilih Kategori --</option>
                 <option value="Technical">Technical</option>
@@ -451,13 +451,13 @@ export default function MasterDataPage() {
         return (
           <>
             <div className="md:col-span-2">
-              <label className="block text-[10px] font-extrabold uppercase tracking-[0.12em] text-slate-400 mb-1.5">Nama Departemen</label>
+              <label className="block text-[10px] font-extrabold uppercase tracking-[0.12em] text-outline-variant mb-1.5">Nama Departemen</label>
               <input
                 type="text"
                 value={formData.name || ''}
                 onChange={e => setFormData({ ...formData, name: e.target.value })}
                 placeholder="Contoh: Engineering, Marketing, HRD"
-                className="w-full bg-white border border-slate-200 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-indigo-100 focus:border-indigo-300 transition-all"
+                className="w-full bg-surface-container-lowest border border-outline-variant/25 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-primary/15 focus:border-primary/30 transition-all"
               />
             </div>
             {statusToggle}
@@ -475,7 +475,7 @@ export default function MasterDataPage() {
           type="checkbox"
           checked={isSelected}
           onChange={() => toggleSelect(item.id)}
-          className="w-4 h-4 rounded-md border-slate-300 text-indigo-600 focus:ring-indigo-500 transition-all cursor-pointer"
+          className="w-4 h-4 rounded-md border-outline-variant/40 text-primary focus:ring-primary transition-all cursor-pointer"
         />
       </div>
     );
@@ -484,7 +484,7 @@ export default function MasterDataPage() {
       <button 
         onClick={() => handleToggleStatus(item)}
         className={`text-[10px] font-bold px-2.5 py-1 rounded-lg transition-all hover:scale-105 active:scale-95 ${
-          item.is_active ? 'bg-emerald-50 text-emerald-600 hover:bg-emerald-100' : 'bg-slate-100 text-slate-400 hover:bg-slate-200'
+          item.is_active ? 'bg-emerald-50 text-emerald-600 hover:bg-emerald-100' : 'bg-surface-container text-outline-variant hover:bg-surface-container-high'
         }`}
       >
         {item.is_active ? 'Aktif' : 'Nonaktif'}
@@ -497,13 +497,13 @@ export default function MasterDataPage() {
           <>
             {checkboxCol}
             <div className="col-span-4 md:col-span-3 flex items-center gap-3">
-              <div className="w-9 h-9 rounded-xl bg-indigo-50 flex items-center justify-center flex-shrink-0">
-                <span className="material-symbols-outlined text-indigo-500 text-lg">school</span>
+              <div className="w-9 h-9 rounded-xl bg-primary/10 flex items-center justify-center flex-shrink-0">
+                <span className="material-symbols-outlined text-primary text-lg">school</span>
               </div>
-              <span className="text-sm font-bold text-slate-700">{item.name}</span>
+              <span className="text-sm font-bold text-on-surface">{item.name}</span>
             </div>
             <div className="hidden md:flex col-span-3 items-center">
-              <span className="bg-indigo-50 text-indigo-600 text-[10px] font-bold px-2.5 py-1 rounded-lg">Level {item.level}</span>
+              <span className="bg-primary/10 text-primary text-[10px] font-bold px-2.5 py-1 rounded-lg">Level {item.level}</span>
             </div>
             <div className="hidden md:flex col-span-3 items-center">
               {statusBadge}
@@ -519,8 +519,8 @@ export default function MasterDataPage() {
                 <span className="material-symbols-outlined text-amber-500 text-lg">badge</span>
               </div>
               <div className="min-w-0">
-                <p className="text-sm font-bold text-slate-700 truncate">{item.name}</p>
-                {item.description && <p className="text-[11px] text-slate-400 truncate">{item.description}</p>}
+                <p className="text-sm font-bold text-on-surface truncate">{item.name}</p>
+                {item.description && <p className="text-[11px] text-outline-variant truncate">{item.description}</p>}
               </div>
             </div>
             <div className="hidden md:flex col-span-3 items-center" />
@@ -538,8 +538,8 @@ export default function MasterDataPage() {
                 <span className="material-symbols-outlined text-blue-500 text-lg">work</span>
               </div>
               <div className="min-w-0">
-                <p className="text-sm font-bold text-slate-700 truncate">{item.name}</p>
-                {item.department && <p className="text-[11px] text-slate-400 truncate">{item.department}</p>}
+                <p className="text-sm font-bold text-on-surface truncate">{item.name}</p>
+                {item.department && <p className="text-[11px] text-outline-variant truncate">{item.department}</p>}
               </div>
             </div>
             <div className="hidden md:flex col-span-3 items-center">
@@ -561,8 +561,8 @@ export default function MasterDataPage() {
                 <span className="material-symbols-outlined text-purple-500 text-lg">psychology</span>
               </div>
               <div className="min-w-0">
-                <p className="text-sm font-bold text-slate-700 truncate">{item.name}</p>
-                {item.category && <p className="text-[11px] text-slate-400 truncate">{item.category}</p>}
+                <p className="text-sm font-bold text-on-surface truncate">{item.name}</p>
+                {item.category && <p className="text-[11px] text-outline-variant truncate">{item.category}</p>}
               </div>
             </div>
             <div className="hidden md:flex col-span-3 items-center">
@@ -583,7 +583,7 @@ export default function MasterDataPage() {
               <div className="w-9 h-9 rounded-xl bg-emerald-50 flex items-center justify-center flex-shrink-0">
                 <span className="material-symbols-outlined text-emerald-500 text-lg">corporate_fare</span>
               </div>
-              <span className="text-sm font-bold text-slate-700">{item.name}</span>
+              <span className="text-sm font-bold text-on-surface">{item.name}</span>
             </div>
             <div className="hidden md:flex col-span-3 items-center" />
             <div className="hidden md:flex col-span-3 items-center">
@@ -611,13 +611,13 @@ export default function MasterDataPage() {
   if (loading) {
     return (
       <div className="space-y-6 animate-pulse">
-        <div className="h-8 bg-white rounded-lg w-48 mb-2"></div>
-        <div className="h-4 bg-slate-100 rounded-lg w-64"></div>
+        <div className="h-8 bg-surface-container-lowest rounded-lg w-48 mb-2"></div>
+        <div className="h-4 bg-surface-container rounded-lg w-64"></div>
         <div className="flex gap-2">
-          {[1, 2, 3].map(i => <div key={i} className="h-10 bg-white rounded-xl w-32"></div>)}
+          {[1, 2, 3].map(i => <div key={i} className="h-10 bg-surface-container-lowest rounded-xl w-32"></div>)}
         </div>
         <div className="space-y-2">
-          {[1, 2, 3, 4, 5].map(i => <div key={i} className="h-14 bg-white rounded-xl"></div>)}
+          {[1, 2, 3, 4, 5].map(i => <div key={i} className="h-14 bg-surface-container-lowest rounded-xl"></div>)}
         </div>
       </div>
     );
@@ -629,12 +629,12 @@ export default function MasterDataPage() {
       {/* Header */}
       <header className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-headline font-extrabold text-slate-800 tracking-tight mb-1">Master Data</h1>
-          <p className="text-slate-500 text-sm">Kelola data referensi untuk Pendidikan, Jabatan, dan Posisi rekrutmen.</p>
+          <h1 className="text-3xl font-headline font-extrabold text-on-surface tracking-tight mb-1">Master Data</h1>
+          <p className="text-on-surface-variant text-sm">Kelola data referensi untuk Pendidikan, Jabatan, dan Posisi rekrutmen.</p>
         </div>
         <button
           onClick={openAddForm}
-          className="flex items-center gap-2 px-5 py-2.5 bg-gradient-to-r from-indigo-600 to-blue-600 text-white rounded-xl text-sm font-bold shadow-lg shadow-indigo-200 hover:shadow-indigo-300 hover:scale-[1.02] active:scale-[0.98] transition-all w-fit"
+          className="flex items-center gap-2 px-5 py-2.5 bg-gradient-to-r from-primary to-primary-dim text-white rounded-xl text-sm font-bold shadow-lg shadow-primary/20 hover:shadow-primary/30 hover:scale-[1.02] active:scale-[0.98] transition-all w-fit"
         >
           <span className="material-symbols-outlined text-lg">add_circle</span>
           Tambah Data
@@ -656,8 +656,8 @@ export default function MasterDataPage() {
             }}
             className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold transition-all ${
               activeTab === tab.key
-                ? 'bg-white text-slate-800 shadow-sm ring-1 ring-slate-200'
-                : 'text-slate-400 hover:text-slate-600 hover:bg-slate-50'
+                ? 'bg-surface-container-lowest text-on-surface shadow-sm ring-1 ring-slate-200'
+                : 'text-outline-variant hover:text-on-surface-variant hover:bg-surface-container-low'
             }`}
           >
             <span className="material-symbols-outlined text-lg">{tab.icon}</span>
@@ -667,15 +667,15 @@ export default function MasterDataPage() {
       </div>
 
       {/* Filters Bar */}
-      <div className="flex flex-wrap items-center gap-3 bg-white/50 p-4 rounded-2xl border border-slate-100">
+      <div className="flex flex-wrap items-center gap-3 bg-white/50 p-4 rounded-2xl border border-outline-variant/15">
         <div className="relative flex-1 min-w-[240px] max-w-sm">
-          <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-lg">search</span>
+          <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-outline-variant text-lg">search</span>
           <input
             type="text"
             placeholder={`Cari ${tabs.find(t => t.key === activeTab)?.label.toLowerCase()}...`}
             value={searchQuery}
             onChange={e => setSearchQuery(e.target.value)}
-            className="w-full bg-white border border-slate-200 rounded-xl text-sm py-2.5 pl-10 pr-4 focus:ring-2 focus:ring-indigo-100 focus:border-indigo-300 transition-all placeholder:text-slate-400 outline-none"
+            className="w-full bg-surface-container-lowest border border-outline-variant/25 rounded-xl text-sm py-2.5 pl-10 pr-4 focus:ring-2 focus:ring-primary/15 focus:border-primary/30 transition-all placeholder:text-outline-variant outline-none"
           />
         </div>
 
@@ -683,7 +683,7 @@ export default function MasterDataPage() {
           <select
             value={statusFilter}
             onChange={(e: any) => setStatusFilter(e.target.value)}
-            className="bg-white border border-slate-200 rounded-xl text-xs font-bold py-2.5 px-4 focus:ring-2 focus:ring-indigo-100 transition-all outline-none text-slate-600"
+            className="bg-surface-container-lowest border border-outline-variant/25 rounded-xl text-xs font-bold py-2.5 px-4 focus:ring-2 focus:ring-primary/15 transition-all outline-none text-on-surface-variant"
           >
             <option value="all">Semua Status</option>
             <option value="active">Aktif</option>
@@ -694,7 +694,7 @@ export default function MasterDataPage() {
             <select
               value={typeFilter}
               onChange={e => setTypeFilter(e.target.value)}
-              className="bg-white border border-slate-200 rounded-xl text-xs font-bold py-2.5 px-4 focus:ring-2 focus:ring-indigo-100 transition-all outline-none text-slate-600 min-w-32"
+              className="bg-surface-container-lowest border border-outline-variant/25 rounded-xl text-xs font-bold py-2.5 px-4 focus:ring-2 focus:ring-primary/15 transition-all outline-none text-on-surface-variant min-w-32"
             >
               <option value="">Semua {activeTab === 'skill' ? 'Kategori' : 'Departemen'}</option>
               {typeOptions.map(opt => (
@@ -707,7 +707,7 @@ export default function MasterDataPage() {
             <select
               value={levelFilter}
               onChange={e => setLevelFilter(e.target.value)}
-              className="bg-white border border-slate-200 rounded-xl text-xs font-bold py-2.5 px-4 focus:ring-2 focus:ring-indigo-100 transition-all outline-none text-slate-600 min-w-32"
+              className="bg-surface-container-lowest border border-outline-variant/25 rounded-xl text-xs font-bold py-2.5 px-4 focus:ring-2 focus:ring-primary/15 transition-all outline-none text-on-surface-variant min-w-32"
             >
               <option value="">Semua Level</option>
               {levelOptions.map(opt => (
@@ -730,12 +730,12 @@ export default function MasterDataPage() {
 
       {/* Add/Edit Form */}
       {showForm && (
-        <div className="bg-white rounded-2xl border border-indigo-100 p-5 shadow-sm">
+        <div className="bg-surface-container-lowest rounded-2xl border border-primary/15 p-5 shadow-sm">
           <div className="flex items-center justify-between mb-4">
-            <h3 className="text-sm font-bold text-slate-800">
+            <h3 className="text-sm font-bold text-on-surface">
               {editingId ? 'Edit Data' : 'Tambah Data Baru'}
             </h3>
-            <button onClick={() => { setShowForm(false); setEditingId(null); }} className="text-slate-400 hover:text-slate-600">
+            <button onClick={() => { setShowForm(false); setEditingId(null); }} className="text-outline-variant hover:text-on-surface-variant">
               <span className="material-symbols-outlined text-lg">close</span>
             </button>
           </div>
@@ -745,14 +745,14 @@ export default function MasterDataPage() {
           <div className="flex justify-end gap-2">
             <button
               onClick={() => { setShowForm(false); setEditingId(null); }}
-              className="px-4 py-2 text-sm font-bold text-slate-500 hover:bg-slate-50 rounded-xl transition-colors"
+              className="px-4 py-2 text-sm font-bold text-on-surface-variant hover:bg-surface-container-low rounded-xl transition-colors"
             >
               Batal
             </button>
             <button
               onClick={handleSave}
               disabled={saving}
-              className="px-5 py-2 bg-gradient-to-r from-indigo-600 to-blue-600 text-white rounded-xl text-sm font-bold shadow-md hover:shadow-lg disabled:opacity-50 transition-all flex items-center gap-2"
+              className="px-5 py-2 bg-gradient-to-r from-primary to-primary-dim text-white rounded-xl text-sm font-bold shadow-md hover:shadow-lg disabled:opacity-50 transition-all flex items-center gap-2"
             >
               {saving ? (
                 <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"></span>
@@ -766,21 +766,21 @@ export default function MasterDataPage() {
       )}
 
       {/* Table */}
-      <div className="bg-white rounded-2xl border border-slate-100 flex flex-col h-[600px] shadow-sm">
+      <div className="bg-surface-container-lowest rounded-2xl border border-outline-variant/15 flex flex-col h-[600px] shadow-sm">
         {/* Sticky Header */}
-        <div className="grid grid-cols-12 px-5 py-3 border-b border-slate-100 bg-slate-50/50 rounded-t-2xl items-center sticky top-0 z-10">
+        <div className="grid grid-cols-12 px-5 py-3 border-b border-outline-variant/15 bg-surface-container-low/50 rounded-t-2xl items-center sticky top-0 z-10">
           <div className="col-span-1 flex items-center justify-center">
             <input
               type="checkbox"
               checked={data.length > 0 && selectedIds.length === data.length}
               onChange={toggleSelectAll}
-              className="w-4 h-4 rounded-md border-slate-300 text-indigo-600 focus:ring-indigo-500 transition-all cursor-pointer"
+              className="w-4 h-4 rounded-md border-outline-variant/40 text-primary focus:ring-primary transition-all cursor-pointer"
             />
           </div>
-          <div className="col-span-4 md:col-span-3 text-[10px] font-extrabold uppercase tracking-[0.12em] text-slate-400">{headers[0]}</div>
-          <div className="hidden md:block col-span-3 text-[10px] font-extrabold uppercase tracking-[0.12em] text-slate-400">{headers[1]}</div>
-          <div className="hidden md:block col-span-3 text-[10px] font-extrabold uppercase tracking-[0.12em] text-slate-400">{headers[2]}</div>
-          <div className="col-span-7 md:col-span-2 text-[10px] font-extrabold uppercase tracking-[0.12em] text-slate-400 text-right pr-2">Aksi</div>
+          <div className="col-span-4 md:col-span-3 text-[10px] font-extrabold uppercase tracking-[0.12em] text-outline-variant">{headers[0]}</div>
+          <div className="hidden md:block col-span-3 text-[10px] font-extrabold uppercase tracking-[0.12em] text-outline-variant">{headers[1]}</div>
+          <div className="hidden md:block col-span-3 text-[10px] font-extrabold uppercase tracking-[0.12em] text-outline-variant">{headers[2]}</div>
+          <div className="col-span-7 md:col-span-2 text-[10px] font-extrabold uppercase tracking-[0.12em] text-outline-variant text-right pr-2">Aksi</div>
         </div>
 
         {/* Body */}
@@ -789,21 +789,21 @@ export default function MasterDataPage() {
             <div
               key={item.id}
               className={`grid grid-cols-12 px-4 py-3 items-center rounded-xl transition-all group ${
-                selectedIds.includes(item.id) ? 'bg-indigo-50/50 ring-1 ring-indigo-100' : 'hover:bg-slate-50'
+                selectedIds.includes(item.id) ? 'bg-primary/5 ring-1 ring-primary/15' : 'hover:bg-surface-container-low'
               }`}
             >
               {renderRow(item)}
               <div className="col-span-7 md:col-span-2 flex justify-end gap-1">
                 <button
                   onClick={() => openEditForm(item)}
-                  className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:bg-white hover:text-indigo-600 opacity-0 group-hover:opacity-100 transition-all shadow-sm border border-transparent hover:border-slate-100"
+                  className="w-8 h-8 rounded-lg flex items-center justify-center text-outline-variant hover:bg-surface-container-lowest hover:text-primary opacity-0 group-hover:opacity-100 transition-all shadow-sm border border-transparent hover:border-outline-variant/15"
                   title="Edit"
                 >
                   <span className="material-symbols-outlined text-sm">edit</span>
                 </button>
                 <button
                   onClick={() => handleDelete(item.id)}
-                  className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:bg-white hover:text-rose-600 opacity-0 group-hover:opacity-100 transition-all shadow-sm border border-transparent hover:border-slate-100"
+                  className="w-8 h-8 rounded-lg flex items-center justify-center text-outline-variant hover:bg-surface-container-lowest hover:text-rose-600 opacity-0 group-hover:opacity-100 transition-all shadow-sm border border-transparent hover:border-outline-variant/15"
                   title="Hapus"
                 >
                   <span className="material-symbols-outlined text-sm">delete</span>
@@ -814,16 +814,16 @@ export default function MasterDataPage() {
 
           {data.length === 0 && (
             <div className="flex flex-col items-center justify-center py-24 text-center">
-              <div className="w-16 h-16 rounded-full bg-slate-50 flex items-center justify-center mb-4">
-                <span className="material-symbols-outlined text-3xl text-slate-200">
+              <div className="w-16 h-16 rounded-full bg-surface-container-low flex items-center justify-center mb-4">
+                <span className="material-symbols-outlined text-3xl text-outline-variant/50">
                   {tabs.find(t => t.key === activeTab)?.icon}
                 </span>
               </div>
-              <p className="text-slate-500 text-sm font-bold">Tidak ada data ditemukan</p>
-              <p className="text-slate-400 text-xs mt-1">Coba sesuaikan pencarian atau filter Anda</p>
+              <p className="text-on-surface-variant text-sm font-bold">Tidak ada data ditemukan</p>
+              <p className="text-outline-variant text-xs mt-1">Coba sesuaikan pencarian atau filter Anda</p>
               <button 
                 onClick={openAddForm}
-                className="mt-6 px-4 py-2 bg-indigo-50 text-indigo-600 rounded-xl text-xs font-bold hover:bg-indigo-100 transition-all"
+                className="mt-6 px-4 py-2 bg-primary/10 text-primary rounded-xl text-xs font-bold hover:bg-primary/15 transition-all"
               >
                 Tambah Data Baru
               </button>
@@ -832,13 +832,13 @@ export default function MasterDataPage() {
         </div>
 
         {/* Improved Pagination Footer */}
-        <div className="px-5 py-3 border-t border-slate-100 bg-slate-50/50 rounded-b-2xl flex items-center justify-between">
+        <div className="px-5 py-3 border-t border-outline-variant/15 bg-surface-container-low/50 rounded-b-2xl flex items-center justify-between">
           <div className="flex items-center gap-4">
-             <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
+             <span className="text-[10px] font-extrabold uppercase tracking-wider text-outline-variant">
               Total: {pagination.total} data
             </span>
             {selectedIds.length > 0 && (
-              <span className="text-[10px] font-extrabold uppercase tracking-wider text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-md">
+              <span className="text-[10px] font-extrabold uppercase tracking-wider text-primary bg-primary/10 px-2 py-0.5 rounded-md">
                 {selectedIds.length} Terpilih
               </span>
             )}
@@ -848,21 +848,21 @@ export default function MasterDataPage() {
             <button
               onClick={() => fetchAll(pagination.currentPage - 1)}
               disabled={pagination.currentPage === 1 || loading}
-              className="p-1.5 rounded-lg hover:bg-white disabled:opacity-30 transition-all border border-transparent hover:border-slate-200"
+              className="p-1.5 rounded-lg hover:bg-surface-container-lowest disabled:opacity-30 transition-all border border-transparent hover:border-outline-variant/25"
             >
               <span className="material-symbols-outlined text-lg">chevron_left</span>
             </button>
             
             <div className="flex items-center gap-1 px-2">
-              <span className="text-xs font-bold text-slate-700">{pagination.currentPage}</span>
-              <span className="text-[10px] font-bold text-slate-400">/</span>
-              <span className="text-[10px] font-bold text-slate-400">{pagination.lastPage}</span>
+              <span className="text-xs font-bold text-on-surface">{pagination.currentPage}</span>
+              <span className="text-[10px] font-bold text-outline-variant">/</span>
+              <span className="text-[10px] font-bold text-outline-variant">{pagination.lastPage}</span>
             </div>
 
             <button
               onClick={() => fetchAll(pagination.currentPage + 1)}
               disabled={pagination.currentPage === pagination.lastPage || loading}
-              className="p-1.5 rounded-lg hover:bg-white disabled:opacity-30 transition-all border border-transparent hover:border-slate-200"
+              className="p-1.5 rounded-lg hover:bg-surface-container-lowest disabled:opacity-30 transition-all border border-transparent hover:border-outline-variant/25"
             >
               <span className="material-symbols-outlined text-lg">chevron_right</span>
             </button>

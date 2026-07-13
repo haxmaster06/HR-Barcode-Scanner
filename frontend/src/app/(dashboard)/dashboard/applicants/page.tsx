@@ -2,7 +2,18 @@
 
 import { useState, useEffect, useRef, useCallback, Suspense } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
+import { Popover, PopoverButton, PopoverPanel, Dialog, DialogPanel, DialogBackdrop } from '@headlessui/react';
+import clsx from 'clsx';
 import { getApplicantsChannel } from '@/lib/echo';
+import ApplicantFilterFields, { APPLICANT_FILTER_DEFAULTS, APPLICANT_FILTER_LABELS, type ApplicantFilterValues } from '@/components/dashboard/applicants/ApplicantFilterFields';
+
+// Status disimpan sebagai kode di state; tampilkan label ramah di chip filter.
+const STATUS_CHIP_LABELS: Record<string, string> = {
+  pending: 'Baru / Pending',
+  interviewing: 'Interview',
+  qualified: 'Diterima',
+  rejected: 'Ditolak',
+};
 
 interface Applicant {
   id: number;
@@ -49,6 +60,16 @@ interface Applicant {
   portfolio_url?: string;
   github_url?: string;
   document_portfolio?: string;
+  file_urls?: {
+    photo_ktp?: string;
+    photo_self?: string;
+    document_cv?: string;
+    document_ijazah?: string;
+    document_transcript?: string;
+    document_portfolio?: string;
+    document_sertifikat?: string[];
+    dynamic?: Record<string, string>;
+  };
   answers?: {
     id: number;
     answer: string;
@@ -89,6 +110,8 @@ function PelamarContent() {
   
   const [isAnswersModalOpen, setIsAnswersModalOpen] = useState(false);
   const [isBiodataModalOpen, setIsBiodataModalOpen] = useState(false);
+  const [mobileDetailOpen, setMobileDetailOpen] = useState(false); // detail sebagai overlay di HP
+  const [filterSheetOpen, setFilterSheetOpen] = useState(false); // bottom-sheet filter di HP
   const [lightboxImage, setLightboxImage] = useState<string | null>(null);
   const [barAnimation, setBarAnimation] = useState(false);
   const [statusUpdating, setStatusUpdating] = useState<string | null>(null);
@@ -252,6 +275,33 @@ function PelamarContent() {
       }
     }
   }, [selectedId, selectedApplicant, applicants]);
+
+  // Hidrasi detail lengkap bila objek terpilih belum lengkap. Pelamar yang baru
+  // masuk via realtime hanya membawa data ringkas (tanpa relasi `answers` &
+  // `file_urls`), sehingga modal Review Jawaban / dokumen bisa kosong. Ambil
+  // detail penuh dari API begitu pelamar seperti itu dipilih.
+  useEffect(() => {
+    if (!selectedId || !selectedApplicant || selectedApplicant.id !== selectedId) return;
+    const incomplete = !selectedApplicant.file_urls || !Array.isArray(selectedApplicant.answers);
+    if (!incomplete) return;
+
+    let active = true;
+    (async () => {
+      try {
+        const token = localStorage.getItem('admin_token') || localStorage.getItem('token') || '';
+        const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:7100'}/api/applicants/${selectedId}`, {
+          headers: { 'Accept': 'application/json', 'Authorization': `Bearer ${token}` },
+        });
+        const result = await res.json();
+        if (active && result.status === 'success') {
+          setSelectedApplicant((prev) => (prev && prev.id === selectedId ? result.data : prev));
+        }
+      } catch (err) {
+        console.error('Failed to hydrate applicant detail:', err);
+      }
+    })();
+    return () => { active = false; };
+  }, [selectedApplicant?.id, selectedId]);
 
   // React to URL Search Param changes (from TopNav or Dashboard Links)
   useEffect(() => {
@@ -449,7 +499,7 @@ function PelamarContent() {
       return { bg: 'bg-red-50', text: 'text-red-600', dot: 'bg-red-500', border: 'border-red-200' };
     if (s.includes('new') || s.includes('baru') || s.includes('submitted'))
       return { bg: 'bg-violet-50', text: 'text-violet-700', dot: 'bg-violet-500', border: 'border-violet-200' };
-    return { bg: 'bg-slate-50', text: 'text-slate-600', dot: 'bg-slate-400', border: 'border-slate-200' };
+    return { bg: 'bg-surface-container-low', text: 'text-on-surface-variant', dot: 'bg-outline-variant', border: 'border-outline-variant/25' };
   };
 
   // Helper: Score color gradient
@@ -459,6 +509,30 @@ function PelamarContent() {
     if (score >= 40) return { bg: 'bg-amber-50', text: 'text-amber-700', border: 'border-amber-200', ring: 'ring-amber-500' };
     return { bg: 'bg-red-50', text: 'text-red-600', border: 'border-red-200', ring: 'ring-red-500' };
   };
+
+  // --- Filter ringkas: nilai, setter, dan daftar chip aktif ---
+  const filterValues: ApplicantFilterValues = {
+    status: statusFilter,
+    score: scoreFilter,
+    campaign: campaignFilter,
+    priority: priorityFilter,
+    education: eduFilter,
+    experience: expFilter,
+    date: dateFilter,
+  };
+  const filterSetters: Record<keyof ApplicantFilterValues, (v: string) => void> = {
+    status: setStatusFilter,
+    score: setScoreFilter,
+    campaign: setCampaignFilter,
+    priority: setPriorityFilter,
+    education: setEduFilter,
+    experience: setExpFilter,
+    date: setDateFilter,
+  };
+  const handleFilterChange = (key: keyof ApplicantFilterValues, value: string) => filterSetters[key](value);
+  const activeFilterKeys = (Object.keys(filterValues) as (keyof ApplicantFilterValues)[]).filter(
+    (k) => filterValues[k] !== APPLICANT_FILTER_DEFAULTS[k]
+  );
 
   return (
     <main className="min-h-screen">
@@ -494,9 +568,9 @@ function PelamarContent() {
       `}</style>
 
       {!isBiodataModalOpen ? (
-        <div className="pt-4 flex flex-col gap-6 lg:flex-row animate-in fade-in duration-500">
-          {/* Main List Section */}
-          <section className="flex-1 space-y-5 overflow-hidden min-w-0">
+        <div className="pt-4 flex flex-col gap-4 lg:flex-row lg:gap-6 lg:h-[calc(100dvh-6rem)] animate-in fade-in duration-500">
+          {/* Main List Section — di desktop scroll mandiri agar detail tetap terlihat */}
+          <section className="flex-1 space-y-4 min-w-0 lg:h-full lg:overflow-y-auto lg:pr-1">
             
             {/* Stats Header Bar */}
             <div className="flex items-center gap-3 no-print overflow-x-auto pb-2 -mx-2 px-2 scrollbar-hide sm:overflow-visible sm:pb-0 sm:mx-0 sm:px-0">
@@ -527,110 +601,101 @@ function PelamarContent() {
               </div>
             </div>
 
-            {/* Filter Strip */}
-            {/* Advanced Filters Grid */}
-            <div className="bg-surface-container-lowest p-6 rounded-2xl ambient-shadow border border-outline-variant/15 no-print">
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-                {/* Search Box */}
-                <div className="lg:col-span-2">
-                  <label className="block text-[10px] font-bold uppercase tracking-wider text-outline-variant mb-2 ml-1">Pencarian Cepat</label>
-                  <div className="relative">
-                    <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-outline-variant/50 text-[18px]">search</span>
-                    <input 
-                      type="text" 
-                      placeholder="Cari nama atau email pelamar..." 
-                      value={searchQuery}
-                      onChange={e => setSearchQuery(e.target.value)}
-                      className="w-full bg-surface-container-low border border-outline-variant/10 rounded-xl text-sm py-2.5 pl-10 pr-3 focus:ring-2 focus:ring-primary/20 focus:border-primary/30 transition-all placeholder:text-outline-variant/40 shadow-sm"
-                    />
-                  </div>
+            {/* Filter Toolbar (ringkas) */}
+            <div className="bg-surface-container-lowest p-3 sm:p-4 rounded-2xl ambient-shadow border border-outline-variant/15 no-print space-y-3">
+              <div className="flex items-center gap-2">
+                {/* Search — selalu terlihat */}
+                <div className="relative flex-1 min-w-0">
+                  <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-outline-variant/50 text-[18px]">search</span>
+                  <input
+                    type="text"
+                    placeholder="Cari nama atau email…"
+                    value={searchQuery}
+                    onChange={e => setSearchQuery(e.target.value)}
+                    className="w-full bg-surface-container-low border border-outline-variant/10 rounded-xl text-sm py-2.5 pl-10 pr-3 focus:ring-2 focus:ring-primary/20 focus:border-primary/30 transition-all placeholder:text-outline-variant/40 shadow-sm"
+                  />
                 </div>
 
-                {/* Status Filter */}
-                <div>
-                  <label className="block text-[10px] font-bold uppercase tracking-wider text-outline-variant mb-2 ml-1">Status Pelamar</label>
-                  <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)} 
-                    className="w-full bg-surface-container-low border border-outline-variant/10 rounded-xl text-sm px-3 py-2.5 focus:ring-2 focus:ring-primary/20 transition-all shadow-sm cursor-pointer">
-                    <option>Semua Status</option>
-                    <option value="pending">Baru / Pending</option>
-                    <option value="interviewing">Interview</option>
-                    <option value="qualified">Diterima</option>
-                    <option value="rejected">Ditolak</option>
-                  </select>
-                </div>
+                {/* Tombol Filter — Desktop: Popover */}
+                <Popover className="relative hidden lg:block shrink-0">
+                  <PopoverButton className="flex items-center gap-2 h-[42px] px-4 rounded-xl text-sm font-bold border border-outline-variant/20 bg-surface-container-low text-on-surface-variant hover:text-primary hover:border-primary/30 transition-all shadow-sm focus:outline-none data-[open]:border-primary/40 data-[open]:text-primary">
+                    <span className="material-symbols-outlined text-[18px]">tune</span>
+                    Filter
+                    {activeFilterKeys.length > 0 && (
+                      <span className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-primary text-on-primary text-[10px] font-black">{activeFilterKeys.length}</span>
+                    )}
+                  </PopoverButton>
+                  <PopoverPanel anchor="bottom end" className="z-30 mt-2 w-[520px] max-w-[90vw] rounded-2xl border border-outline-variant/15 bg-surface-container-lowest p-5 shadow-xl">
+                    <ApplicantFilterFields values={filterValues} onChange={handleFilterChange} campaigns={allCampaigns} columns={2} />
+                    <div className="flex justify-end mt-4">
+                      <button onClick={resetFilters} className="flex items-center gap-2 text-[11px] font-bold text-outline-variant hover:text-primary transition-colors">
+                        <span className="material-symbols-outlined text-[16px]">restart_alt</span>
+                        Reset semua filter
+                      </button>
+                    </div>
+                  </PopoverPanel>
+                </Popover>
 
-                {/* Score Filter */}
-                <div>
-                  <label className="block text-[10px] font-bold uppercase tracking-wider text-outline-variant mb-2 ml-1">Kualitas (Skor)</label>
-                  <select value={scoreFilter} onChange={e => setScoreFilter(e.target.value)} 
-                    className="w-full bg-surface-container-low border border-outline-variant/10 rounded-xl text-sm px-3 py-2.5 focus:ring-2 focus:ring-primary/20 transition-all shadow-sm cursor-pointer">
-                    <option>Semua Skor</option>
-                    <option>Sangat Direkomendasikan (≥ 80%)</option>
-                    <option>Direkomendasikan (60% - 79%)</option>
-                    <option>Dipertimbangkan (40% - 59%)</option>
-                    <option>Tidak Disarankan (&lt; 40%)</option>
-                  </select>
-                </div>
+                {/* Tombol Filter — Mobile: buka bottom-sheet */}
+                <button
+                  onClick={() => setFilterSheetOpen(true)}
+                  className="lg:hidden shrink-0 relative flex items-center gap-2 h-[42px] px-4 rounded-xl text-sm font-bold border border-outline-variant/20 bg-surface-container-low text-on-surface-variant shadow-sm active:scale-95 transition-all"
+                >
+                  <span className="material-symbols-outlined text-[18px]">tune</span>
+                  <span className="hidden sm:inline">Filter</span>
+                  {activeFilterKeys.length > 0 && (
+                    <span className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-primary text-on-primary text-[10px] font-black">{activeFilterKeys.length}</span>
+                  )}
+                </button>
+              </div>
 
-                {/* Campaign Filter */}
-                <div>
-                  <label className="block text-[10px] font-bold uppercase tracking-wider text-outline-variant mb-2 ml-1">Posisi Lowongan</label>
-                  <select value={campaignFilter} onChange={e => setCampaignFilter(e.target.value)} 
-                    className="w-full bg-surface-container-low border border-outline-variant/10 rounded-xl text-sm px-3 py-2.5 focus:ring-2 focus:ring-primary/20 transition-all shadow-sm cursor-pointer">
-                    <option>Semua Posisi</option>
-                    {allCampaigns.map(c => (<option key={c}>{c}</option>))}
-                  </select>
-                </div>
-
-                {/* Priority Filter */}
-                <div>
-                  <label className="block text-[10px] font-bold uppercase tracking-wider text-outline-variant mb-2 ml-1">Prioritas Posisi</label>
-                  <select value={priorityFilter} onChange={e => setPriorityFilter(e.target.value)} 
-                    className="w-full bg-surface-container-low border border-outline-variant/10 rounded-xl text-sm px-3 py-2.5 focus:ring-2 focus:ring-primary/20 transition-all shadow-sm cursor-pointer">
-                    <option>Semua Prioritas</option>
-                    <option>Tinggi</option>
-                    <option>Sedang</option>
-                    <option>Rendah</option>
-                  </select>
-                </div>
-
-                {/* Education Filter */}
-                <div>
-                  <label className="block text-[10px] font-bold uppercase tracking-wider text-outline-variant mb-2 ml-1">Pendidikan Terakhir</label>
-                  <select value={eduFilter} onChange={e => setEduFilter(e.target.value)} 
-                    className="w-full bg-surface-container-low border border-outline-variant/10 rounded-xl text-sm px-3 py-2.5 focus:ring-2 focus:ring-primary/20 transition-all shadow-sm cursor-pointer">
-                    <option>Semua Pendidikan</option>
-                    <option>Pascasarjana (S2/S3)</option>
-                    <option>Sarjana (S1/D4)</option>
-                    <option>Diploma (D1-D3)</option>
-                    <option>SMA/SMK</option>
-                  </select>
-                </div>
-
-                {/* Date Filter */}
-                <div>
-                  <label className="block text-[10px] font-bold uppercase tracking-wider text-outline-variant mb-2 ml-1">Kapan Melamar?</label>
-                  <select value={dateFilter} onChange={e => setDateFilter(e.target.value)} 
-                    className="w-full bg-surface-container-low border border-outline-variant/10 rounded-xl text-sm px-3 py-2.5 focus:ring-2 focus:ring-primary/20 transition-all shadow-sm cursor-pointer">
-                    <option>Semua Waktu</option>
-                    <option>Hari Ini</option>
-                    <option>Dalam 7 Hari</option>
-                    <option>Bulan Ini</option>
-                  </select>
-                </div>
-                
-                {/* Reset Action */}
-                <div className="flex items-end">
-                  <button 
-                    onClick={resetFilters}
-                    className="h-[42px] px-4 py-2 text-[11px] font-bold text-outline-variant hover:text-primary transition-colors flex items-center gap-2 border border-dashed border-outline-variant/30 rounded-xl w-full justify-center group"
-                  >
-                    <span className="material-symbols-outlined text-[16px] group-hover:rotate-180 transition-transform duration-500">restart_alt</span>
-                    Reset Filter
+              {/* Chip filter aktif */}
+              {activeFilterKeys.length > 0 && (
+                <div className="flex flex-wrap items-center gap-2">
+                  {activeFilterKeys.map(k => (
+                    <span key={k} className="inline-flex items-center gap-1.5 max-w-full pl-2.5 pr-1 py-1 rounded-full bg-primary/8 border border-primary/15 text-primary text-[11px] font-semibold">
+                      <span className="opacity-60">{APPLICANT_FILTER_LABELS[k]}:</span>
+                      <span className="truncate max-w-[130px]">{k === 'status' ? (STATUS_CHIP_LABELS[filterValues[k]] ?? filterValues[k]) : filterValues[k]}</span>
+                      <button
+                        onClick={() => handleFilterChange(k, APPLICANT_FILTER_DEFAULTS[k])}
+                        className="w-4 h-4 flex items-center justify-center rounded-full hover:bg-primary/15 transition-colors"
+                        aria-label={`Hapus filter ${APPLICANT_FILTER_LABELS[k]}`}
+                      >
+                        <span className="material-symbols-outlined text-[13px]">close</span>
+                      </button>
+                    </span>
+                  ))}
+                  <button onClick={resetFilters} className="text-[11px] font-bold text-outline-variant hover:text-primary transition-colors underline underline-offset-2">
+                    Reset semua
                   </button>
                 </div>
-              </div>
+              )}
             </div>
+
+            {/* Bottom-sheet filter (Mobile) */}
+            <Dialog open={filterSheetOpen} onClose={() => setFilterSheetOpen(false)} className="relative z-50 lg:hidden">
+              <DialogBackdrop className="fixed inset-0 bg-black/40 backdrop-blur-sm" />
+              <div className="fixed inset-x-0 bottom-0 flex justify-center">
+                <DialogPanel className="w-full max-h-[85dvh] overflow-y-auto rounded-t-3xl bg-surface-container-lowest p-5 pb-8 shadow-2xl animate-in slide-in-from-bottom duration-300">
+                  <div className="flex items-center justify-between mb-4">
+                    <h3 className="text-sm font-black text-on-surface">Filter Pelamar</h3>
+                    <button onClick={() => setFilterSheetOpen(false)} className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-surface-container-high text-on-surface-variant">
+                      <span className="material-symbols-outlined text-[20px]">close</span>
+                    </button>
+                  </div>
+                  <ApplicantFilterFields values={filterValues} onChange={handleFilterChange} campaigns={allCampaigns} columns={1} />
+                  <div className="flex gap-2 mt-6">
+                    <button onClick={resetFilters} className="flex-1 h-11 rounded-xl text-sm font-bold border border-outline-variant/30 text-on-surface-variant hover:bg-surface-container-high transition-colors flex items-center justify-center gap-2">
+                      <span className="material-symbols-outlined text-[18px]">restart_alt</span>
+                      Reset
+                    </button>
+                    <button onClick={() => setFilterSheetOpen(false)} className="flex-1 h-11 rounded-xl text-sm font-black bg-primary text-on-primary shadow-md active:scale-95 transition-transform">
+                      Terapkan
+                    </button>
+                  </div>
+                </DialogPanel>
+              </div>
+            </Dialog>
 
             {/* Applicants Table */}
             <div className="bg-surface-container-lowest rounded-2xl ambient-shadow border border-outline-variant/15 flex flex-col">
@@ -672,7 +737,7 @@ function PelamarContent() {
                   return (
                     <div 
                       key={app.id}
-                      onClick={() => setSelectedId(app.id)}
+                      onClick={() => { setSelectedId(app.id); setMobileDetailOpen(true); }}
                       className={`grid grid-cols-12 px-4 py-3 items-center rounded-xl cursor-pointer transition-all duration-200 group ${
                         selectedId === app.id 
                           ? 'bg-primary/[0.06] ring-1 ring-primary/20 shadow-sm' 
@@ -841,27 +906,44 @@ function PelamarContent() {
             </div>
           </section>
 
-          {/* Right Preview Panel */}
-          <aside id="applicant-detail-pane" className="w-full lg:w-[380px] shrink-0 print:hidden">
+          {/* Right Preview Panel — desktop: kolom sticky; mobile: overlay layar penuh */}
+          <aside
+            id="applicant-detail-pane"
+            className={clsx(
+              'shrink-0 print:hidden',
+              'lg:w-[380px] lg:h-full lg:overflow-y-auto lg:block lg:static lg:z-auto lg:bg-transparent lg:p-0',
+              mobileDetailOpen && selectedApplicant
+                ? 'max-lg:fixed max-lg:inset-0 max-lg:z-50 max-lg:bg-surface max-lg:overflow-y-auto max-lg:p-4'
+                : 'max-lg:hidden'
+            )}
+          >
+            {/* Tombol kembali (hanya overlay mobile) */}
+            <button
+              onClick={() => setMobileDetailOpen(false)}
+              className="lg:hidden sticky top-0 z-10 mb-3 flex items-center gap-1.5 text-sm font-bold text-on-surface-variant bg-surface/85 backdrop-blur px-3 py-2 rounded-xl border border-outline-variant/15"
+            >
+              <span className="material-symbols-outlined text-[20px]">arrow_back</span>
+              Kembali ke daftar
+            </button>
             {selectedApplicant ? (
-              <div key={selectedApplicant.id} className="bg-surface-container-lowest rounded-2xl shadow-xl border border-outline-variant/15 sticky top-20 scale-up-center overflow-hidden max-h-[calc(100vh-6rem)] overflow-y-auto">
+              <div key={selectedApplicant.id} className="bg-surface-container-lowest rounded-2xl shadow-xl border border-outline-variant/15 scale-up-center overflow-hidden">
                 
                 {/* Profile Header Image/Banner (Top Position) */}
                 {selectedApplicant.photo_self ? (
                   <div 
                     className="w-full h-80 relative cursor-zoom-in overflow-hidden group border-b border-outline-variant/15 bg-slate-950 flex items-center justify-center" 
-                    onClick={() => setLightboxImage(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:7100'}/storage/${selectedApplicant.photo_self}`)}
+                    onClick={() => setLightboxImage(selectedApplicant.file_urls?.photo_self ?? null)}
                   >
                     {/* Blurred background image to fill the card width beautifully */}
                     <img 
-                      src={`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:7100'}/storage/${selectedApplicant.photo_self}`} 
+                      src={selectedApplicant.file_urls?.photo_self} 
                       className="absolute inset-0 w-full h-full object-cover blur-lg opacity-40 scale-110 pointer-events-none"
                       alt="" 
                     />
                     
                     {/* Main uncropped photo in the center */}
                     <img 
-                      src={`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:7100'}/storage/${selectedApplicant.photo_self}`} 
+                      src={selectedApplicant.file_urls?.photo_self} 
                       className="relative max-h-full max-w-full object-contain z-10 transition-transform duration-500 group-hover:scale-[1.02]" 
                       alt="Foto Pelamar" 
                     />
@@ -873,7 +955,7 @@ function PelamarContent() {
                     </div>
                   </div>
                 ) : (
-                  <div className="w-full h-32 bg-gradient-to-br from-primary to-indigo-600 flex items-center justify-center relative border-b border-outline-variant/15">
+                  <div className="w-full h-32 bg-gradient-to-br from-primary to-primary-dim flex items-center justify-center relative border-b border-outline-variant/15">
                     <div className="w-20 h-20 rounded-full bg-white/20 backdrop-blur-md border border-white/30 flex items-center justify-center text-white font-black text-2xl shadow-lg">
                       {getInitials(selectedApplicant.name)}
                     </div>
@@ -881,7 +963,7 @@ function PelamarContent() {
                 )}
 
                 {/* Profile Info Details under the Banner */}
-                <div className="px-5 py-5 flex flex-col items-center text-center border-b border-outline-variant/10 bg-slate-50/50">
+                <div className="px-5 py-5 flex flex-col items-center text-center border-b border-outline-variant/10 bg-surface-container-low/50">
                   <div className="min-w-0 w-full">
                     <h4 className="text-lg font-black text-on-surface tracking-tight leading-tight truncate">{selectedApplicant.name}</h4>
                     <p className="text-[10px] font-bold text-primary mt-1 uppercase tracking-widest truncate">{selectedApplicant.campaign?.title || 'General'}</p>
@@ -947,7 +1029,7 @@ function PelamarContent() {
                         }`}
                       >
                         <span
-                          className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                          className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-surface-container-lowest shadow ring-0 transition duration-200 ease-in-out ${
                             selectedApplicant.is_scoring_enabled !== false ? 'translate-x-4' : 'translate-x-0'
                           }`}
                         />
@@ -966,7 +1048,7 @@ function PelamarContent() {
                           {[
                             { label: 'Education', val: selectedApplicant.metadata?.score_breakdown?.education || 0, gradient: 'from-violet-500 to-purple-600' },
                             { label: 'Experience', val: selectedApplicant.metadata?.score_breakdown?.experience || 0, gradient: 'from-emerald-500 to-teal-600' },
-                            { label: 'Documents', val: selectedApplicant.metadata?.score_breakdown?.document_completeness || 0, gradient: 'from-blue-500 to-indigo-600' },
+                            { label: 'Documents', val: selectedApplicant.metadata?.score_breakdown?.document_completeness || 0, gradient: 'from-primary to-primary-dim' },
                             { label: 'Cert. & Portfolio', val: selectedApplicant.metadata?.score_breakdown?.certificate_portfolio || 0, gradient: 'from-amber-500 to-orange-600' },
                           ].map((s, i) => (
                             <div key={i}>
@@ -985,9 +1067,9 @@ function PelamarContent() {
                         </div>
                       </div>
                     ) : (
-                      <div className="p-3 bg-slate-50 border border-slate-200/50 rounded-lg text-center">
-                        <span className="material-symbols-outlined text-slate-400 text-lg mb-1 block">leaderboard_off</span>
-                        <p className="text-[10px] text-slate-500 font-semibold">Skor dinonaktifkan untuk pelamar ini</p>
+                      <div className="p-3 bg-surface-container-low border border-outline-variant/20 rounded-lg text-center">
+                        <span className="material-symbols-outlined text-outline-variant text-lg mb-1 block">leaderboard_off</span>
+                        <p className="text-[10px] text-on-surface-variant font-semibold">Skor dinonaktifkan untuk pelamar ini</p>
                       </div>
                     )}
                   </div>
@@ -1009,8 +1091,7 @@ function PelamarContent() {
                       ].map((doc) => {
                         const fileValue = (selectedApplicant as any)[doc.key];
                         const hasFile = !!fileValue;
-                        const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:7100';
-                        let storageUrl = `${apiUrl}/storage/${fileValue}`;
+                        let storageUrl = (selectedApplicant.file_urls as any)?.[doc.key];
                         if (doc.key === 'photo_ktp' && ktpUrl) {
                           storageUrl = ktpUrl;
                         }
@@ -1065,10 +1146,9 @@ function PelamarContent() {
                       {(() => {
                         const certs = selectedApplicant.document_sertifikat;
                         const hasCerts = Array.isArray(certs) && certs.length > 0;
-                        const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:7100';
 
                         if (hasCerts) {
-                          return certs.map((certPath: string, idx: number) => (
+                          return certs.map((_certPath: string, idx: number) => (
                             <div
                               key={`cert-${idx}`}
                               className="flex items-center gap-2 px-2.5 py-2 rounded-lg border transition-all bg-surface-container-low/50 border-outline-variant/8 hover:border-primary/20 cursor-pointer group"
@@ -1077,7 +1157,7 @@ function PelamarContent() {
                               <span className="text-[9px] font-semibold text-on-surface-variant flex-1 truncate">Sertifikat {idx + 1}</span>
                               <div className="flex gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
                                 <a
-                                  href={`${apiUrl}/storage/${certPath}`}
+                                  href={selectedApplicant.file_urls?.document_sertifikat?.[idx]}
                                   target="_blank"
                                   rel="noopener noreferrer"
                                   onClick={(e) => e.stopPropagation()}
@@ -1264,13 +1344,13 @@ function PelamarContent() {
         </div>
       ) : (
         /* Full-page Detail View */
-        <div className="fixed inset-0 z-[100] bg-white overflow-y-auto animate-in slide-in-from-bottom duration-500 print:static print:inset-auto print:overflow-visible">
+        <div className="fixed inset-0 z-[100] bg-surface-container-lowest overflow-y-auto animate-in slide-in-from-bottom duration-500 print:static print:inset-auto print:overflow-visible">
           <div className="max-w-4xl mx-auto py-12 px-8 print:py-6 print:px-0 print:max-w-none">
             {selectedApplicant ? (
               <>
                 {/* Fixed Control Bar */}
-                <div className="flex flex-col sm:flex-row justify-between items-center gap-4 mb-8 sm:mb-12 print:hidden bg-gradient-to-r from-slate-50 to-slate-100/50 p-4 sm:p-5 rounded-2xl border border-slate-200/50">
-                  <button onClick={handleCloseBiodata} className="w-full sm:w-auto flex items-center justify-center gap-2 text-xs font-black text-slate-600 bg-white px-5 py-2.5 rounded-xl shadow-sm border border-slate-200/80 hover:bg-slate-50 hover:shadow-md transition-all">
+                <div className="flex flex-col sm:flex-row justify-between items-center gap-4 mb-8 sm:mb-12 print:hidden bg-gradient-to-r from-surface-container-low to-surface-container/50 p-4 sm:p-5 rounded-2xl border border-outline-variant/20">
+                  <button onClick={handleCloseBiodata} className="w-full sm:w-auto flex items-center justify-center gap-2 text-xs font-black text-on-surface-variant bg-surface-container-lowest px-5 py-2.5 rounded-xl shadow-sm border border-outline-variant/30 hover:bg-surface-container-low hover:shadow-md transition-all">
                     <span className="material-symbols-outlined text-[18px]">arrow_back</span> KEMBALI
                   </button>
                   <button onClick={() => window.print()} className="w-full sm:w-auto bg-slate-900 text-white px-8 py-3 rounded-xl text-xs font-black shadow-xl flex items-center justify-center gap-2 hover:bg-slate-800 transition-all">
@@ -1279,22 +1359,22 @@ function PelamarContent() {
                 </div>
 
                 {/* Header Information */}
-                <div className="flex flex-col sm:flex-row justify-between items-center sm:items-start border-b-2 border-slate-200 pb-10 mb-12 print:pb-6 print:mb-6 gap-6 sm:gap-0">
+                <div className="flex flex-col sm:flex-row justify-between items-center sm:items-start border-b-2 border-outline-variant/25 pb-10 mb-12 print:pb-6 print:mb-6 gap-6 sm:gap-0">
                   <div className="flex flex-col sm:flex-row gap-6 sm:gap-8 items-center sm:items-center">
                     {selectedApplicant.photo_self ? (
                       <div 
-                        className="w-24 h-24 sm:w-28 sm:h-28 print:w-20 print:h-20 bg-slate-950 rounded-2xl overflow-hidden border-2 border-slate-200 shadow-lg shrink-0 cursor-zoom-in relative group transition-all hover:border-primary/40"
-                        onClick={() => setLightboxImage(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:7100'}/storage/${selectedApplicant.photo_self}`)}
+                        className="w-24 h-24 sm:w-28 sm:h-28 print:w-20 print:h-20 bg-slate-950 rounded-2xl overflow-hidden border-2 border-outline-variant/25 shadow-lg shrink-0 cursor-zoom-in relative group transition-all hover:border-primary/40"
+                        onClick={() => setLightboxImage(selectedApplicant.file_urls?.photo_self ?? null)}
                       >
                         {/* Blurred background image to fill sidebars */}
                         <img 
-                          src={`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:7100'}/storage/${selectedApplicant.photo_self}`} 
+                          src={selectedApplicant.file_urls?.photo_self} 
                           className="absolute inset-0 w-full h-full object-cover blur-md opacity-30 scale-110 pointer-events-none"
                           alt=""
                         />
                         {/* Main uncropped photo */}
                         <img 
-                          src={`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:7100'}/storage/${selectedApplicant.photo_self}`} 
+                          src={selectedApplicant.file_urls?.photo_self} 
                           className="relative w-full h-full object-contain z-10 transition-transform duration-300 group-hover:scale-105" 
                           alt="Foto Pelamar"
                         />
@@ -1304,19 +1384,19 @@ function PelamarContent() {
                         </div>
                       </div>
                     ) : (
-                      <div className="w-24 h-24 sm:w-28 sm:h-28 print:w-20 print:h-20 bg-gradient-to-br from-slate-100 to-slate-50 rounded-2xl overflow-hidden border-2 border-slate-200 shadow-lg shrink-0 flex items-center justify-center text-4xl font-black text-slate-300">
+                      <div className="w-24 h-24 sm:w-28 sm:h-28 print:w-20 print:h-20 bg-gradient-to-br from-surface-container to-surface-container-low rounded-2xl overflow-hidden border-2 border-outline-variant/25 shadow-lg shrink-0 flex items-center justify-center text-4xl font-black text-outline-variant/70">
                         {getInitials(selectedApplicant.name)}
                       </div>
                     )}
                     <div className="text-center sm:text-left">
-                      <h1 className="text-xl sm:text-2xl print:text-xl font-black tracking-tight text-slate-900 mb-1.5 print:mb-1">{selectedApplicant.name.toUpperCase()}</h1>
+                      <h1 className="text-xl sm:text-2xl print:text-xl font-black tracking-tight text-on-surface mb-1.5 print:mb-1">{selectedApplicant.name.toUpperCase()}</h1>
                       <p className="text-[10px] font-black text-primary uppercase tracking-[0.15em]">{selectedApplicant.campaign?.title || 'GENERAL APPLICANT'}</p>
                       <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 sm:gap-3 mt-4">
-                        <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold text-slate-500 bg-slate-50 px-2 py-1 rounded-lg border border-slate-200">
+                        <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold text-on-surface-variant bg-surface-container-low px-2 py-1 rounded-lg border border-outline-variant/25">
                           <span className="material-symbols-outlined text-[12px]">mail</span>
                           {selectedApplicant.email || '-'}
                         </span>
-                        <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold text-slate-500 bg-slate-50 px-2 py-1 rounded-lg border border-slate-200">
+                        <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold text-on-surface-variant bg-surface-container-low px-2 py-1 rounded-lg border border-outline-variant/25">
                           <span className="material-symbols-outlined text-[12px]">call</span>
                           {selectedApplicant.phone || '-'}
                         </span>
@@ -1326,27 +1406,27 @@ function PelamarContent() {
                   <div className="flex flex-col items-center gap-2 shrink-0">
                     {selectedApplicant.is_scoring_enabled !== false ? (
                       <div className={`p-4 rounded-2xl text-center min-w-[100px] sm:min-w-[120px] print:min-w-[100px] border-2 ${getScoreColor(selectedApplicant.score).bg} ${getScoreColor(selectedApplicant.score).border}`}>
-                        <p className="text-[8px] font-black text-slate-400 uppercase tracking-widest mb-1 print:mb-0.5">TOTAL SCORE</p>
+                        <p className="text-[8px] font-black text-outline-variant uppercase tracking-widest mb-1 print:mb-0.5">TOTAL SCORE</p>
                         <p className={`text-3xl sm:text-4xl print:text-3xl font-black ${getScoreColor(selectedApplicant.score).text}`}>{selectedApplicant.score}</p>
-                        <p className="text-[9px] font-bold text-slate-400 mt-1">/ 100</p>
+                        <p className="text-[9px] font-bold text-outline-variant mt-1">/ 100</p>
                       </div>
                     ) : (
-                      <div className="p-4 rounded-2xl text-center min-w-[100px] sm:min-w-[120px] print:hidden border border-dashed border-slate-200 bg-slate-50 flex flex-col items-center justify-center opacity-60">
-                        <span className="material-symbols-outlined text-slate-400 text-lg">leaderboard_off</span>
-                        <p className="text-[7px] font-black text-slate-400 uppercase tracking-widest mt-1">SCORING OFF</p>
+                      <div className="p-4 rounded-2xl text-center min-w-[100px] sm:min-w-[120px] print:hidden border border-dashed border-outline-variant/25 bg-surface-container-low flex flex-col items-center justify-center opacity-60">
+                        <span className="material-symbols-outlined text-outline-variant text-lg">leaderboard_off</span>
+                        <p className="text-[7px] font-black text-outline-variant uppercase tracking-widest mt-1">SCORING OFF</p>
                       </div>
                     )}
                     <div className="flex items-center gap-1.5 mt-1 print:hidden select-none">
-                      <span className="text-[8px] font-bold text-slate-400 uppercase tracking-wider">Scoring</span>
+                      <span className="text-[8px] font-bold text-outline-variant uppercase tracking-wider">Scoring</span>
                       <button
                         disabled={scoringUpdating}
                         onClick={() => handleToggleScoring(selectedApplicant.id, !selectedApplicant.is_scoring_enabled)}
                         className={`relative inline-flex h-4 w-7 shrink-0 cursor-pointer rounded-full border border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
-                          selectedApplicant.is_scoring_enabled !== false ? 'bg-primary' : 'bg-slate-300'
+                          selectedApplicant.is_scoring_enabled !== false ? 'bg-primary' : 'bg-surface-container-high'
                         }`}
                       >
                         <span
-                          className={`pointer-events-none inline-block h-3 w-3 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                          className={`pointer-events-none inline-block h-3 w-3 transform rounded-full bg-surface-container-lowest shadow ring-0 transition duration-200 ease-in-out ${
                             selectedApplicant.is_scoring_enabled !== false ? 'translate-x-3' : 'translate-x-0'
                           }`}
                         />
@@ -1359,7 +1439,7 @@ function PelamarContent() {
                 <div className="flex flex-col lg:grid lg:grid-cols-3 gap-8 lg:gap-12 print:gap-8">
                   <div className="lg:col-span-2 space-y-10 print:space-y-6">
                     <section>
-                      <h2 className="text-[10px] font-black uppercase tracking-[0.15em] text-slate-400 border-b border-slate-100 pb-2 mb-4 flex items-center gap-2">
+                      <h2 className="text-[10px] font-black uppercase tracking-[0.15em] text-outline-variant border-b border-outline-variant/15 pb-2 mb-4 flex items-center gap-2">
                         <span className="material-symbols-outlined text-[14px]">person</span>
                         Profile Summary
                       </h2>
@@ -1383,15 +1463,15 @@ function PelamarContent() {
                           ...(selectedApplicant.github_url ? [{ icon: 'code', l: 'GitHub URL', v: selectedApplicant.github_url, isLink: true }] : []),
                         ].map((item, i) => (
                           <div key={i} className="break-inside-avoid-page flex items-start gap-2">
-                            <span className="material-symbols-outlined text-[14px] text-slate-300 mt-0.5 shrink-0">{item.icon}</span>
+                            <span className="material-symbols-outlined text-[14px] text-outline-variant/70 mt-0.5 shrink-0">{item.icon}</span>
                             <div className="min-w-0 flex-1">
-                              <p className="text-[8px] font-bold text-slate-400 uppercase mb-0.5 tracking-wider">{item.l}</p>
+                              <p className="text-[8px] font-bold text-outline-variant uppercase mb-0.5 tracking-wider">{item.l}</p>
                               {(item as any).isLink ? (
                                 <a href={item.v} target="_blank" rel="noreferrer" className="text-xs font-semibold text-primary hover:underline truncate block" title={item.v}>
                                   {item.v}
                                 </a>
                               ) : (
-                                <p className="text-xs font-semibold text-slate-800 break-words">{item.v}</p>
+                                <p className="text-xs font-semibold text-on-surface break-words">{item.v}</p>
                               )}
                             </div>
                           </div>
@@ -1402,7 +1482,7 @@ function PelamarContent() {
 
 
                     <section className={selectedApplicant.is_scoring_enabled === false ? "print:hidden" : ""}>
-                      <h2 className="text-[10px] font-black uppercase tracking-[0.15em] text-slate-400 border-b border-slate-100 pb-2 mb-4 flex items-center gap-2">
+                      <h2 className="text-[10px] font-black uppercase tracking-[0.15em] text-outline-variant border-b border-outline-variant/15 pb-2 mb-4 flex items-center gap-2">
                         <span className="material-symbols-outlined text-[14px]">analytics</span>
                         Competency Analysis
                       </h2>
@@ -1411,24 +1491,24 @@ function PelamarContent() {
                           {[
                             { label: 'Education', val: selectedApplicant.metadata?.score_breakdown?.education || 0, gradient: 'from-violet-500 to-purple-600' },
                             { label: 'Experience', val: selectedApplicant.metadata?.score_breakdown?.experience || 0, gradient: 'from-emerald-500 to-teal-600' },
-                            { label: 'Documents', val: selectedApplicant.metadata?.score_breakdown?.document_completeness || 0, gradient: 'from-blue-500 to-indigo-600' },
+                            { label: 'Documents', val: selectedApplicant.metadata?.score_breakdown?.document_completeness || 0, gradient: 'from-primary to-primary-dim' },
                             { label: 'Cert. & Portfolio', val: selectedApplicant.metadata?.score_breakdown?.certificate_portfolio || 0, gradient: 'from-amber-500 to-orange-600' },
                           ].map((s, i) => (
-                            <div key={i} className="bg-white p-3 rounded-xl border border-slate-100">
+                            <div key={i} className="bg-surface-container-lowest p-3 rounded-xl border border-outline-variant/15">
                               <div className="flex justify-between text-[9px] font-black mb-1.5 uppercase">
-                                <span className="text-slate-500">{s.label}</span>
-                                <span className="text-slate-800">{s.val} PTS</span>
+                                <span className="text-on-surface-variant">{s.label}</span>
+                                <span className="text-on-surface">{s.val} PTS</span>
                               </div>
-                              <div className="h-2 w-full bg-slate-100 rounded-full overflow-hidden mt-2">
+                              <div className="h-2 w-full bg-surface-container rounded-full overflow-hidden mt-2">
                                 <div className={`bg-gradient-to-r ${s.gradient} h-full rounded-full`} style={{ width: `${Math.min(s.val, 100)}%` }}></div>
                               </div>
                             </div>
                           ))}
                         </div>
                       ) : (
-                        <div className="p-6 bg-slate-50 border border-slate-100 rounded-xl text-center">
-                          <span className="material-symbols-outlined text-slate-400 text-2xl mb-1.5 block">leaderboard_off</span>
-                          <p className="text-xs text-slate-500 font-semibold">Skor kalkulasi kompetensi dinonaktifkan untuk pelamar ini</p>
+                        <div className="p-6 bg-surface-container-low border border-outline-variant/15 rounded-xl text-center">
+                          <span className="material-symbols-outlined text-outline-variant text-2xl mb-1.5 block">leaderboard_off</span>
+                          <p className="text-xs text-on-surface-variant font-semibold">Skor kalkulasi kompetensi dinonaktifkan untuk pelamar ini</p>
                         </div>
                       )}
                     </section>
@@ -1436,7 +1516,7 @@ function PelamarContent() {
 
                   <div className="lg:col-span-1 space-y-10 print:space-y-6">
                     <section>
-                      <h2 className="text-[10px] font-black uppercase tracking-[0.15em] text-slate-400 border-b border-slate-100 pb-2 mb-4 flex items-center gap-2">
+                      <h2 className="text-[10px] font-black uppercase tracking-[0.15em] text-outline-variant border-b border-outline-variant/15 pb-2 mb-4 flex items-center gap-2">
                         <span className="material-symbols-outlined text-[14px]">verified</span>
                         Documents & Verification
                       </h2>
@@ -1444,7 +1524,7 @@ function PelamarContent() {
                       <div className="space-y-4 print:hidden">
                         {selectedApplicant.photo_ktp && (
                           <div 
-                            className="aspect-video bg-slate-100 rounded-xl overflow-hidden border border-slate-200 cursor-pointer hover:shadow-lg transition-all flex items-center justify-center relative group" 
+                            className="aspect-video bg-surface-container rounded-xl overflow-hidden border border-outline-variant/25 cursor-pointer hover:shadow-lg transition-all flex items-center justify-center relative group" 
                             onClick={() => { if (ktpUrl) setLightboxImage(ktpUrl); }}
                           >
                             {ktpUrl ? (
@@ -1455,70 +1535,70 @@ function PelamarContent() {
                                 </div>
                               </>
                             ) : (
-                              <div className="flex flex-col items-center gap-2 text-slate-400">
-                                <div className="w-6 h-6 border-2 border-slate-300 border-t-primary rounded-full animate-spin"></div>
+                              <div className="flex flex-col items-center gap-2 text-outline-variant">
+                                <div className="w-6 h-6 border-2 border-outline-variant/40 border-t-primary rounded-full animate-spin"></div>
                                 <span className="text-[10px] font-bold">Memuat KTP...</span>
                               </div>
                             )}
                           </div>
                         )}
-                        <p className="text-[10px] font-bold text-center text-slate-400">DOKUMEN KTP TERAMPIR</p>
+                        <p className="text-[10px] font-bold text-center text-outline-variant">DOKUMEN KTP TERAMPIR</p>
                       </div>
 
                       {/* Other Documents */}
                       <div className="space-y-3 pt-6 print:hidden">
-                        <h3 className="text-[9px] font-black uppercase tracking-widest text-slate-400 mb-2">Dokumen Pendukung</h3>
+                        <h3 className="text-[9px] font-black uppercase tracking-widest text-outline-variant mb-2">Dokumen Pendukung</h3>
                         
                         {/* CV */}
                         {selectedApplicant.document_cv && (
-                          <a href={`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:7100'}/storage/${selectedApplicant.document_cv}`} target="_blank" rel="noreferrer" className="flex items-center gap-3 p-3 bg-white border border-slate-100 rounded-xl hover:border-primary/30 hover:bg-primary/5 transition-all group">
+                          <a href={selectedApplicant.file_urls?.document_cv} target="_blank" rel="noreferrer" className="flex items-center gap-3 p-3 bg-surface-container-lowest border border-outline-variant/15 rounded-xl hover:border-primary/30 hover:bg-primary/5 transition-all group">
                             <div className="w-8 h-8 rounded-lg bg-red-100 flex items-center justify-center text-red-600 group-hover:bg-primary/10 group-hover:text-primary">
                               <span className="material-symbols-outlined text-lg">description</span>
                             </div>
                             <div className="flex-1">
-                              <p className="text-xs font-bold text-slate-800">CV / Resume</p>
-                              <p className="text-[10px] text-slate-400 text-truncate max-w-[150px]">Pilih untuk mengunduh</p>
+                              <p className="text-xs font-bold text-on-surface">CV / Resume</p>
+                              <p className="text-[10px] text-outline-variant text-truncate max-w-[150px]">Pilih untuk mengunduh</p>
                             </div>
-                            <span className="material-symbols-outlined text-slate-300 text-sm group-hover:text-primary">download</span>
+                            <span className="material-symbols-outlined text-outline-variant/70 text-sm group-hover:text-primary">download</span>
                           </a>
                         )}
 
                         {/* Ijazah */}
                         {selectedApplicant.document_ijazah && (
-                          <a href={`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:7100'}/storage/${selectedApplicant.document_ijazah}`} target="_blank" rel="noreferrer" className="flex items-center gap-3 p-3 bg-white border border-slate-100 rounded-xl hover:border-primary/30 hover:bg-primary/5 transition-all group">
+                          <a href={selectedApplicant.file_urls?.document_ijazah} target="_blank" rel="noreferrer" className="flex items-center gap-3 p-3 bg-surface-container-lowest border border-outline-variant/15 rounded-xl hover:border-primary/30 hover:bg-primary/5 transition-all group">
                             <div className="w-8 h-8 rounded-lg bg-blue-100 flex items-center justify-center text-blue-600 group-hover:bg-primary/10 group-hover:text-primary">
                               <span className="material-symbols-outlined text-lg">workspace_premium</span>
                             </div>
                             <div className="flex-1">
-                              <p className="text-xs font-bold text-slate-800">Ijazah Terakhir</p>
-                              <p className="text-[10px] text-slate-400 text-truncate max-w-[150px]">Pilih untuk mengunduh</p>
+                              <p className="text-xs font-bold text-on-surface">Ijazah Terakhir</p>
+                              <p className="text-[10px] text-outline-variant text-truncate max-w-[150px]">Pilih untuk mengunduh</p>
                             </div>
-                            <span className="material-symbols-outlined text-slate-300 text-sm group-hover:text-primary">download</span>
+                            <span className="material-symbols-outlined text-outline-variant/70 text-sm group-hover:text-primary">download</span>
                           </a>
                         )}
 
                         {/* Sertifikat (Multiple) */}
                         {selectedApplicant.document_sertifikat && Array.isArray(selectedApplicant.document_sertifikat) && selectedApplicant.document_sertifikat.length > 0 && (
                           <div className="space-y-2">
-                            {selectedApplicant.document_sertifikat.map((cert: string, idx: number) => (
-                              <a key={idx} href={`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:7100'}/storage/${cert}`} target="_blank" rel="noreferrer" className="flex items-center gap-3 p-3 bg-white border border-slate-100 rounded-xl hover:border-primary/30 hover:bg-primary/5 transition-all group">
+                            {selectedApplicant.document_sertifikat.map((_cert: string, idx: number) => (
+                              <a key={idx} href={selectedApplicant.file_urls?.document_sertifikat?.[idx]} target="_blank" rel="noreferrer" className="flex items-center gap-3 p-3 bg-surface-container-lowest border border-outline-variant/15 rounded-xl hover:border-primary/30 hover:bg-primary/5 transition-all group">
                                 <div className="w-8 h-8 rounded-lg bg-amber-100 flex items-center justify-center text-amber-600 group-hover:bg-primary/10 group-hover:text-primary">
                                   <span className="material-symbols-outlined text-lg">history_edu</span>
                                 </div>
                                 <div className="flex-1">
-                                  <p className="text-xs font-bold text-slate-800">Sertifikat {idx + 1}</p>
-                                  <p className="text-[10px] text-slate-400 text-truncate max-w-[150px]">Pilih untuk mengunduh</p>
+                                  <p className="text-xs font-bold text-on-surface">Sertifikat {idx + 1}</p>
+                                  <p className="text-[10px] text-outline-variant text-truncate max-w-[150px]">Pilih untuk mengunduh</p>
                                 </div>
-                                <span className="material-symbols-outlined text-slate-300 text-sm group-hover:text-primary">download</span>
+                                <span className="material-symbols-outlined text-outline-variant/70 text-sm group-hover:text-primary">download</span>
                               </a>
                             ))}
                           </div>
                         )}
                         
                         {!selectedApplicant.document_cv && !selectedApplicant.document_ijazah && (!selectedApplicant.document_sertifikat || selectedApplicant.document_sertifikat.length === 0) && (
-                           <div className="text-center p-4 bg-slate-50 border border-slate-100 rounded-xl">
-                              <span className="material-symbols-outlined text-slate-300 text-2xl mb-1">sentiment_dissatisfied</span>
-                              <p className="text-[10px] text-slate-400 font-medium tracking-wide">TIDAK ADA DOKUMEN PENDUKUNG</p>
+                           <div className="text-center p-4 bg-surface-container-low border border-outline-variant/15 rounded-xl">
+                              <span className="material-symbols-outlined text-outline-variant/70 text-2xl mb-1">sentiment_dissatisfied</span>
+                              <p className="text-[10px] text-outline-variant font-medium tracking-wide">TIDAK ADA DOKUMEN PENDUKUNG</p>
                            </div>
                         )}
                       </div>
@@ -1529,10 +1609,10 @@ function PelamarContent() {
               </>
             ) : (
               <div className="flex flex-col items-center justify-center min-h-[50vh] gap-4">
-                <div className="w-12 h-12 rounded-full border-4 border-slate-100 border-t-primary animate-spin"></div>
+                <div className="w-12 h-12 rounded-full border-4 border-outline-variant/15 border-t-primary animate-spin"></div>
                 <div className="flex flex-col items-center gap-1 text-center">
-                  <p className="text-sm font-bold text-slate-800 animate-pulse">Memuat Profil Kandidat</p>
-                  <p className="text-[11px] font-semibold text-slate-400">Sedang mengambil data terbaru dari server...</p>
+                  <p className="text-sm font-bold text-on-surface animate-pulse">Memuat Profil Kandidat</p>
+                  <p className="text-[11px] font-semibold text-outline-variant">Sedang mengambil data terbaru dari server...</p>
                 </div>
               </div>
             )}
@@ -1586,7 +1666,7 @@ function PelamarContent() {
           const depth = node.depth;
           const hasChildren = node.children.length > 0;
           const depthColors = [
-            { bg: 'bg-slate-50', border: 'border-slate-100', label: 'text-primary', connector: 'bg-primary' },
+            { bg: 'bg-surface-container-low', border: 'border-outline-variant/15', label: 'text-primary', connector: 'bg-primary' },
             { bg: 'bg-blue-50/60', border: 'border-blue-100', label: 'text-blue-600', connector: 'bg-blue-400' },
             { bg: 'bg-violet-50/60', border: 'border-violet-100', label: 'text-violet-600', connector: 'bg-violet-400' },
             { bg: 'bg-amber-50/60', border: 'border-amber-100', label: 'text-amber-600', connector: 'bg-amber-400' },
@@ -1601,7 +1681,7 @@ function PelamarContent() {
                 <div className="flex items-center gap-2 mb-1.5 ml-2">
                   <div className={`w-5 h-px ${color.connector}`}></div>
                   <div className="flex items-center gap-1">
-                    <span className="material-symbols-outlined text-[12px] text-slate-400">subdirectory_arrow_right</span>
+                    <span className="material-symbols-outlined text-[12px] text-outline-variant">subdirectory_arrow_right</span>
                     <span className={`text-[8px] font-black uppercase tracking-widest ${color.label}`}>Pertanyaan Lanjutan</span>
                   </div>
                 </div>
@@ -1612,13 +1692,13 @@ function PelamarContent() {
                     {isChild ? `↳ Level ${depth + 1}` : `Pertanyaan ${index + 1}`}
                   </p>
                   {node.question?.type && (
-                    <span className="text-[8px] font-bold text-slate-400 bg-white px-2 py-0.5 rounded-md border border-slate-100 uppercase">
+                    <span className="text-[8px] font-bold text-outline-variant bg-surface-container-lowest px-2 py-0.5 rounded-md border border-outline-variant/15 uppercase">
                       {node.question.type === 'multiple_choice' ? 'Pilihan' : node.question.type === 'textarea' ? 'Esai' : node.question.type}
                     </span>
                   )}
                 </div>
-                <h4 className="font-bold text-slate-800 mb-3 text-sm leading-relaxed">{node.question?.question}</h4>
-                <div className="bg-white p-4 rounded-xl border border-slate-100/80 text-sm leading-relaxed text-slate-700">
+                <h4 className="font-bold text-on-surface mb-3 text-sm leading-relaxed">{node.question?.question}</h4>
+                <div className="bg-surface-container-lowest p-4 rounded-xl border border-outline-variant/15 text-sm leading-relaxed text-on-surface">
                   {node.answer ? (
                     node.question?.type === 'textarea' ? (
                       <div className="prose prose-sm max-w-none prose-p:my-1 prose-li:my-0" dangerouslySetInnerHTML={{ __html: node.answer }} />
@@ -1626,7 +1706,7 @@ function PelamarContent() {
                       node.answer
                     )
                   ) : (
-                    <span className="italic text-slate-400">Tidak ada jawaban.</span>
+                    <span className="italic text-outline-variant">Tidak ada jawaban.</span>
                   )}
                 </div>
                 {node.score > 0 && (
@@ -1638,7 +1718,7 @@ function PelamarContent() {
               </div>
               {/* Render children with indentation */}
               {hasChildren && (
-                <div className="ml-6 mt-2 pl-4 border-l-2 border-dashed border-slate-200 space-y-2">
+                <div className="ml-6 mt-2 pl-4 border-l-2 border-dashed border-outline-variant/25 space-y-2">
                   {node.children.map((child, ci) => renderNode(child, ci, true))}
                 </div>
               )}
@@ -1648,19 +1728,19 @@ function PelamarContent() {
 
         return (
           <div className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-black/60 backdrop-blur-md animate-in fade-in duration-300">
-            <div className="bg-white w-full max-w-4xl max-h-[85vh] rounded-3xl flex flex-col overflow-hidden shadow-2xl scale-up-center">
-              <div className="px-10 py-7 border-b border-slate-100 flex justify-between items-center bg-gradient-to-r from-slate-50 to-white">
+            <div className="bg-surface-container-lowest w-full max-w-4xl max-h-[85vh] rounded-3xl flex flex-col overflow-hidden shadow-2xl scale-up-center">
+              <div className="px-10 py-7 border-b border-outline-variant/15 flex justify-between items-center bg-gradient-to-r from-surface-container-low to-surface-container-lowest">
                 <div>
-                  <h3 className="font-black text-xl text-slate-900">Review Jawaban</h3>
+                  <h3 className="font-black text-xl text-on-surface">Review Jawaban</h3>
                   <p className="text-[11px] font-bold text-primary mt-1 uppercase tracking-widest">{selectedApplicant.name}</p>
                   {roots.length > 0 && (
-                    <p className="text-[10px] text-slate-400 mt-1">
+                    <p className="text-[10px] text-outline-variant mt-1">
                       {allAnswers.length} jawaban · {roots.length} pertanyaan utama · {allAnswers.length - roots.length} percabangan
                     </p>
                   )}
                 </div>
-                <button onClick={() => setIsAnswersModalOpen(false)} className="w-10 h-10 bg-slate-100 rounded-xl flex items-center justify-center hover:bg-slate-200 transition-all">
-                  <span className="material-symbols-outlined text-slate-500 text-[20px]">close</span>
+                <button onClick={() => setIsAnswersModalOpen(false)} className="w-10 h-10 bg-surface-container rounded-xl flex items-center justify-center hover:bg-surface-container-high transition-all">
+                  <span className="material-symbols-outlined text-on-surface-variant text-[20px]">close</span>
                 </button>
               </div>
               <div className="p-8 overflow-y-auto space-y-4">
@@ -1668,8 +1748,8 @@ function PelamarContent() {
                   roots.map((node, idx) => renderNode(node, idx, false))
                 ) : (
                   <div className="py-16 text-center">
-                    <span className="material-symbols-outlined text-4xl text-slate-200 mb-3 block">quiz</span>
-                    <p className="text-slate-400 text-sm font-medium">Belum ada jawaban kuesioner tambahan.</p>
+                    <span className="material-symbols-outlined text-4xl text-outline-variant/50 mb-3 block">quiz</span>
+                    <p className="text-outline-variant text-sm font-medium">Belum ada jawaban kuesioner tambahan.</p>
                   </div>
                 )}
               </div>
@@ -1698,14 +1778,14 @@ function PelamarContent() {
       {/* Edit Applicant Modal */}
       {isEditModalOpen && selectedApplicant && (
         <div className="fixed inset-0 z-[110] flex items-center justify-center bg-black/50 backdrop-blur-sm animate-in fade-in" onClick={() => setIsEditModalOpen(false)}>
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg mx-4 max-h-[90vh] overflow-y-auto animate-in zoom-in-95 duration-200" onClick={e => e.stopPropagation()}>
-            <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100">
-              <h3 className="text-sm font-black text-slate-800 uppercase tracking-wider flex items-center gap-2">
+          <div className="bg-surface-container-lowest rounded-2xl shadow-2xl w-full max-w-lg mx-4 max-h-[90vh] overflow-y-auto animate-in zoom-in-95 duration-200" onClick={e => e.stopPropagation()}>
+            <div className="flex items-center justify-between px-6 py-4 border-b border-outline-variant/15">
+              <h3 className="text-sm font-black text-on-surface uppercase tracking-wider flex items-center gap-2">
                 <span className="material-symbols-outlined text-[18px] text-primary">edit_note</span>
                 Edit Data Pelamar
               </h3>
-              <button onClick={() => setIsEditModalOpen(false)} className="p-1.5 hover:bg-slate-100 rounded-lg transition-colors">
-                <span className="material-symbols-outlined text-[20px] text-slate-400">close</span>
+              <button onClick={() => setIsEditModalOpen(false)} className="p-1.5 hover:bg-surface-container rounded-lg transition-colors">
+                <span className="material-symbols-outlined text-[20px] text-outline-variant">close</span>
               </button>
             </div>
             <form onSubmit={async (e) => {
@@ -1744,15 +1824,15 @@ function PelamarContent() {
                 { key: 'current_job_title', label: 'Posisi Terakhir', type: 'text', icon: 'badge' },
               ].map(field => (
                 <div key={field.key}>
-                  <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
-                    <span className="material-symbols-outlined text-[14px] text-slate-400">{field.icon}</span>
+                  <label className="text-[10px] font-bold text-on-surface-variant uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
+                    <span className="material-symbols-outlined text-[14px] text-outline-variant">{field.icon}</span>
                     {field.label}
                   </label>
                   <input
                     type={field.type}
                     value={editForm[field.key] || ''}
                     onChange={e => setEditForm(prev => ({ ...prev, [field.key]: e.target.value }))}
-                    className="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-sm text-slate-800 font-medium focus:ring-2 focus:ring-primary/20 focus:border-primary/40 transition-all bg-slate-50/50 placeholder:text-slate-300"
+                    className="w-full border border-outline-variant/25 rounded-xl px-4 py-2.5 text-sm text-on-surface font-medium focus:ring-2 focus:ring-primary/20 focus:border-primary/40 transition-all bg-surface-container-low/50 placeholder:text-outline-variant/70"
                   />
                 </div>
               ))}
@@ -1761,7 +1841,7 @@ function PelamarContent() {
                 <button
                   type="button"
                   onClick={() => setIsEditModalOpen(false)}
-                  className="flex-1 py-2.5 rounded-xl text-[10px] font-bold uppercase tracking-wider text-slate-500 bg-slate-100 hover:bg-slate-200 transition-all"
+                  className="flex-1 py-2.5 rounded-xl text-[10px] font-bold uppercase tracking-wider text-on-surface-variant bg-surface-container hover:bg-surface-container-high transition-all"
                 >
                   Batal
                 </button>

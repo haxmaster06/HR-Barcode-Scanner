@@ -8,6 +8,11 @@ services:
     restart: unless-stopped
     ports:
       - "9290:80"
+    # Secrets (APP_KEY dll) disuplai dari file ini saat runtime, tidak di-bake ke
+    # image dan tidak ditaruh di compose. Nilai di `environment` di bawah menang
+    # atas nilai yang sama di env_file.
+    env_file:
+      - ./backend/.env
     environment:
       - APP_ENV=production
       - APP_DEBUG=false

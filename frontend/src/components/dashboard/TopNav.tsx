@@ -195,7 +195,7 @@ export default function TopNav({ onMenuClick }: TopNavProps) {
       <div className="flex items-center gap-4">
         <button 
           onClick={onMenuClick}
-          className="md:hidden p-2 text-slate-500 hover:bg-slate-100 rounded-lg"
+          className="md:hidden p-2 text-on-surface-variant hover:bg-surface-container rounded-lg"
         >
           <span className="material-symbols-outlined">menu</span>
         </button>
@@ -233,11 +233,11 @@ export default function TopNav({ onMenuClick }: TopNavProps) {
                   <span className="text-[10px] uppercase font-bold tracking-wider text-primary bg-primary-container/30 px-2.5 py-1 rounded-full">{unreadCount} Belum Dibaca</span>
                 </div>
                 {notifications.length > 0 && (
-                  <div className="flex justify-between items-center bg-white p-1 rounded-lg border border-outline-variant/10">
-                    <button onClick={handleMarkAllAsRead} className="px-3 py-1.5 text-[10px] uppercase font-bold text-slate-500 hover:text-primary hover:bg-primary/5 rounded-md transition-colors flex-1">
+                  <div className="flex justify-between items-center bg-surface-container-lowest p-1 rounded-lg border border-outline-variant/10">
+                    <button onClick={handleMarkAllAsRead} className="px-3 py-1.5 text-[10px] uppercase font-bold text-on-surface-variant hover:text-primary hover:bg-primary/5 rounded-md transition-colors flex-1">
                       Tandai Dibaca
                     </button>
-                    <div className="w-[1px] h-3 bg-slate-200"></div>
+                    <div className="w-[1px] h-3 bg-surface-container-high"></div>
                     <button onClick={handleClearAll} className="px-3 py-1.5 text-[10px] uppercase font-bold text-error/70 hover:text-error hover:bg-error/5 rounded-md transition-colors flex-1">
                       Hapus Semua
                     </button>
@@ -247,8 +247,8 @@ export default function TopNav({ onMenuClick }: TopNavProps) {
               <div className="max-h-[350px] overflow-y-auto">
                 {notifications.length === 0 ? (
                   <div className="p-8 text-center flex flex-col items-center gap-2">
-                    <span className="material-symbols-outlined text-4xl text-slate-200">notifications_off</span>
-                    <p className="text-on-surface-variant text-sm font-medium text-slate-400">Belum ada notifikasi baru.</p>
+                    <span className="material-symbols-outlined text-4xl text-outline-variant/50">notifications_off</span>
+                    <p className="text-on-surface-variant text-sm font-medium text-outline-variant">Belum ada notifikasi baru.</p>
                   </div>
                 ) : (
                   <div className="flex flex-col">
@@ -258,18 +258,18 @@ export default function TopNav({ onMenuClick }: TopNavProps) {
                         tabIndex={0} 
                         onClick={() => handleNotifClick(notif)} 
                         key={notif.id} 
-                        className={`p-4 border-b border-outline-variant/10 hover:bg-slate-50 transition-colors flex gap-3 group relative cursor-pointer ${!notif.read ? 'bg-primary/5' : ''}`}
+                        className={`p-4 border-b border-outline-variant/10 hover:bg-surface-container-low transition-colors flex gap-3 group relative cursor-pointer ${!notif.read ? 'bg-primary/5' : ''}`}
                       >
                         <div className={`mt-1.5 w-2 h-2 rounded-full flex-shrink-0 transition-colors ${!notif.read ? 'bg-primary' : 'bg-transparent'}`}></div>
                         <div className="flex-1 min-w-0 pr-8">
-                          <p className={`text-sm font-bold truncate ${!notif.read ? 'text-slate-900' : 'text-slate-600'}`}>{notif.title}</p>
-                          <p className="text-xs text-slate-500 mt-1 leading-relaxed line-clamp-2">{notif.message}</p>
-                          <p className="text-[10px] text-slate-400 font-medium mt-2">{new Date(notif.created_at).toLocaleTimeString('id-id', { hour: '2-digit', minute: '2-digit' })}</p>
+                          <p className={`text-sm font-bold truncate ${!notif.read ? 'text-on-surface' : 'text-on-surface-variant'}`}>{notif.title}</p>
+                          <p className="text-xs text-on-surface-variant mt-1 leading-relaxed line-clamp-2">{notif.message}</p>
+                          <p className="text-[10px] text-outline-variant font-medium mt-2">{new Date(notif.created_at).toLocaleTimeString('id-id', { hour: '2-digit', minute: '2-digit' })}</p>
                         </div>
                         <button 
                           onClick={(e) => handleDeleteNotif(e, notif.id)}
                           disabled={isDeleting === notif.id}
-                          className="absolute right-4 top-1/2 -translate-y-1/2 p-2 bg-white text-slate-400 hover:text-error hover:bg-error/10 rounded-full opacity-0 group-hover:opacity-100 transition-all shadow-sm border border-slate-100"
+                          className="absolute right-4 top-1/2 -translate-y-1/2 p-2 bg-surface-container-lowest text-outline-variant hover:text-error hover:bg-error/10 rounded-full opacity-0 group-hover:opacity-100 transition-all shadow-sm border border-outline-variant/15"
                           title="Hapus"
                         >
                           <span className="material-symbols-outlined text-[16px]">delete</span>
@@ -279,7 +279,7 @@ export default function TopNav({ onMenuClick }: TopNavProps) {
                   </div>
                 )}
               </div>
-              <div className="p-3 border-t border-outline-variant/20 text-center bg-slate-50">
+              <div className="p-3 border-t border-outline-variant/20 text-center bg-surface-container-low">
                 <Link href="/dashboard/applicants" className="text-[11px] font-bold text-primary hover:text-primary/80 transition-colors uppercase tracking-widest flex items-center justify-center gap-1">
                   Lihat Semua Pelamar <span className="material-symbols-outlined text-[14px]">arrow_forward</span>
                 </Link>

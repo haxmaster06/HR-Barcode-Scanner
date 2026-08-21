@@ -27,6 +27,26 @@ Kalau sebuah task **kelihatannya butuh** salah satu di atas: **berhenti, jelaska
 4. Untuk kolom baru yang `NOT NULL`: kasih `->default(...)` atau `->nullable()`, karena baris lama sudah ada isinya.
 5. Sebelum migration yang menyentuh tabel besar/penting, minta user backup dulu (`mysqldump`).
 
+### Guard otomatis (bukan cuma imbauan)
+
+`.claude/hooks/block-destructive.py` terpasang sebagai PreToolUse hook untuk **semua**
+perintah Bash (lihat `.claude/settings.json`). Regex-nya dicocokkan ke seluruh string
+perintah, jadi tetap kena walau dibungkus `docker exec`, `cd backend && ...`, atau
+digabung dengan `&&` / `;` / pipe — beda dengan `permissions.deny` yang cuma cocok prefix.
+
+Yang diblokir: semua varian destruktif `php artisan migrate:*` dan `db:*`, penghapusan
+volume Docker, `rm -rf` ke folder storage, `git reset`/`clean`/force-push, DROP/TRUNCATE,
+DELETE & UPDATE tanpa WHERE lewat mysql/tinker, dan overwrite `.env`. Daftar lengkapnya
+ada di konstanta `RULES` dan `SQL_RULES` di file hook itu.
+
+Kalau sebuah perintah kena blokir: **jangan cari jalan memutar** (ubah quoting, base64,
+tulis ke file `.sh` lalu eksekusi, dsb). Jelaskan ke user kenapa perintah itu dibutuhkan,
+tawarkan alternatif non-destruktif, dan biar user sendiri yang menonaktifkan hook kalau
+memang mau. Efek samping yang wajar: menulis dokumentasi yang **menyebut** nama-nama
+perintah itu lewat heredoc juga ikut terblokir — pakai tool Write/Edit untuk kasus itu.
+
+Self-check hook: `python3 .claude/hooks/block-destructive.py --test`
+
 ### Perintah yang aman dipakai bebas
 
 - Read-only: `php artisan route:list`, `tinker` untuk **query select saja**, `SELECT ...`, `SHOW TABLES`, `DESCRIBE`

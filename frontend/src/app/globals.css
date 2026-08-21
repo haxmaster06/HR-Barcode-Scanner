@@ -87,6 +87,34 @@ body {
   @apply font-body antialiased;
 }
 
+/* Dashboard dipadatkan ke basis 12px (75%) supaya muat banyak data — tapi HANYA
+   di layar desktop. Semua utility Tailwind pakai rem, jadi di HP basis 12px
+   membuat text-sm jadi 10.5px dan text-base 12px: user terpaksa pinch-zoom.
+   HP landscape (~844px) sengaja masih di bawah ambang 1024px. */
+@media (min-width: 1024px) {
+  html:has(#dashboard-shell) {
+    font-size: 12px;
+  }
+}
+
+/* Dipakai di beberapa strip yang bisa digeser horizontal, tapi belum pernah
+   didefinisikan — jadi scrollbar-nya tetap muncul. */
+.scrollbar-hide {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.scrollbar-hide::-webkit-scrollbar {
+  display: none;
+}
+
+/* Ukuran px absolut (text-[9px] dst, 300-an pemakaian) tidak ikut basis rem, jadi
+   di HP tetap mepet. Kasih lantai 12px khusus mobile — desktop tidak berubah. */
+@media (max-width: 1023px) {
+  #dashboard-shell :is(.text-\[7px\], .text-\[8px\], .text-\[9px\], .text-\[10px\], .text-\[11px\]) {
+    font-size: 12px;
+  }
+}
+
 /* ============================================
    Custom Components & Effects
    ============================================ */

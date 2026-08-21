@@ -641,8 +641,8 @@ export default function MasterDataPage() {
         </button>
       </header>
 
-      {/* Tabs */}
-      <div className="flex items-center gap-2">
+      {/* Tabs — 5 tab tidak muat di layar HP, jadi digeser horizontal */}
+      <div className="flex items-center gap-2 overflow-x-auto scrollbar-hide -mx-1 px-1 sm:mx-0 sm:px-0">
         {tabs.map(tab => (
           <button
             key={tab.key}
@@ -654,7 +654,7 @@ export default function MasterDataPage() {
               setLevelFilter('');
               setShowForm(false); 
             }}
-            className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold transition-all ${
+            className={`flex items-center gap-2 shrink-0 whitespace-nowrap px-4 py-2.5 rounded-xl text-sm font-bold transition-all ${
               activeTab === tab.key
                 ? 'bg-surface-container-lowest text-on-surface shadow-sm ring-1 ring-slate-200'
                 : 'text-outline-variant hover:text-on-surface-variant hover:bg-surface-container-low'

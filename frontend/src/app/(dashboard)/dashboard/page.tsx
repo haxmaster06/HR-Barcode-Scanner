@@ -211,7 +211,7 @@ export default function BerandaPage() {
                   <XAxis dataKey="month" tick={{ fontSize: 11, fill: '#43474e' }} axisLine={false} tickLine={false} />
                   <YAxis tick={{ fontSize: 11, fill: '#43474e' }} axisLine={false} tickLine={false} width={35} allowDecimals={false} />
                   <Tooltip cursor={{ fill: '#005ac2', fillOpacity: 0.05 }} content={<CustomTooltip />} />
-                  <Legend wrapperStyle={{ fontSize: '11px', fontWeight: 600 }} iconType="circle" iconSize={8} />
+                  <Legend wrapperStyle={{ fontSize: '12px', fontWeight: 600 }} iconType="circle" iconSize={8} />
                   <Bar dataKey="count" name="Total Pelamar" fill={SERIES_PRIMARY} radius={[4, 4, 0, 0]} maxBarSize={36} animationDuration={700} />
                   <Bar dataKey="qualified" name="Terkualifikasi" fill={SERIES_QUALIFIED} radius={[4, 4, 0, 0]} maxBarSize={36} animationDuration={700} />
                 </BarChart>

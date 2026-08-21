@@ -352,7 +352,7 @@ export default function TemplatesPage() {
 
       {/* Bulk Action Bar */}
       {selectedIds.size > 0 && (
-        <div className="fixed bottom-8 left-1/2 -translate-x-1/2 z-40 max-w-[calc(100vw-1.5rem)] bg-slate-900/90 backdrop-blur-xl border border-slate-700/50 px-4 sm:px-6 py-4 rounded-3xl shadow-2xl flex items-center gap-3 sm:gap-6 animate-in slide-in-from-bottom-8 duration-500 ease-out">
+        <div className="fixed bottom-8 max-md:bottom-24 left-1/2 -translate-x-1/2 z-40 max-w-[calc(100vw-1.5rem)] bg-slate-900/90 backdrop-blur-xl border border-slate-700/50 px-4 sm:px-6 py-4 rounded-3xl shadow-2xl flex items-center gap-3 sm:gap-6 animate-in slide-in-from-bottom-8 duration-500 ease-out">
           <div className="flex items-center gap-3 pr-6 border-r border-slate-700">
             <div className="w-8 h-8 rounded-full bg-primary flex items-center justify-center text-white text-xs font-black">
               {selectedIds.size}
@@ -386,7 +386,7 @@ export default function TemplatesPage() {
 
       {/* Toast */}
       {toast && (
-        <div className={`fixed bottom-6 right-6 z-50 px-5 py-3 rounded-xl shadow-2xl text-sm font-bold flex items-center gap-2 animate-in slide-in-from-bottom-4 duration-300 ${
+        <div className={`fixed bottom-6 max-md:bottom-24 right-6 z-50 px-5 py-3 rounded-xl shadow-2xl text-sm font-bold flex items-center gap-2 animate-in slide-in-from-bottom-4 duration-300 ${
           toast.type === 'success' ? 'bg-slate-800 text-white' : 'bg-rose-600 text-white'
         }`}>
           <span className="material-symbols-outlined text-lg">{toast.type === 'success' ? 'check_circle' : 'error'}</span>

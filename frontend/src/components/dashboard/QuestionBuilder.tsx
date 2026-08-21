@@ -1078,7 +1078,7 @@ export default function QuestionBuilder({ resourceId, resourceType = 'campaign',
 
       {/* Template Toast */}
       {templateToast && (
-        <div className="fixed bottom-6 right-6 z-50 px-5 py-3 rounded-xl shadow-2xl text-sm font-bold bg-slate-800 text-white flex items-center gap-2 animate-in slide-in-from-bottom-4 duration-300">
+        <div className="fixed bottom-6 max-md:bottom-24 right-6 z-50 px-5 py-3 rounded-xl shadow-2xl text-sm font-bold bg-slate-800 text-white flex items-center gap-2 animate-in slide-in-from-bottom-4 duration-300">
           <span className="material-symbols-outlined text-lg">check_circle</span>
           {templateToast}
         </div>

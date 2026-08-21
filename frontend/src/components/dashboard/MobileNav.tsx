@@ -36,7 +36,9 @@ export default function MobileNav({ isDrawerOpen, setIsDrawerOpen }: MobileNavPr
   return (
     <>
       {/* Bottom Navigation Bar (Mobile Only) */}
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-[60] bg-surface-container-lowest border-t border-outline-variant/25 px-2 py-1.5 flex items-center justify-around shadow-[0_-4px_20px_-5px_rgba(0,0,0,0.05)]">
+      {/* z-30: harus di atas konten halaman, tapi DI BAWAH modal/bottom-sheet/bar
+          aksi (z-40..z-50) — kalau lebih tinggi, tombol-tombolnya tertimbun navbar. */}
+      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-surface-container-lowest border-t border-outline-variant/25 px-2 py-1.5 flex items-center justify-around shadow-[0_-4px_20px_-5px_rgba(0,0,0,0.05)]">
         {navItems.map((item) => {
           const isActive = pathname === item.href || (item.href !== '/dashboard' && pathname.startsWith(item.href));
           return (

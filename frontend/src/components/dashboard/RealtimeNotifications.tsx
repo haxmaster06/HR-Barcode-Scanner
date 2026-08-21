@@ -55,7 +55,7 @@ export default function RealtimeNotifications() {
   if (toasts.length === 0) return null;
 
   return (
-    <div className="fixed bottom-8 right-8 z-[100] flex flex-col gap-3">
+    <div className="fixed bottom-8 max-md:bottom-24 right-8 max-md:right-4 z-[100] flex flex-col gap-3">
       {toasts.map((toast) => (
         <div 
           key={toast.id}

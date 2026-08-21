@@ -76,7 +76,7 @@ function SortableQuestionItem({ question: q, index: idx, resourceScoringEnabled,
     <div
       ref={setNodeRef}
       style={style}
-      className={`relative group bg-surface-container-lowest border border-outline-variant/40 p-4 rounded-xl flex items-center gap-3 hover:border-primary/40 hover:shadow-sm transition-all ${hasParent ? 'ml-8 border-l-3 border-l-primary/30' : ''} ${isDragging ? 'shadow-xl ring-2 ring-primary/30' : ''}`}
+      className={`relative group bg-surface-container-lowest border border-outline-variant/40 p-3 sm:p-4 rounded-xl flex items-center gap-2 sm:gap-3 hover:border-primary/40 hover:shadow-sm transition-all ${hasParent ? 'ml-5 sm:ml-8 border-l-3 border-l-primary/30' : ''} ${isDragging ? 'shadow-xl ring-2 ring-primary/30' : ''}`}
     >
       {hasParent && (
         <div className="absolute top-1/2 -left-5 -translate-y-1/2 w-5 h-[2px] bg-primary/20"></div>
@@ -99,7 +99,7 @@ function SortableQuestionItem({ question: q, index: idx, resourceScoringEnabled,
 
       {/* Content */}
       <div className="flex-1 min-w-0">
-        <div className="flex items-center gap-1.5 mb-0.5">
+        <div className="flex flex-wrap items-center gap-1.5 mb-0.5">
           <span className="bg-secondary-container text-on-secondary-container text-[8px] px-1.5 py-0.5 rounded uppercase font-black tracking-wider border border-outline-variant/20">
             {q.type.replace('_', ' ')}
           </span>
@@ -124,7 +124,9 @@ function SortableQuestionItem({ question: q, index: idx, resourceScoringEnabled,
       {/* Meta & Delete */}
       <div className="flex items-center gap-3 shrink-0">
         {resourceScoringEnabled && (
-          <div className="flex flex-col items-end mr-2">
+          /* di HP rail kanan menggencet teks pertanyaan sampai ~40px — sembunyikan
+             seperti blok "Weighted" di bawah; statusnya tetap terlihat saat diedit */
+          <div className="hidden sm:flex flex-col items-end mr-2">
             {q.is_scored ? (
               <span className="inline-flex items-center gap-1 text-[10px] bg-emerald-50 text-emerald-600 px-2 py-0.5 rounded font-black border border-emerald-200">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Scored
@@ -994,7 +996,9 @@ export default function QuestionBuilder({ resourceId, resourceType = 'campaign',
         ) : (
           <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
             <SortableContext items={questions.map(q => String(q.id))} strategy={verticalListSortingStrategy}>
-              <div className="grid gap-2">
+              {/* grid-cols-1 (bukan grid polos): track auto tidak bisa menyusut di
+                  bawah min-content kartu, jadi daftar meluber di layar HP */}
+              <div className="grid grid-cols-1 gap-2">
                 {questions.map((q, idx) => (
                   <SortableQuestionItem
                     key={q.id}

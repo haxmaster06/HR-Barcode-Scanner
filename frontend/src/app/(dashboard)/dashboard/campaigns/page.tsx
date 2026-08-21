@@ -708,7 +708,7 @@ function CampaignList() {
               </button>
             </header>
             
-            <div className="flex-1 overflow-y-auto p-6">
+            <div className="flex-1 overflow-y-auto p-4 sm:p-6">
               <QuestionBuilder 
                 resourceId={selectedCampaign.id} 
                 resourceType="campaign" 

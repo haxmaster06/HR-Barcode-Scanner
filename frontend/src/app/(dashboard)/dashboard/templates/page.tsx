@@ -197,7 +197,7 @@ export default function TemplatesPage() {
         </header>
 
         {/* Builder */}
-        <div className="bg-surface-container-lowest rounded-2xl border border-outline-variant/15 p-6 shadow-sm min-h-[600px] mb-8">
+        <div className="bg-surface-container-lowest rounded-2xl border border-outline-variant/15 p-4 sm:p-6 shadow-sm min-h-[600px] mb-8">
           <QuestionBuilder resourceId={selectedTemplate.id} resourceType="template" />
         </div>
       </div>

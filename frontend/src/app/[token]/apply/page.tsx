@@ -3,7 +3,7 @@
 import { use } from 'react';
 import NextImage from 'next/image';
 import Link from 'next/link';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, motion, useAnimationControls } from 'framer-motion';
 import { toast } from 'sonner';
 import StepFooter from '@/components/application/StepFooter';
 import { useMultiStepForm } from '@/hooks/useMultiStepForm';
@@ -26,6 +26,7 @@ export default function ApplicationPage({ params }: { params: Promise<{ token: s
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitError, setSubmitError] = useState<{ title: string; items: string[] } | null>(null);
   const [direction, setDirection] = useState(1);
+  const formShake = useAnimationControls();
   /** Pindah tahap dengan arah animasi yang benar (maju = geser kiri, mundur = geser kanan). */
   const goTo = (step: number) => {
     setDirection(step >= currentStep ? 1 : -1);
@@ -207,6 +208,7 @@ export default function ApplicationPage({ params }: { params: Promise<{ token: s
   };
 
   const scrollToError = () => {
+    formShake.start({ x: [0, -10, 10, -6, 6, 0], transition: { duration: 0.4 } });
     // Small delay to ensure error elements are rendered with class
     setTimeout(() => {
       const firstError = document.querySelector('.field--error, .field-error, .border-error');
@@ -345,7 +347,7 @@ export default function ApplicationPage({ params }: { params: Promise<{ token: s
             exit={{ opacity: 0, x: direction * -56 }}
             transition={{ type: 'spring', stiffness: 300, damping: 32 }}
           >
-            {renderStep()}
+            <motion.div animate={formShake}>{renderStep()}</motion.div>
           </motion.div>
         </AnimatePresence>
       </main>

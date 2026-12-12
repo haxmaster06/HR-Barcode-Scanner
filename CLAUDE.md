@@ -82,7 +82,7 @@ Restart service satu-satu (`docker compose restart backend`), jangan `down` selu
 
 Prinsip: UX dulu baru UI, mobile-first, data terbaca tanpa usaha ekstra, tanpa "AI slop".
 
-**Komponen** — pakai yang sudah ada di `frontend/src/components/ui/` (Button, Card, Sheet,
+**Komponen** — pakai yang sudah ada di `frontend/src/components/ui/` (Button, Sheet,
 Select, SegmentedControl, ChipGroup, StatusPill, BulkBar, EmptyState, Skeleton, CountUp,
 `useConfirm`) + Headless UI + Framer Motion (preset di `src/lib/motion.ts`) + toast `sonner`.
 Dilarang: `window.confirm/alert`, SweetAlert, overlay `fixed inset-0` buatan sendiri, toast buatan.

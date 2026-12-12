@@ -259,7 +259,7 @@ export default function CampaignFormSheet({ open, onClose, campaign, onSaved }: 
           </div>
           <AnimatePresence initial={false}>
             {form.barcode_expiry_type === 'limited' && (
-              <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} className="overflow-hidden">
+              <motion.div initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }}>
                 <label htmlFor="cf-expires" className="field-label">Kedaluwarsa pada</label>
                 <div className="field">
                   <span className="material-symbols-outlined field-icon">schedule</span>

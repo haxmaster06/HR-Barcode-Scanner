@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useCallback } from 'react';
+import { Dialog, DialogPanel, DialogTitle } from '@headlessui/react';
 import Cropper from 'react-easy-crop';
 import type { Area, Point } from 'react-easy-crop';
 
@@ -89,14 +90,17 @@ export default function ImageCropModal({
   };
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-in fade-in duration-200">
-      <div className="bg-white w-full max-w-lg rounded-3xl overflow-hidden shadow-float-hover animate-in zoom-in-95 duration-300">
+    <Dialog open onClose={onCancel} className="relative z-[100]">
+      <div className="fixed inset-0 bg-black/70 backdrop-blur-sm animate-in fade-in duration-200" aria-hidden />
+      <div className="fixed inset-0 flex items-center justify-center p-4">
+      <DialogPanel className="bg-white w-full max-w-lg rounded-3xl overflow-hidden shadow-float-hover animate-in zoom-in-95 duration-300">
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-outline-variant/10">
-          <h3 className="type-title text-on-surface">{title}</h3>
+          <DialogTitle className="type-title text-on-surface">{title}</DialogTitle>
           <button
             onClick={onCancel}
             className="w-11 h-11 rounded-xl flex items-center justify-center text-on-surface-variant hover:bg-primary/5 hover:text-primary transition-all"
+            aria-label="Tutup"
           >
             <span className="material-symbols-outlined text-xl">close</span>
           </button>
@@ -193,7 +197,8 @@ export default function ImageCropModal({
             )}
           </button>
         </div>
+      </DialogPanel>
       </div>
-    </div>
+    </Dialog>
   );
 }

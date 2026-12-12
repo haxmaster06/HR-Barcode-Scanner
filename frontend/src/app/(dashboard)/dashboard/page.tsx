@@ -202,7 +202,7 @@ export default function BerandaPage() {
               {trend}
             </span>
           </div>
-          <div className="-mx-5 -mb-5 mt-4 h-24 flex-1 md:-mx-6 md:-mb-6 lg:min-h-24">
+          <div className="-mx-5 -mb-5 mt-4 h-24 md:-mx-6 md:-mb-6 lg:h-auto lg:min-h-24 lg:flex-1">
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart data={data?.velocity || []} margin={{ top: 4, right: 0, bottom: 0, left: 0 }}>
                 <defs>

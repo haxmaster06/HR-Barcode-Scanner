@@ -313,7 +313,7 @@ export default function Step2({ formData, updateFormData, campaign, errors = {} 
 
         <AnimatePresence initial={false}>
           {formData.experience_years && formData.experience_years !== 'fresh-graduate' && (
-            <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} className="overflow-hidden">
+            <motion.div initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }}>
               <label className="field-label" htmlFor="current_job_title">Jabatan terakhir / saat ini <span className="font-normal text-outline">(opsional)</span></label>
               <div className="field">
                 <span className="field-icon material-symbols-outlined">badge</span>
@@ -352,7 +352,7 @@ export default function Step2({ formData, updateFormData, campaign, errors = {} 
             </DisclosureButton>
             <AnimatePresence initial={false}>
               {open && (
-                <DisclosurePanel static as={motion.div} initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} className="overflow-hidden">
+                <DisclosurePanel static as={motion.div} initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }}>
                   <ul className="divide-y divide-outline-variant/25 border-t border-outline-variant/30 px-5 sm:px-6">
                     {docs.map((d) => {
                       const file: File | undefined = formData[d.field];

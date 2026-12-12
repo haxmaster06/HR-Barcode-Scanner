@@ -303,7 +303,7 @@ export default function SmartAutocomplete({
                       <button 
                         type="button"
                         onClick={() => setShowCategoryInput(false)}
-                        className="flex-1 py-2 text-[10px] font-bold text-on-surface-variant hover:bg-surface-container rounded-lg"
+                        className="flex-1 min-h-10 type-meta font-bold text-on-surface-variant hover:bg-primary/5 rounded-lg"
                       >
                         Batal
                       </button>

@@ -72,3 +72,54 @@ Restart service satu-satu (`docker compose restart backend`), jangan `down` selu
 - Backend: controller di `backend/app/Http/Controllers/`, route API di `backend/routes/api.php`.
 - Frontend: komponen dashboard di `frontend/src/components/dashboard/`.
 - Ikuti gaya kode file di sekitarnya (naming, komentar, idiom) — jangan bawa gaya baru.
+
+## Standar UI/UX (berlaku untuk Admin Panel & area Kandidat)
+
+Prinsip: UX dulu baru UI, mobile-first, data terbaca tanpa usaha ekstra, tanpa "AI slop".
+
+**Komponen** — pakai yang sudah ada di `frontend/src/components/ui/` (Button, Card, Sheet,
+Select, SegmentedControl, ChipGroup, StatusPill, BulkBar, EmptyState, Skeleton, CountUp,
+`useConfirm`) + Headless UI + Framer Motion (preset di `src/lib/motion.ts`) + toast `sonner`.
+Dilarang: `window.confirm/alert`, SweetAlert, overlay `fixed inset-0` buatan sendiri, toast buatan.
+
+**Tata letak**
+- Tulis gaya dasar untuk layar 360–390px; `md:`/`lg:` hanya menambah. Target sentuh ≥44px (`min-h-11`).
+- Tidak ada **kartu kembar** (grid ≥3 kartu sama ukuran & struktur). KPI = satu hero + strip
+  metrik sebaris; daftar = baris, bukan ubin; pengelompokan = bento berukuran beda.
+- Permukaan putih melayang: `bg-white shadow-float` (hover `shadow-float-hover`). **Tidak ada
+  fill abu-abu** di kartu maupun input (`bg-surface-container*` dilarang untuk itu); input pakai `.field`.
+- Aksi baris selalu terlihat (bukan hover-only). Tabel desktop → baris 2–3 tingkat di HP.
+
+**Tipografi** — selalu pakai utilitas `type-*` (didefinisikan di `globals.css`, ukuran px, tidak
+ikut basis 12px desktop):
+
+| Kelas | HP / desktop | Untuk |
+|---|---|---|
+| `type-kpi` | 48 / 48px, 800 | angka KPI |
+| `type-stat` | 24 / 22px, 800 | angka di strip metrik / funnel |
+| `type-display` | 30 / 28px, 800 | judul halaman (h1), satu per halaman |
+| `type-title` | 19 / 18px, 800 | judul panel, kartu, sheet |
+| `type-heading` | 16 / 15px, 700 | nama item di daftar |
+| `type-body` | 15 / 14px, 400 | isi, nilai, input |
+| `type-meta` | 13 / 13px, 400 | info sekunder (posisi, waktu, keterangan) |
+| `type-overline` | 12 / 11px, 700, KAPITAL | label kolom & judul seksi kecil |
+
+Jangan pakai ukuran acak (`text-[9px]`, `text-xs` untuk data). Angka pakai `tabular-nums`.
+
+**Gaya teks**
+- Tebal 700–800: judul, nama/identitas utama, angka. Semibold 600: label field, nilai label–nilai,
+  tombol. Regular: isi & keterangan. Jangan menebalkan satu paragraf penuh.
+- Miring: hanya keadaan kosong/placeholder ("Tidak dijawab") & kutipan.
+- Garis bawah: hanya tautan & tombol teks ("Reset semua"). Coret: hanya status nonaktif.
+- KAPITAL + tracking: hanya `type-overline`. Bahasa: Indonesia, kalimat biasa (bukan Title Case).
+
+**Kombinasi warna** (semua lolos kontras WCAG AA di atas putih/`surface`)
+- Teks utama `text-on-surface`; sekunder `text-on-surface-variant`; tersier/waktu `text-outline`.
+- `outline-variant` **hanya untuk garis/border**, tidak pernah untuk teks (kontras 1,7:1).
+- `primary` untuk tautan, status aktif & aksi utama; teks putih hanya di atas `primary`/`error`/
+  `inverse-surface`. Warna lain hanya bila bermakna: `success` (diterima/berhasil), `amber-800` di
+  atas `amber-50` (interview/peringatan), `error` (ditolak/hapus). Bukan dekorasi; tanpa gradien pelangi.
+
+**Motion** — Framer Motion, dramatis tapi bertujuan: shared/slide antar list→detail, sheet spring,
+stagger masuk, indikator `layoutId`, count-up. Animasikan hanya `transform`/`opacity`.
+`MotionConfig reducedMotion="user"` sudah global — jangan dimatikan.

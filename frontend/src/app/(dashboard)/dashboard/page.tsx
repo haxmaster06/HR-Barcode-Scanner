@@ -61,7 +61,7 @@ interface TooltipEntry { color?: string; name?: string; value?: number }
 const ChartTooltip = ({ active, payload, label }: { active?: boolean; payload?: TooltipEntry[]; label?: string }) => {
   if (!active || !payload?.length) return null;
   return (
-    <div className="rounded-xl bg-inverse-surface px-4 py-2.5 text-xs text-inverse-on-surface shadow-2xl">
+    <div className="rounded-xl bg-inverse-surface px-4 py-2.5 type-meta text-inverse-on-surface shadow-2xl">
       <p className="mb-1 font-bold">{label}</p>
       {payload.map((entry, i) => (
         <p key={i} className="flex items-center gap-2 font-medium">
@@ -99,8 +99,8 @@ function PanelHead({ title, subtitle, action }: { title: string; subtitle?: stri
   return (
     <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
       <div>
-        <h2 className="font-headline text-lg font-extrabold text-on-surface">{title}</h2>
-        {subtitle && <p className="mt-0.5 text-sm text-on-surface-variant">{subtitle}</p>}
+        <h2 className="type-title text-on-surface">{title}</h2>
+        {subtitle && <p className="mt-0.5 type-body text-on-surface-variant">{subtitle}</p>}
       </div>
       {action}
     </div>
@@ -175,17 +175,17 @@ export default function BerandaPage() {
     <div className="space-y-5 md:space-y-6">
       {/* Header */}
       <header className="hbm-reveal">
-        <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-on-surface-variant">
+        <p className="flex items-center gap-2 type-overline text-on-surface-variant">
           <span className="relative flex h-2 w-2">
             <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-success/60" />
             <span className="relative inline-flex h-2 w-2 rounded-full bg-success" />
           </span>
           Realtime
         </p>
-        <h1 className="mt-1 font-headline text-3xl font-extrabold tracking-tight text-on-surface" suppressHydrationWarning>
+        <h1 className="mt-1 type-display text-on-surface" suppressHydrationWarning>
           {greeting()} 👋
         </h1>
-        <p className="mt-1 text-sm text-on-surface-variant">Ini ringkasan rekrutmen Anda hari ini.</p>
+        <p className="mt-1 type-body text-on-surface-variant">Ini ringkasan rekrutmen Anda hari ini.</p>
       </header>
 
       {/* Bento: hero KPI (lebar) + pipeline (sempit) — ukuran & isi berbeda, bukan kartu kembar */}
@@ -193,12 +193,12 @@ export default function BerandaPage() {
         <Panel className="relative flex flex-col overflow-hidden lg:col-span-3">
           <div className="flex items-start justify-between gap-3">
             <div>
-              <p className="text-sm font-semibold text-on-surface-variant">Total pelamar</p>
-              <p className="mt-1 font-headline text-6xl font-extrabold leading-none tracking-tight text-on-surface">
+              <p className="type-body font-semibold text-on-surface-variant">Total pelamar</p>
+              <p className="mt-1 type-kpi text-on-surface">
                 <CountUp value={stats?.total_applicants.value || 0} />
               </p>
             </div>
-            <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${trendTone(trend)}`} title="Dibanding periode sebelumnya">
+            <span className={`rounded-full px-2.5 py-1 type-meta font-bold ${trendTone(trend)}`} title="Dibanding periode sebelumnya">
               {trend}
             </span>
           </div>
@@ -216,7 +216,7 @@ export default function BerandaPage() {
               </AreaChart>
             </ResponsiveContainer>
           </div>
-          <p className="pointer-events-none absolute bottom-3 right-5 text-[11px] font-semibold text-outline md:right-6">30 hari terakhir</p>
+          <p className="pointer-events-none absolute bottom-3 right-5 type-meta font-semibold text-outline md:right-6">30 hari terakhir</p>
         </Panel>
 
         <Panel className="lg:col-span-2" delay={0.08}>
@@ -241,9 +241,9 @@ export default function BerandaPage() {
             {pipeline.map((p) => (
               <li key={p.key} className="flex items-center gap-3 py-2.5">
                 <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: p.color }} />
-                <span className="flex-1 text-sm text-on-surface-variant">{p.label}</span>
-                <span className="font-headline text-base font-extrabold tabular-nums text-on-surface">{p.value.toLocaleString('id-ID')}</span>
-                <span className="w-10 text-right text-xs tabular-nums text-outline">{pipelineTotal ? Math.round((p.value / pipelineTotal) * 100) : 0}%</span>
+                <span className="flex-1 type-body text-on-surface-variant">{p.label}</span>
+                <span className="font-headline type-heading font-extrabold tabular-nums text-on-surface">{p.value.toLocaleString('id-ID')}</span>
+                <span className="w-10 text-right type-meta tabular-nums text-outline">{pipelineTotal ? Math.round((p.value / pipelineTotal) * 100) : 0}%</span>
               </li>
             ))}
           </ul>
@@ -260,8 +260,8 @@ export default function BerandaPage() {
         {metrics.map((m) => {
           const body = (
             <>
-              <dt className="text-xs font-semibold text-on-surface-variant">{m.label}</dt>
-              <dd className="mt-1 font-headline text-2xl font-extrabold text-on-surface">
+              <dt className="type-meta font-semibold text-on-surface-variant">{m.label}</dt>
+              <dd className="mt-1 type-display text-on-surface">
                 <CountUp value={m.value} suffix={m.suffix} />
               </dd>
             </>
@@ -287,7 +287,7 @@ export default function BerandaPage() {
               value={chartMode}
               onChange={setChartMode}
               options={[{ value: 'monthly', label: '6 bulan' }, { value: 'daily', label: '30 hari' }]}
-              className="w-44 shrink-0"
+              className="w-full shrink-0 sm:w-auto"
             />
           }
         />
@@ -328,17 +328,17 @@ export default function BerandaPage() {
           <PanelHead
             title="Pelamar terbaru"
             subtitle="Baru saja mendaftar"
-            action={<Link href="/dashboard/applicants" className="flex min-h-11 shrink-0 items-center gap-1 text-sm font-bold text-primary hover:text-primary-dim">Semua <span className="material-symbols-outlined text-[18px]">arrow_forward</span></Link>}
+            action={<Link href="/dashboard/applicants" className="flex min-h-11 shrink-0 items-center gap-1 type-body font-bold text-primary hover:text-primary-dim">Semua <span className="material-symbols-outlined text-[18px]">arrow_forward</span></Link>}
           />
           {(data?.recent_applicants || []).length > 0 ? (
             <ul className="-mx-2 divide-y divide-outline-variant/20">
               {data!.recent_applicants.map((t, i) => (
                 <motion.li key={t.id} initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.3 + i * 0.05 }}>
                   <Link href={`/dashboard/applicants?focus=${t.id}`} className="group flex items-center gap-3 rounded-xl px-2 py-3 transition-colors hover:bg-primary/[0.03]">
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-sm font-extrabold text-primary">{t.initials}</span>
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 type-body font-extrabold text-primary">{t.initials}</span>
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[15px] font-bold text-on-surface group-hover:text-primary md:text-base">{t.name}</span>
-                      <span className="block truncate text-[13px] text-on-surface-variant md:text-sm">{t.role} · {t.time_ago}</span>
+                      <span className="block truncate type-heading font-bold text-on-surface group-hover:text-primary ">{t.name}</span>
+                      <span className="block truncate type-meta text-on-surface-variant ">{t.role} · {t.time_ago}</span>
                     </span>
                     <StatusPill status={t.status} />
                   </Link>
@@ -353,7 +353,7 @@ export default function BerandaPage() {
         <Panel className="lg:col-span-2" delay={0.32}>
           <PanelHead
             title="Kampanye aktif"
-            action={<Link href="/dashboard/campaigns" className="flex min-h-11 shrink-0 items-center gap-1 text-sm font-bold text-primary hover:text-primary-dim">Kelola <span className="material-symbols-outlined text-[18px]">arrow_forward</span></Link>}
+            action={<Link href="/dashboard/campaigns" className="flex min-h-11 shrink-0 items-center gap-1 type-body font-bold text-primary hover:text-primary-dim">Kelola <span className="material-symbols-outlined text-[18px]">arrow_forward</span></Link>}
           />
           {(data?.priority_placements || []).length > 0 ? (
             <ul className="-mx-2 divide-y divide-outline-variant/20">
@@ -363,15 +363,15 @@ export default function BerandaPage() {
                   <li key={job.id}>
                     <Link href={`/dashboard/applicants?campaign=${encodeURIComponent(job.title)}`} className="group flex items-center gap-3 rounded-xl px-2 py-3 transition-colors hover:bg-primary/[0.03]">
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-[15px] font-bold text-on-surface group-hover:text-primary md:text-base">{job.title}</span>
-                        <span className="mt-0.5 flex items-center gap-2 truncate text-[13px] text-on-surface-variant md:text-sm">
+                        <span className="block truncate type-heading font-bold text-on-surface group-hover:text-primary ">{job.title}</span>
+                        <span className="mt-0.5 flex items-center gap-2 truncate type-meta text-on-surface-variant ">
                           {[job.department, job.location].filter(Boolean).join(' · ') || '-'}
-                          {prio && <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ring-1 ring-inset ${prio.className}`}>{prio.label}</span>}
+                          {prio && <span className={`rounded-full px-2 py-0.5 type-meta font-bold ring-1 ring-inset ${prio.className}`}>{prio.label}</span>}
                         </span>
                       </span>
                       <span className="text-right">
-                        <span className="block font-headline text-xl font-extrabold tabular-nums text-on-surface">{job.applicants_count}</span>
-                        <span className="block text-[11px] text-outline">pelamar</span>
+                        <span className="block type-stat text-on-surface">{job.applicants_count}</span>
+                        <span className="block type-meta text-outline">pelamar</span>
                       </span>
                     </Link>
                   </li>
@@ -382,7 +382,7 @@ export default function BerandaPage() {
             <EmptyState
               icon="qr_code_scanner"
               title="Belum ada kampanye aktif"
-              action={<Link href="/dashboard/campaigns?create=true" className="text-sm font-bold text-primary hover:underline">Buat kampanye</Link>}
+              action={<Link href="/dashboard/campaigns?create=true" className="type-body font-bold text-primary hover:underline">Buat kampanye</Link>}
             />
           )}
         </Panel>
@@ -406,19 +406,19 @@ export default function BerandaPage() {
                 />
               ))}
             </div>
-            <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
+            <div className="flex flex-wrap gap-x-6 gap-y-2 type-body">
               {deviceData.map((item) => (
                 <div key={item.name} className="flex items-center gap-2">
                   <span className="h-3 w-3 rounded" style={{ backgroundColor: DEVICE_COLORS[item.name] || '#94a3b8' }} />
                   <span className="text-on-surface-variant">{DEVICE_LABELS[item.name] ?? item.name}</span>
                   <span className="font-bold tabular-nums text-on-surface">{item.value}</span>
-                  <span className="text-xs text-outline">({Math.round((item.value / totalDevices) * 100)}%)</span>
+                  <span className="type-meta text-outline">({Math.round((item.value / totalDevices) * 100)}%)</span>
                 </div>
               ))}
             </div>
           </>
         ) : (
-          <p className="py-4 text-center text-sm text-on-surface-variant">Belum ada data perangkat.</p>
+          <p className="py-4 text-center type-body text-on-surface-variant">Belum ada data perangkat.</p>
         )}
       </Panel>
     </div>

@@ -3,12 +3,11 @@
 import { useState, useEffect } from 'react';
 import { format } from 'date-fns';
 import { id } from 'date-fns/locale';
-import { AnimatePresence, motion } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { toast } from 'sonner';
 import SessionTimeline from '@/components/dashboard/SessionTimeline';
 import echo from '@/lib/echo';
-import { springSoft } from '@/lib/motion';
-import Button from '@/components/ui/Button';
+import BulkBar from '@/components/ui/BulkBar';
 import Select from '@/components/ui/Select';
 import SegmentedControl from '@/components/ui/SegmentedControl';
 import CountUp from '@/components/ui/CountUp';
@@ -52,7 +51,7 @@ const headers = () => ({ Authorization: `Bearer ${localStorage.getItem('token')}
 function EventPill({ type }: { type: string }) {
   const e = EVENTS[type] ?? { label: type.replace(/_/g, ' '), className: 'bg-white text-on-surface-variant ring-outline-variant/50', icon: 'bolt' };
   return (
-    <span className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-bold ring-1 ring-inset ${e.className}`}>
+    <span className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1 type-meta font-bold ring-1 ring-inset ${e.className}`}>
       <span className="material-symbols-outlined text-[14px]">{e.icon}</span>
       {e.label}
     </span>
@@ -205,8 +204,8 @@ export default function AuditLogsPage() {
     <div className="space-y-5 md:space-y-6">
       <header className="flex flex-wrap items-end justify-between gap-4 hbm-reveal">
         <div>
-          <h1 className="font-headline text-3xl font-extrabold tracking-tight text-on-surface">Audit Log</h1>
-          <p className="mt-1 text-sm text-on-surface-variant">Jejak kandidat dari scan QR sampai lamaran terkirim — realtime.</p>
+          <h1 className="type-display text-on-surface">Audit Log</h1>
+          <p className="mt-1 type-body text-on-surface-variant">Jejak kandidat dari scan QR sampai lamaran terkirim — realtime.</p>
         </div>
         <SegmentedControl
           ariaLabel="Rentang waktu"
@@ -231,13 +230,13 @@ export default function AuditLogsPage() {
             return (
               <li key={f.label}>
                 <div className="mb-1.5 flex items-baseline justify-between gap-3">
-                  <span className="flex items-center gap-2 text-sm font-semibold text-on-surface">
+                  <span className="flex items-center gap-2 type-body font-semibold text-on-surface">
                     <span className="material-symbols-outlined text-[18px] text-primary">{f.icon}</span>
                     {f.label}
                   </span>
                   <span className="flex items-baseline gap-2">
-                    {drop !== null && drop > 0 && <span className="text-xs font-semibold text-error">−{drop}%</span>}
-                    <span className="font-headline text-xl font-extrabold tabular-nums text-on-surface"><CountUp value={f.value} /></span>
+                    {drop !== null && drop > 0 && <span className="type-meta font-semibold text-error">−{drop}%</span>}
+                    <span className="type-stat text-on-surface"><CountUp value={f.value} /></span>
                   </span>
                 </div>
                 <div className="h-3 overflow-hidden rounded-full bg-primary/8">
@@ -254,23 +253,23 @@ export default function AuditLogsPage() {
           })}
         </ol>
         <div className="flex flex-col justify-center rounded-2xl bg-primary px-5 py-5 text-on-primary shadow-lg shadow-primary/25">
-          <p className="text-sm font-semibold opacity-85">Tingkat konversi</p>
-          <p className="mt-1 font-headline text-5xl font-extrabold leading-none"><CountUp value={stats.conversion_rate} suffix="%" /></p>
-          <p className="mt-2 text-xs opacity-80">pengunjung yang akhirnya mengirim lamaran</p>
+          <p className="type-body font-semibold opacity-85">Tingkat konversi</p>
+          <p className="mt-1 type-kpi"><CountUp value={stats.conversion_rate} suffix="%" /></p>
+          <p className="mt-2 type-meta opacity-80">pengunjung yang akhirnya mengirim lamaran</p>
         </div>
       </motion.section>
 
       {/* Heatmap trafik */}
       {heat && (
         <section className="rounded-2xl bg-white p-5 shadow-float md:p-6">
-          <h2 className="font-headline text-lg font-extrabold text-on-surface">Jam ramai</h2>
-          <p className="mb-4 text-sm text-on-surface-variant">Semakin pekat, semakin banyak aktivitas kandidat pada jam itu.</p>
+          <h2 className="type-title text-on-surface">Jam ramai</h2>
+          <p className="mb-4 type-body text-on-surface-variant">Semakin pekat, semakin banyak aktivitas kandidat pada jam itu.</p>
           <div className="-mx-5 overflow-x-auto px-5 md:-mx-6 md:px-6">
             <div className="flex min-w-max gap-2">
               <div className="flex flex-col gap-1 pr-2">
                 <div className="h-6" />
                 {Array.from({ length: 24 }, (_, h) => (
-                  <div key={h} className="flex h-6 w-11 items-center justify-end text-[11px] font-semibold tabular-nums text-outline">
+                  <div key={h} className="flex h-6 w-11 items-center justify-end type-meta font-semibold tabular-nums text-outline">
                     {h.toString().padStart(2, '0')}:00
                   </div>
                 ))}
@@ -278,7 +277,7 @@ export default function AuditLogsPage() {
               <div className="flex flex-1 gap-1">
                 {heat.dates.map((date) => (
                   <div key={date} className="flex min-w-10 max-w-16 flex-1 flex-col gap-1">
-                    <div className="flex h-6 items-center justify-center whitespace-nowrap px-1 text-[11px] font-semibold text-on-surface-variant">
+                    <div className="flex h-6 items-center justify-center whitespace-nowrap px-1 type-meta font-semibold text-on-surface-variant">
                       {format(new Date(date), 'dd MMM', { locale: id })}
                     </div>
                     {Array.from({ length: 24 }, (_, h) => {
@@ -289,7 +288,7 @@ export default function AuditLogsPage() {
                           className="group relative h-6 w-full cursor-help rounded-[5px] bg-primary transition-transform hover:scale-110 hover:ring-2 hover:ring-primary/40"
                           style={{ opacity: count === 0 ? 0.05 : Math.max(0.18, count / heat.maxCount) }}
                         >
-                          <span className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-1 -translate-x-1/2 whitespace-nowrap rounded-lg bg-inverse-surface px-2 py-1 text-[11px] text-inverse-on-surface opacity-0 transition-opacity group-hover:opacity-100">
+                          <span className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-1 -translate-x-1/2 whitespace-nowrap rounded-lg bg-inverse-surface px-2 py-1 type-meta text-inverse-on-surface opacity-0 transition-opacity group-hover:opacity-100">
                             {count} aktivitas · {h.toString().padStart(2, '0')}:00
                           </span>
                         </div>
@@ -321,7 +320,7 @@ export default function AuditLogsPage() {
         </div>
 
         {/* Header kolom (desktop) */}
-        <div className="hidden grid-cols-[3rem_9rem_minmax(0,1fr)_10rem_11rem_6.5rem] items-center gap-3 border-b border-outline-variant/30 px-2 py-2.5 text-[11px] font-bold uppercase tracking-wider text-on-surface-variant md:grid">
+        <div className="hidden grid-cols-[3rem_9rem_minmax(0,1fr)_10rem_11rem_6.5rem] items-center gap-3 border-b border-outline-variant/30 px-2 py-2.5 type-overline text-on-surface-variant md:grid">
           <label className="flex h-11 w-11 cursor-pointer items-center justify-center">
             <input type="checkbox" className="h-4 w-4 rounded accent-primary" checked={allChecked} onChange={() => setSelectedIds(allChecked ? [] : logs.map((l) => l.id))} aria-label="Pilih semua" />
           </label>
@@ -358,15 +357,15 @@ export default function AuditLogsPage() {
                   {/* HP: blok ringkas; desktop: kolom */}
                   <div className="min-w-0 flex-1 md:contents">
                     <div className="hidden md:block">
-                      <p className="text-sm font-bold text-on-surface">{format(d, 'dd MMM yyyy', { locale: id })}</p>
-                      <p className="text-xs tabular-nums text-on-surface-variant">{format(d, 'HH:mm:ss')}</p>
+                      <p className="type-body font-bold text-on-surface">{format(d, 'dd MMM yyyy', { locale: id })}</p>
+                      <p className="type-meta tabular-nums text-on-surface-variant">{format(d, 'HH:mm:ss')}</p>
                     </div>
-                    <p className="truncate text-[15px] font-semibold text-on-surface md:text-sm">{log.campaign?.title || '—'}</p>
+                    <p className="truncate type-heading font-semibold text-on-surface ">{log.campaign?.title || '—'}</p>
                     <div className="mt-1 flex flex-wrap items-center gap-2 md:mt-0">
                       <EventPill type={log.event_type} />
-                      <span className="text-xs text-outline md:hidden">{format(d, 'dd MMM, HH:mm', { locale: id })}</span>
+                      <span className="type-meta text-outline md:hidden">{format(d, 'dd MMM, HH:mm', { locale: id })}</span>
                     </div>
-                    <p className="mt-1 flex items-center gap-1 truncate text-xs text-on-surface-variant md:mt-0">
+                    <p className="mt-1 flex items-center gap-1 truncate type-meta text-on-surface-variant md:mt-0">
                       <span className="material-symbols-outlined text-[16px]">{log.device_type === 'mobile' ? 'smartphone' : 'computer'}</span>
                       <span className="capitalize">{log.device_type || '-'}</span>
                       <span className="truncate font-mono text-outline">· {log.ip_address}</span>
@@ -399,14 +398,14 @@ export default function AuditLogsPage() {
 
         {!loading && totalItems > 0 && (
           <div className="flex items-center justify-between gap-3 border-t border-outline-variant/30 px-4 py-3">
-            <p className="text-xs text-on-surface-variant">
+            <p className="type-meta text-on-surface-variant">
               <span className="font-bold tabular-nums text-on-surface">{(page - 1) * 15 + 1}–{Math.min(page * 15, totalItems)}</span> dari <span className="font-bold tabular-nums text-on-surface">{totalItems}</span>
             </p>
             <div className="flex items-center gap-1">
               <button onClick={() => setPage(page - 1)} disabled={page === 1} className="flex h-11 w-11 items-center justify-center rounded-xl text-on-surface-variant hover:bg-primary/5 hover:text-primary disabled:opacity-30" aria-label="Halaman sebelumnya">
                 <span className="material-symbols-outlined">chevron_left</span>
               </button>
-              <span className="px-2 text-sm font-semibold tabular-nums">{page} / {totalPages}</span>
+              <span className="px-2 type-body font-semibold tabular-nums">{page} / {totalPages}</span>
               <button onClick={() => setPage(page + 1)} disabled={page === totalPages} className="flex h-11 w-11 items-center justify-center rounded-xl text-on-surface-variant hover:bg-primary/5 hover:text-primary disabled:opacity-30" aria-label="Halaman berikutnya">
                 <span className="material-symbols-outlined">chevron_right</span>
               </button>
@@ -415,22 +414,7 @@ export default function AuditLogsPage() {
         )}
       </section>
 
-      {/* Aksi massal melayang */}
-      <AnimatePresence>
-        {selectedIds.length > 0 && (
-          <motion.div
-            className="fixed inset-x-3 bottom-[calc(max(0.75rem,env(safe-area-inset-bottom))+5.5rem)] z-40 flex items-center gap-3 rounded-2xl bg-inverse-surface px-4 py-3 text-inverse-on-surface shadow-float-hover md:inset-x-auto md:bottom-6 md:right-8 md:min-w-[24rem]"
-            initial={{ y: 80, opacity: 0 }}
-            animate={{ y: 0, opacity: 1 }}
-            exit={{ y: 80, opacity: 0 }}
-            transition={springSoft}
-          >
-            <span className="text-sm font-bold tabular-nums">{selectedIds.length} dipilih</span>
-            <button onClick={() => setSelectedIds([])} className="min-h-9 px-2 text-sm font-semibold text-inverse-on-surface/70 underline underline-offset-2">Batal</button>
-            <Button variant="danger" size="sm" icon="delete_sweep" onClick={handleBulkDelete} className="ml-auto">Hapus</Button>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      <BulkBar count={selectedIds.length} onClear={() => setSelectedIds([])} onDelete={handleBulkDelete} />
 
       <SessionTimeline isOpen={!!selectedSessionId} sessionId={selectedSessionId} onClose={() => setSelectedSessionId('')} />
     </div>

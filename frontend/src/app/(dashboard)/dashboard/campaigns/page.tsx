@@ -11,6 +11,7 @@ import clsx from 'clsx';
 import QuestionBuilder from '@/components/dashboard/QuestionBuilder';
 import CampaignFormSheet from '@/components/dashboard/CampaignFormSheet';
 import Button from '@/components/ui/Button';
+import BulkBar from '@/components/ui/BulkBar';
 import Sheet from '@/components/ui/Sheet';
 import SegmentedControl from '@/components/ui/SegmentedControl';
 import EmptyState from '@/components/ui/EmptyState';
@@ -121,8 +122,8 @@ function CampaignDetail({ c, onToggleScoring, onBuilder, onEdit, onDelete }: {
             imageSettings={{ src: '/logo-hbm-bulat.png', height: 50, width: 50, excavate: false }}
           />
         </motion.div>
-        <h2 className="mt-4 font-headline text-xl font-extrabold text-on-surface">{c.title}</h2>
-        <p className="text-sm text-on-surface-variant">{[c.department, c.location].filter(Boolean).join(' · ')}</p>
+        <h2 className="mt-4 type-title text-on-surface">{c.title}</h2>
+        <p className="type-body text-on-surface-variant">{[c.department, c.location].filter(Boolean).join(' · ')}</p>
         <div className="mt-4 grid grid-cols-2 gap-2">
           <Button icon="download" onClick={downloadQr}>Unduh QR</Button>
           <Button
@@ -133,21 +134,21 @@ function CampaignDetail({ c, onToggleScoring, onBuilder, onEdit, onDelete }: {
             Salin tautan
           </Button>
         </div>
-        <p className="mt-2 truncate text-xs text-outline" title={applyUrl(c.token)}>{applyUrl(c.token).replace(/^https?:\/\//, '')}</p>
+        <p className="mt-2 truncate type-meta text-outline" title={applyUrl(c.token)}>{applyUrl(c.token).replace(/^https?:\/\//, '')}</p>
       </div>
 
       <dl className="divide-y divide-outline-variant/20 border-t border-outline-variant/30 px-5">
         {facts.map((f) => (
           <div key={f.label} className="flex items-center justify-between gap-3 py-2.5">
-            <dt className="text-sm text-on-surface-variant">{f.label}</dt>
-            <dd className={clsx('flex items-center gap-1.5 text-right text-sm font-semibold', 'warn' in f && f.warn ? 'text-error' : 'text-on-surface')}>
+            <dt className="type-body text-on-surface-variant">{f.label}</dt>
+            <dd className={clsx('flex items-center gap-1.5 text-right type-body font-semibold', 'warn' in f && f.warn ? 'text-error' : 'text-on-surface')}>
               {'dot' in f && f.dot && <span className={`h-2 w-2 rounded-full ${f.dot}`} />}
               {'href' in f && f.href ? <Link href={f.href} className="text-primary hover:underline">{f.value} →</Link> : f.value}
             </dd>
           </div>
         ))}
         <div className="flex items-center justify-between gap-3 py-2.5">
-          <dt className="text-sm text-on-surface-variant">Penilaian otomatis</dt>
+          <dt className="type-body text-on-surface-variant">Penilaian otomatis</dt>
           <dd>
             <Switch
               checked={c.is_scoring_enabled !== false}
@@ -333,10 +334,10 @@ function CampaignList() {
     <div className="space-y-5">
       <header className="flex flex-wrap items-end justify-between gap-4 hbm-reveal">
         <div>
-          <h1 className="font-headline text-3xl font-extrabold tracking-tight text-on-surface">Kampanye</h1>
-          <p className="mt-1 text-sm text-on-surface-variant">
+          <h1 className="type-display text-on-surface">Kampanye</h1>
+          <p className="mt-1 type-body text-on-surface-variant">
             <span className="font-bold tabular-nums text-on-surface">{activeCount}</span> aktif dari {campaigns.length} kampanye
-            <span className="mx-2 text-outline-variant">•</span>
+            <span className="mx-2 text-outline">•</span>
             <span className="font-bold tabular-nums text-on-surface">{totalApplicants.toLocaleString('id-ID')}</span> pelamar
           </p>
         </div>
@@ -371,10 +372,10 @@ function CampaignList() {
               <label className="flex h-11 w-11 cursor-pointer items-center justify-center">
                 <input type="checkbox" checked={allChecked} onChange={() => setSelectedIds(allChecked ? [] : filteredCampaigns.map((c) => c.id))} className="h-4 w-4 rounded accent-primary" aria-label="Pilih semua" />
               </label>
-              <span className="text-[11px] font-bold uppercase tracking-wider text-on-surface-variant">Kampanye</span>
-              <span className="hidden text-[11px] font-bold uppercase tracking-wider text-on-surface-variant md:block">Dirilis</span>
-              <span className="ml-auto text-[11px] font-bold uppercase tracking-wider text-on-surface-variant md:ml-0 md:text-right">Pelamar</span>
-              <span className="hidden text-right text-[11px] font-bold uppercase tracking-wider text-on-surface-variant md:block">Prioritas</span>
+              <span className="type-overline text-on-surface-variant">Kampanye</span>
+              <span className="hidden type-overline text-on-surface-variant md:block">Dirilis</span>
+              <span className="ml-auto type-overline text-on-surface-variant md:ml-0 md:text-right">Pelamar</span>
+              <span className="hidden text-right type-overline text-on-surface-variant md:block">Prioritas</span>
             </div>
 
             {paginated.length === 0 ? (
@@ -416,17 +417,17 @@ function CampaignList() {
                           />
                         </label>
                         <div className="min-w-0 flex-1">
-                          <p className={clsx('truncate text-[15px] md:text-sm', selected ? 'font-extrabold text-primary' : 'font-bold text-on-surface')}>{camp.title}</p>
-                          <p className="truncate text-[13px] text-on-surface-variant md:text-sm">{[camp.department, camp.location].filter(Boolean).join(' · ')}</p>
+                          <p className={clsx('truncate type-heading ', selected ? 'font-extrabold text-primary' : 'font-bold text-on-surface')}>{camp.title}</p>
+                          <p className="truncate type-meta text-on-surface-variant ">{[camp.department, camp.location].filter(Boolean).join(' · ')}</p>
                           <p className="mt-1 flex flex-wrap items-center gap-2 md:hidden">
-                            <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ring-1 ring-inset ${prio.className}`}>{prio.label}</span>
-                            {st && <span className="flex items-center gap-1 text-xs text-on-surface-variant"><span className={`h-1.5 w-1.5 rounded-full ${st.dot}`} />{st.label}</span>}
+                            <span className={`rounded-full px-2 py-0.5 type-meta font-bold ring-1 ring-inset ${prio.className}`}>{prio.label}</span>
+                            {st && <span className="flex items-center gap-1 type-meta text-on-surface-variant"><span className={`h-1.5 w-1.5 rounded-full ${st.dot}`} />{st.label}</span>}
                           </p>
                         </div>
-                        <p className="hidden text-sm text-on-surface-variant md:block">{fmtDate(camp.launched_at)}</p>
-                        <p className="text-right font-headline text-lg font-extrabold tabular-nums text-on-surface md:text-base">{camp.applicants_count || 0}</p>
+                        <p className="hidden type-body text-on-surface-variant md:block">{fmtDate(camp.launched_at)}</p>
+                        <p className="text-right type-stat text-on-surface">{camp.applicants_count || 0}</p>
                         <p className="hidden justify-end md:flex">
-                          <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ring-1 ring-inset ${prio.className}`}>{prio.label}</span>
+                          <span className={`rounded-full px-2.5 py-0.5 type-meta font-bold ring-1 ring-inset ${prio.className}`}>{prio.label}</span>
                         </p>
                       </motion.li>
                     );
@@ -437,7 +438,7 @@ function CampaignList() {
 
             {totalPages > 1 && (
               <div className="flex items-center justify-between border-t border-outline-variant/30 px-4 py-3">
-                <p className="text-xs text-on-surface-variant">Halaman <span className="font-bold text-on-surface">{page}</span> dari {totalPages}</p>
+                <p className="type-meta text-on-surface-variant">Halaman <span className="font-bold text-on-surface">{page}</span> dari {totalPages}</p>
                 <div className="flex gap-1">
                   <button onClick={() => setCurrentPage(page - 1)} disabled={page === 1} className="flex h-11 w-11 items-center justify-center rounded-xl text-on-surface-variant hover:bg-primary/5 hover:text-primary disabled:opacity-30" aria-label="Halaman sebelumnya">
                     <span className="material-symbols-outlined">chevron_left</span>
@@ -472,7 +473,7 @@ function CampaignList() {
         {mobileDetailOpen && detail && (
           <motion.div className="fixed inset-0 z-50 overflow-y-auto bg-surface lg:hidden" initial={{ x: '100%' }} animate={{ x: 0 }} exit={{ x: '100%' }} transition={springSoft}>
             <div className="sticky top-0 z-10 bg-surface/90 px-2 py-2 backdrop-blur">
-              <button onClick={() => setMobileDetailOpen(false)} className="flex min-h-11 items-center gap-1 rounded-xl px-3 text-sm font-bold text-on-surface-variant">
+              <button onClick={() => setMobileDetailOpen(false)} className="flex min-h-11 items-center gap-1 rounded-xl px-3 type-body font-bold text-on-surface-variant">
                 <span className="material-symbols-outlined">arrow_back</span>
                 Daftar kampanye
               </button>
@@ -482,22 +483,7 @@ function CampaignList() {
         )}
       </AnimatePresence>
 
-      {/* Aksi massal melayang */}
-      <AnimatePresence>
-        {selectedIds.length > 0 && (
-          <motion.div
-            className="fixed inset-x-3 bottom-[calc(max(0.75rem,env(safe-area-inset-bottom))+5.5rem)] z-40 flex items-center gap-3 rounded-2xl bg-inverse-surface px-4 py-3 text-inverse-on-surface shadow-float-hover md:inset-x-auto md:bottom-6 md:right-8 md:min-w-[24rem]"
-            initial={{ y: 80, opacity: 0 }}
-            animate={{ y: 0, opacity: 1 }}
-            exit={{ y: 80, opacity: 0 }}
-            transition={springSoft}
-          >
-            <span className="text-sm font-bold tabular-nums">{selectedIds.length} dipilih</span>
-            <button onClick={() => setSelectedIds([])} className="min-h-9 px-2 text-sm font-semibold text-inverse-on-surface/70 underline underline-offset-2">Batal</button>
-            <Button variant="danger" size="sm" icon="delete_sweep" loading={isDeletingBulk} onClick={handleBulkDelete} className="ml-auto">Hapus</Button>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      <BulkBar count={selectedIds.length} onClear={() => setSelectedIds([])} onDelete={handleBulkDelete} loading={isDeletingBulk} />
 
       {/* Kuesioner */}
       <Sheet
@@ -535,7 +521,7 @@ function CampaignList() {
 
 export default function KampanyePage() {
   return (
-    <Suspense fallback={<div className="p-8 text-center text-sm text-on-surface-variant">Memuat kampanye…</div>}>
+    <Suspense fallback={<div className="p-8 text-center type-body text-on-surface-variant">Memuat kampanye…</div>}>
       <CampaignList />
     </Suspense>
   );

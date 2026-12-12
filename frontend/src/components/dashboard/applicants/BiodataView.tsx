@@ -21,7 +21,7 @@ interface Props {
 
 function Heading({ icon, children }: { icon: string; children: React.ReactNode }) {
   return (
-    <h2 className="mb-4 flex items-center gap-2 border-b border-outline-variant/40 pb-2 text-[11px] font-bold uppercase tracking-wider text-on-surface-variant">
+    <h2 className="mb-4 flex items-center gap-2 border-b border-outline-variant/40 pb-2 type-overline text-on-surface-variant">
       <span className="material-symbols-outlined text-[16px] text-primary">{icon}</span>
       {children}
     </h2>
@@ -59,7 +59,7 @@ export default function BiodataView({ applicant: a, ktpUrl, scoringUpdating, onT
         {!a ? (
           <div className="flex min-h-[50vh] flex-col items-center justify-center gap-3">
             <span className="material-symbols-outlined animate-spin text-4xl text-primary">progress_activity</span>
-            <p className="text-sm font-semibold text-on-surface">Memuat profil kandidat…</p>
+            <p className="type-body font-semibold text-on-surface">Memuat profil kandidat…</p>
           </div>
         ) : (
           <article className="rounded-3xl bg-white p-5 shadow-float md:p-10 print:rounded-none print:p-0 print:shadow-none">
@@ -76,9 +76,9 @@ export default function BiodataView({ applicant: a, ktpUrl, scoringUpdating, onT
                   <ApplicantAvatar applicant={a} size="lg" className="sm:h-24 sm:w-24" />
                 </button>
                 <div className="min-w-0">
-                  <h1 className="font-headline text-2xl font-extrabold leading-tight text-on-surface">{a.name}</h1>
-                  <p className="mt-1 text-sm font-bold text-primary">{a.campaign?.title || 'Pelamar umum'}</p>
-                  <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm text-on-surface-variant">
+                  <h1 className="type-display text-on-surface">{a.name}</h1>
+                  <p className="mt-1 type-body font-bold text-primary">{a.campaign?.title || 'Pelamar umum'}</p>
+                  <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 type-body text-on-surface-variant">
                     <span className="flex items-center gap-1"><span className="material-symbols-outlined text-[16px]">mail</span>{a.email || '-'}</span>
                     <span className="flex items-center gap-1"><span className="material-symbols-outlined text-[16px]">call</span>{a.phone || '-'}</span>
                   </div>
@@ -88,15 +88,15 @@ export default function BiodataView({ applicant: a, ktpUrl, scoringUpdating, onT
               <div className="flex items-center gap-4 sm:flex-col sm:items-end">
                 {a.is_scoring_enabled !== false ? (
                   <div className="text-left sm:text-right">
-                    <p className="text-[11px] font-bold uppercase tracking-wider text-on-surface-variant">Skor total</p>
-                    <p className={clsx('font-headline text-5xl font-extrabold leading-none tabular-nums', scoreTone(a.score).text)}>
+                    <p className="type-overline text-on-surface-variant">Skor total</p>
+                    <p className={clsx('type-kpi', scoreTone(a.score).text)}>
                       {a.score}<span className="text-lg text-outline">/100</span>
                     </p>
                   </div>
                 ) : (
-                  <p className="rounded-xl border border-dashed border-outline-variant/60 px-3 py-2 text-xs font-semibold text-on-surface-variant print:hidden">Penilaian nonaktif</p>
+                  <p className="rounded-xl border border-dashed border-outline-variant/60 px-3 py-2 type-meta font-semibold text-on-surface-variant print:hidden">Penilaian nonaktif</p>
                 )}
-                <label className="flex items-center gap-2 text-xs font-semibold text-on-surface-variant print:hidden">
+                <label className="flex items-center gap-2 type-meta font-semibold text-on-surface-variant print:hidden">
                   Penilaian
                   <Switch
                     checked={a.is_scoring_enabled !== false}
@@ -127,14 +127,14 @@ export default function BiodataView({ applicant: a, ktpUrl, scoringUpdating, onT
                       ...(a.github_url ? [{ l: 'GitHub', v: a.github_url, link: true }] : []),
                     ].map((row) => (
                       <div key={row.l} className="break-inside-avoid">
-                        <dt className="text-xs text-on-surface-variant">{row.l}</dt>
-                        <dd className="mt-0.5 break-words text-sm font-semibold text-on-surface">
+                        <dt className="type-meta text-on-surface-variant">{row.l}</dt>
+                        <dd className="mt-0.5 break-words type-body font-semibold text-on-surface">
                           {'link' in row ? <a href={row.v} target="_blank" rel="noreferrer" className="text-primary hover:underline">{row.v}</a> : row.v}
                         </dd>
                       </div>
                     ))}
                     <div>
-                      <dt className="text-xs text-on-surface-variant">Status</dt>
+                      <dt className="type-meta text-on-surface-variant">Status</dt>
                       <dd className="mt-1"><StatusPill status={a.status} /></dd>
                     </div>
                   </dl>
@@ -146,7 +146,7 @@ export default function BiodataView({ applicant: a, ktpUrl, scoringUpdating, onT
                     <div className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
                       {scoreBreakdown(a).map((s) => (
                         <div key={s.label} className="break-inside-avoid">
-                          <div className="mb-1 flex justify-between text-sm">
+                          <div className="mb-1 flex justify-between type-body">
                             <span className="text-on-surface-variant">{s.label}</span>
                             <span className="font-bold tabular-nums">{s.val}</span>
                           </div>
@@ -173,7 +173,7 @@ export default function BiodataView({ applicant: a, ktpUrl, scoringUpdating, onT
                       // eslint-disable-next-line @next/next/no-img-element -- blob URL hasil dekripsi
                       <img src={ktpUrl} alt="KTP" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
                     ) : (
-                      <span className="flex items-center gap-2 text-xs font-semibold text-on-surface-variant">
+                      <span className="flex items-center gap-2 type-meta font-semibold text-on-surface-variant">
                         <span className="material-symbols-outlined animate-spin text-[18px] text-primary">progress_activity</span>
                         Memuat KTP…
                       </span>
@@ -184,7 +184,7 @@ export default function BiodataView({ applicant: a, ktpUrl, scoringUpdating, onT
                   <ul className="divide-y divide-outline-variant/25">
                     {docs.map((d) => (
                       <li key={d.label}>
-                        <a href={d.href} target="_blank" rel="noreferrer" className="flex min-h-12 items-center gap-3 text-sm font-semibold text-on-surface hover:text-primary">
+                        <a href={d.href} target="_blank" rel="noreferrer" className="flex min-h-12 items-center gap-3 type-body font-semibold text-on-surface hover:text-primary">
                           <span className="material-symbols-outlined text-[20px] text-primary">{d.icon}</span>
                           <span className="flex-1">{d.label}</span>
                           <span className="material-symbols-outlined text-[18px] text-outline">download</span>
@@ -193,7 +193,7 @@ export default function BiodataView({ applicant: a, ktpUrl, scoringUpdating, onT
                     ))}
                   </ul>
                 ) : (
-                  <p className="rounded-xl border border-dashed border-outline-variant/60 px-4 py-3 text-sm text-on-surface-variant">Tidak ada dokumen pendukung.</p>
+                  <p className="rounded-xl border border-dashed border-outline-variant/60 px-4 py-3 type-body text-on-surface-variant">Tidak ada dokumen pendukung.</p>
                 )}
               </section>
             </div>

@@ -1,23 +1,19 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
-import Link from 'next/link';
+import { useState, useEffect, useCallback, type FormEvent } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
+import { toast } from 'sonner';
+import clsx from 'clsx';
 import QuestionBuilder from '@/components/dashboard/QuestionBuilder';
+import Button from '@/components/ui/Button';
+import BulkBar from '@/components/ui/BulkBar';
+import Sheet from '@/components/ui/Sheet';
+import EmptyState from '@/components/ui/EmptyState';
+import Skeleton from '@/components/ui/Skeleton';
+import { useConfirm } from '@/components/ui/ConfirmProvider';
+import { springSoft } from '@/lib/motion';
 
 const API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:7100';
-
-interface TemplateItem {
-  id: number;
-  question: string;
-  type: string;
-  options: string[] | null;
-  weight: number;
-  step: number;
-  sort_order: number;
-  scoring_rules: Record<string, number> | null;
-  parent_item_id: number | null;
-  logic_rules: { trigger_value: string } | null;
-}
 
 interface Template {
   id: number;
@@ -25,33 +21,25 @@ interface Template {
   description: string | null;
   is_default: boolean;
   items_count?: number;
-  items?: TemplateItem[];
   created_at: string;
 }
 
 export default function TemplatesPage() {
+  const confirm = useConfirm();
   const [templates, setTemplates] = useState<Template[]>([]);
   const [selectedTemplate, setSelectedTemplate] = useState<Template | null>(null);
   const [loading, setLoading] = useState(true);
-  const [detailLoading, setDetailLoading] = useState(false);
+  const [openingId, setOpeningId] = useState<number | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
-  
-  // Selection
+
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
   const [bulkDeleting, setBulkDeleting] = useState(false);
 
-  // Form
-  const [showForm, setShowForm] = useState(false);
+  const [formOpen, setFormOpen] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [formName, setFormName] = useState('');
   const [formDesc, setFormDesc] = useState('');
   const [saving, setSaving] = useState(false);
-
-  // Toast
-  const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
-  useEffect(() => {
-    if (toast) { const t = setTimeout(() => setToast(null), 3000); return () => clearTimeout(t); }
-  }, [toast]);
 
   const fetchTemplates = useCallback(async () => {
     try {
@@ -60,6 +48,7 @@ export default function TemplatesPage() {
       if (json.status === 'success') setTemplates(json.data);
     } catch (e) {
       console.error(e);
+      toast.error('Gagal memuat template.');
     } finally {
       setLoading(false);
     }
@@ -67,332 +56,237 @@ export default function TemplatesPage() {
 
   useEffect(() => { fetchTemplates(); }, [fetchTemplates]);
 
-  const fetchDetail = async (id: number) => {
-    setDetailLoading(true);
+  const openTemplate = async (id: number) => {
+    setOpeningId(id);
     try {
       const res = await fetch(`${API}/api/questionnaire-templates/${id}`);
       const json = await res.json();
       if (json.status === 'success') setSelectedTemplate(json.data);
-    } catch (e) { console.error(e); }
-    finally { setDetailLoading(false); }
+    } catch (e) {
+      console.error(e);
+      toast.error('Gagal membuka template.');
+    } finally {
+      setOpeningId(null);
+    }
   };
 
-  const handleSave = async () => {
+  const openForm = (tpl?: Template) => {
+    setEditingId(tpl?.id ?? null);
+    setFormName(tpl?.name ?? '');
+    setFormDesc(tpl?.description ?? '');
+    setFormOpen(true);
+  };
+
+  const handleSave = async (e: FormEvent) => {
+    e.preventDefault();
     if (!formName.trim()) return;
     setSaving(true);
     try {
-      const url = editingId ? `${API}/api/questionnaire-templates/${editingId}` : `${API}/api/questionnaire-templates`;
-      const res = await fetch(url, {
+      const res = await fetch(editingId ? `${API}/api/questionnaire-templates/${editingId}` : `${API}/api/questionnaire-templates`, {
         method: editingId ? 'PUT' : 'POST',
-        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
         body: JSON.stringify({ name: formName, description: formDesc }),
       });
       const json = await res.json();
       if (res.ok) {
-        setToast({ message: json.message, type: 'success' });
-        setShowForm(false); setEditingId(null); setFormName(''); setFormDesc('');
+        toast.success(json.message || 'Template tersimpan.');
+        setFormOpen(false);
         fetchTemplates();
       } else {
-        setToast({ message: json.message || 'Gagal', type: 'error' });
+        toast.error(json.message || 'Gagal menyimpan template.');
       }
-    } catch { setToast({ message: 'Gagal menyimpan', type: 'error' }); }
-    finally { setSaving(false); }
+    } catch {
+      toast.error('Gagal menyimpan template.');
+    } finally {
+      setSaving(false);
+    }
   };
 
-  const handleDelete = async (id: number) => {
-    if (!confirm('Hapus template ini beserta seluruh pertanyaannya?')) return;
+  const handleDelete = async (tpl: Template) => {
+    if (!(await confirm({ title: `Hapus "${tpl.name}"?`, message: 'Template beserta seluruh pertanyaannya akan dihapus.', confirmLabel: 'Hapus', tone: 'danger' }))) return;
     try {
-      const res = await fetch(`${API}/api/questionnaire-templates/${id}`, { method: 'DELETE' });
+      const res = await fetch(`${API}/api/questionnaire-templates/${tpl.id}`, { method: 'DELETE' });
       if (res.ok) {
-        setToast({ message: 'Template dihapus', type: 'success' });
-        if (selectedTemplate?.id === id) setSelectedTemplate(null);
+        toast.success('Template dihapus.');
         fetchTemplates();
+      } else {
+        toast.error('Gagal menghapus template.');
       }
-    } catch { setToast({ message: 'Gagal menghapus', type: 'error' }); }
+    } catch {
+      toast.error('Gagal menghapus template.');
+    }
   };
 
   const handleBulkDelete = async () => {
     if (selectedIds.size === 0) return;
-    if (!confirm(`Hapus ${selectedIds.size} template yang dipilih?`)) return;
-    
+    if (!(await confirm({ title: `Hapus ${selectedIds.size} template?`, message: 'Template terpilih beserta pertanyaannya akan dihapus.', confirmLabel: 'Hapus', tone: 'danger' }))) return;
     setBulkDeleting(true);
     try {
       const res = await fetch(`${API}/api/questionnaire-templates/bulk-delete`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
         body: JSON.stringify({ ids: Array.from(selectedIds) }),
       });
       const json = await res.json();
       if (res.ok) {
-        setToast({ message: json.message, type: 'success' });
+        toast.success(json.message || 'Template terpilih dihapus.');
         setSelectedIds(new Set());
         fetchTemplates();
       } else {
-        setToast({ message: json.message || 'Gagal menghapus masal', type: 'error' });
+        toast.error(json.message || 'Gagal menghapus template.');
       }
     } catch {
-      setToast({ message: 'Error koneksi database', type: 'error' });
+      toast.error('Koneksi gagal.');
     } finally {
       setBulkDeleting(false);
     }
   };
 
-  const filteredTemplates = templates.filter(t =>
-    !searchQuery.trim() ||
-    t.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    (t.description || '').toLowerCase().includes(searchQuery.toLowerCase())
-  );
-
-  const toggleSelectOne = (id: number) => {
-    setSelectedIds(prev => {
+  const q = searchQuery.trim().toLowerCase();
+  const filtered = templates.filter((t) => !q || t.name.toLowerCase().includes(q) || (t.description || '').toLowerCase().includes(q));
+  const allChecked = filtered.length > 0 && selectedIds.size === filtered.length;
+  const toggleOne = (id: number) =>
+    setSelectedIds((prev) => {
       const next = new Set(prev);
       if (next.has(id)) next.delete(id);
       else next.add(id);
       return next;
     });
-  };
 
-  const toggleSelectAll = () => {
-    if (selectedIds.size === filteredTemplates.length) {
-      setSelectedIds(new Set());
-    } else {
-      setSelectedIds(new Set(filteredTemplates.map(t => t.id)));
-    }
-  };
-
-  if (loading) {
-    return (
-      <div className="space-y-6 animate-pulse">
-        <div className="h-8 bg-surface-container-lowest rounded-lg w-48 mb-2"></div>
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <div className="lg:col-span-2 space-y-3">{[1,2,3].map(i => <div key={i} className="h-16 bg-surface-container-lowest rounded-xl"></div>)}</div>
-          <div className="bg-surface-container-lowest rounded-2xl h-[400px]"></div>
-        </div>
-      </div>
-    );
-  }
-
+  // Mode editor: Question Builder layar penuh
   if (selectedTemplate) {
     return (
-      <div className="space-y-6">
-        {/* Header */}
-        <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-surface-container-lowest p-5 rounded-2xl border border-outline-variant/15 shadow-sm">
-          <div className="flex items-center gap-4">
-            <button 
-              onClick={() => setSelectedTemplate(null)} 
-              className="w-10 h-10 rounded-xl bg-surface-container-low border border-outline-variant/25 flex items-center justify-center text-on-surface-variant hover:text-primary hover:bg-primary/10 transition-all"
-            >
-              <span className="material-symbols-outlined text-xl">arrow_back</span>
-            </button>
-            <div>
-              <div className="flex items-center gap-2">
-                 <h1 className="text-xl font-headline font-bold text-on-surface">{selectedTemplate.name}</h1>
-                 <span className="bg-primary/10 text-primary text-[10px] font-black uppercase px-2 py-0.5 rounded-md border border-primary/15 pb-[3px]">
-                   TEMPLATE
-                 </span>
-              </div>
-              {selectedTemplate.description && <p className="text-sm text-on-surface-variant mt-0.5">{selectedTemplate.description}</p>}
-            </div>
+      <motion.div className="space-y-5" initial={{ opacity: 0, x: 24 }} animate={{ opacity: 1, x: 0 }} transition={springSoft}>
+        <header className="flex items-start gap-3">
+          <button
+            onClick={() => setSelectedTemplate(null)}
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white text-on-surface-variant shadow-float transition-colors hover:text-primary"
+            aria-label="Kembali ke daftar template"
+          >
+            <span className="material-symbols-outlined">arrow_back</span>
+          </button>
+          <div className="min-w-0">
+            <p className="type-overline text-primary">Template kuesioner</p>
+            <h1 className="type-display text-on-surface">{selectedTemplate.name}</h1>
+            {selectedTemplate.description && <p className="mt-0.5 type-body text-on-surface-variant">{selectedTemplate.description}</p>}
           </div>
         </header>
-
-        {/* Builder */}
-        <div className="bg-surface-container-lowest rounded-2xl border border-outline-variant/15 p-4 sm:p-6 shadow-sm min-h-[600px] mb-8">
+        <section className="rounded-2xl bg-white p-4 shadow-float sm:p-6">
           <QuestionBuilder resourceId={selectedTemplate.id} resourceType="template" />
-        </div>
-      </div>
+        </section>
+      </motion.div>
     );
   }
 
-
   return (
-    <div className="space-y-6 relative pb-20">
-      {/* Header */}
-      <header className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
+    <div className="space-y-5">
+      <header className="flex flex-wrap items-end justify-between gap-4 hbm-reveal">
         <div>
-          <h1 className="text-3xl font-headline font-extrabold text-on-surface tracking-tight mb-1">Template Kuesioner</h1>
-          <p className="text-on-surface-variant text-sm">Buat dan kelola template pertanyaan untuk digunakan ulang antar kampanye.</p>
+          <h1 className="type-display text-on-surface">Template Kuesioner</h1>
+          <p className="mt-1 type-body text-on-surface-variant">Kumpulan pertanyaan siap pakai untuk kampanye berikutnya.</p>
         </div>
-        <button
-          onClick={() => { setShowForm(true); setEditingId(null); setFormName(''); setFormDesc(''); }}
-          className="flex items-center gap-2 px-5 py-2.5 bg-gradient-to-r from-primary to-primary-dim text-white rounded-xl text-sm font-bold shadow-lg shadow-primary/20 hover:shadow-primary/30 hover:scale-[1.02] active:scale-[0.98] transition-all w-fit"
-        >
-          <span className="material-symbols-outlined text-lg">add_circle</span>
-          Buat Template
-        </button>
+        <Button icon="add" onClick={() => openForm()} className="max-sm:w-full">Buat template</Button>
       </header>
 
-      {/* Search */}
-      <div className="relative max-w-sm">
-        <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-outline-variant text-lg">search</span>
-        <input
-          type="text" placeholder="Cari template..." value={searchQuery}
-          onChange={e => setSearchQuery(e.target.value)}
-          className="w-full bg-surface-container-lowest border border-outline-variant/25 rounded-xl text-sm py-2.5 pl-10 pr-4 focus:ring-2 focus:ring-primary/15 focus:border-primary/30 transition-all placeholder:text-outline-variant"
-        />
+      <div className="field max-w-md shadow-float">
+        <span className="material-symbols-outlined field-icon">search</span>
+        <input type="search" placeholder="Cari template…" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="field-input min-h-11" aria-label="Cari template" />
       </div>
 
-      {/* Form */}
-      {showForm && (
-        <div className="bg-surface-container-lowest rounded-2xl border border-primary/15 p-5 shadow-sm">
-          <div className="flex items-center justify-between mb-4">
-            <h3 className="text-sm font-bold text-on-surface">{editingId ? 'Edit Template' : 'Template Baru'}</h3>
-            <button onClick={() => setShowForm(false)} className="text-outline-variant hover:text-on-surface-variant">
-              <span className="material-symbols-outlined text-lg">close</span>
-            </button>
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
-            <div>
-              <label className="block text-[10px] font-extrabold uppercase tracking-[0.12em] text-outline-variant mb-1.5">Nama Template</label>
-              <input type="text" value={formName} onChange={e => setFormName(e.target.value)} placeholder="Contoh: Template QC Inspector"
-                className="w-full bg-surface-container-lowest border border-outline-variant/25 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-primary/15 focus:border-primary/30 transition-all" />
-            </div>
-            <div>
-              <label className="block text-[10px] font-extrabold uppercase tracking-[0.12em] text-outline-variant mb-1.5">Deskripsi</label>
-              <input type="text" value={formDesc} onChange={e => setFormDesc(e.target.value)} placeholder="Keterangan singkat"
-                className="w-full bg-surface-container-lowest border border-outline-variant/25 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-primary/15 focus:border-primary/30 transition-all" />
-            </div>
-          </div>
-          <div className="flex justify-end gap-2">
-            <button onClick={() => setShowForm(false)} className="px-4 py-2 text-sm font-bold text-on-surface-variant hover:bg-surface-container-low rounded-xl">Batal</button>
-            <button onClick={handleSave} disabled={saving}
-              className="px-5 py-2 bg-gradient-to-r from-primary to-primary-dim text-white rounded-xl text-sm font-bold shadow-md disabled:opacity-50 transition-all flex items-center gap-2">
-              {saving ? <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"></span> : <span className="material-symbols-outlined text-sm">save</span>}
-              {editingId ? 'Perbarui' : 'Simpan'}
-            </button>
-          </div>
+      <section className="rounded-2xl bg-white shadow-float">
+        <div className="flex items-center gap-3 border-b border-outline-variant/30 px-2 py-2 md:grid md:grid-cols-[2.75rem_minmax(0,1fr)_8rem_7rem_6.5rem]">
+          <label className="flex h-11 w-11 cursor-pointer items-center justify-center">
+            <input type="checkbox" checked={allChecked} onChange={() => setSelectedIds(allChecked ? new Set() : new Set(filtered.map((t) => t.id)))} className="h-4 w-4 rounded accent-primary" aria-label="Pilih semua" />
+          </label>
+          <span className="type-overline text-on-surface-variant">Template</span>
+          <span className="hidden type-overline text-on-surface-variant md:block">Dibuat</span>
+          <span className="ml-auto type-overline text-on-surface-variant md:ml-0 md:text-center">Pertanyaan</span>
+          <span className="hidden md:block" />
         </div>
-      )}
 
-      {/* Main Container */}
-      <div className="items-start">
-        {/* Template List */}
-        <div className="w-full bg-surface-container-lowest rounded-2xl border border-outline-variant/15 flex flex-col h-[calc(100vh-20rem)] max-h-[600px]">
-          <div className="grid grid-cols-12 px-5 py-3 border-b border-outline-variant/15 bg-white/95 backdrop-blur-md rounded-t-2xl items-center sticky top-0 z-10">
-            <div className="col-span-12 md:col-span-1 flex items-center">
-              <input 
-                type="checkbox" 
-                checked={selectedIds.size === filteredTemplates.length && filteredTemplates.length > 0}
-                onChange={toggleSelectAll}
-                className="w-4 h-4 text-primary border-outline-variant/40 rounded focus:ring-primary cursor-pointer"
-              />
+        {loading ? (
+          <div className="space-y-3 p-4">{Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-14" />)}</div>
+        ) : filtered.length === 0 ? (
+          <EmptyState
+            icon="description"
+            title={templates.length ? 'Tidak ada yang cocok' : 'Belum ada template'}
+            description={templates.length ? 'Coba kata kunci lain.' : 'Buat template agar pertanyaan bisa dipakai ulang di banyak kampanye.'}
+            action={!templates.length && <Button icon="add" onClick={() => openForm()}>Buat template</Button>}
+          />
+        ) : (
+          <ul className="divide-y divide-outline-variant/20">
+            <AnimatePresence initial={false} mode="popLayout">
+              {filtered.map((tpl, i) => {
+                const checked = selectedIds.has(tpl.id);
+                return (
+                  <motion.li
+                    key={tpl.id}
+                    layout
+                    initial={{ opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0, transition: { ...springSoft, delay: Math.min(i, 10) * 0.03 } }}
+                    exit={{ opacity: 0 }}
+                    onClick={() => openTemplate(tpl.id)}
+                    className={clsx('group flex cursor-pointer items-center gap-3 px-2 py-2.5 transition-colors md:grid md:grid-cols-[2.75rem_minmax(0,1fr)_8rem_7rem_6.5rem]', checked ? 'bg-error/[0.04]' : 'hover:bg-primary/[0.03]')}
+                  >
+                    <label className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center" onClick={(e) => e.stopPropagation()}>
+                      <input type="checkbox" checked={checked} onChange={() => toggleOne(tpl.id)} className="h-4 w-4 rounded accent-primary" aria-label={`Pilih ${tpl.name}`} />
+                    </label>
+                    <div className="min-w-0 flex-1">
+                      <p className="flex items-center gap-2 truncate type-heading font-bold text-on-surface group-hover:text-primary ">
+                        {tpl.name}
+                        {openingId === tpl.id && <span className="material-symbols-outlined animate-spin text-[16px] text-primary">progress_activity</span>}
+                      </p>
+                      {tpl.description && <p className="truncate type-meta text-on-surface-variant ">{tpl.description}</p>}
+                    </div>
+                    <p className="hidden type-body text-on-surface-variant md:block">{new Date(tpl.created_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })}</p>
+                    <p className="w-10 text-center type-stat text-on-surface md:w-auto">{tpl.items_count || 0}</p>
+                    <div className="flex shrink-0 justify-end" onClick={(e) => e.stopPropagation()}>
+                      <button onClick={() => openForm(tpl)} className="flex h-11 w-11 items-center justify-center rounded-xl text-on-surface-variant hover:bg-primary/5 hover:text-primary" aria-label={`Ubah nama ${tpl.name}`}>
+                        <span className="material-symbols-outlined text-[20px]">edit</span>
+                      </button>
+                      <button onClick={() => handleDelete(tpl)} className="flex h-11 w-11 items-center justify-center rounded-xl text-on-surface-variant hover:bg-error/8 hover:text-error" aria-label={`Hapus ${tpl.name}`}>
+                        <span className="material-symbols-outlined text-[20px]">delete</span>
+                      </button>
+                    </div>
+                  </motion.li>
+                );
+              })}
+            </AnimatePresence>
+          </ul>
+        )}
+      </section>
+
+      <BulkBar count={selectedIds.size} onClear={() => setSelectedIds(new Set())} onDelete={handleBulkDelete} loading={bulkDeleting} />
+
+      <Sheet
+        open={formOpen}
+        onClose={() => setFormOpen(false)}
+        title={editingId ? 'Ubah template' : 'Template baru'}
+        description={editingId ? undefined : 'Setelah dibuat, buka template untuk menyusun pertanyaannya.'}
+        footer={
+          <>
+            <Button variant="secondary" className="flex-1" onClick={() => setFormOpen(false)}>Batal</Button>
+            <Button type="submit" form="template-form" icon="save" loading={saving} className="flex-1">{editingId ? 'Perbarui' : 'Simpan'}</Button>
+          </>
+        }
+      >
+        <form id="template-form" onSubmit={handleSave} className="space-y-4">
+          <div>
+            <label htmlFor="tpl-name" className="field-label">Nama template</label>
+            <div className="field">
+              <span className="material-symbols-outlined field-icon">description</span>
+              <input id="tpl-name" required value={formName} onChange={(e) => setFormName(e.target.value)} placeholder="mis. Template QC Inspector" className="field-input" />
             </div>
-            <div className="hidden md:block col-span-4 text-[10px] font-extrabold uppercase tracking-[0.12em] text-outline-variant">Template</div>
-            <div className="hidden md:block col-span-3 text-[10px] font-extrabold uppercase tracking-[0.12em] text-outline-variant">Dibuat</div>
-            <div className="hidden md:block col-span-2 text-[10px] font-extrabold uppercase tracking-[0.12em] text-outline-variant text-center">Pertanyaan</div>
-            <div className="hidden md:block col-span-2 text-[10px] font-extrabold uppercase tracking-[0.12em] text-outline-variant text-right pr-2">Aksi</div>
           </div>
-
-          <div className="flex-1 overflow-y-auto p-1.5 space-y-0.5">
-            {filteredTemplates.map(tpl => (
-              <div key={tpl.id}
-                onClick={() => fetchDetail(tpl.id)}
-                className={`grid grid-cols-12 px-4 py-3.5 items-center rounded-xl cursor-pointer transition-all duration-200 group ${
-                  selectedIds.has(tpl.id) ? 'bg-primary/5 ring-1 ring-primary/15' : 'hover:bg-surface-container-low'
-                }`}>
-                <div className="col-span-1 border-r border-outline-variant/15 mr-4 h-full flex items-center justify-center" onClick={e => e.stopPropagation()}>
-                    <input 
-                      type="checkbox" 
-                      checked={selectedIds.has(tpl.id)}
-                      onChange={() => toggleSelectOne(tpl.id)}
-                      className="w-4 h-4 text-primary border-outline-variant/40 rounded focus:ring-primary cursor-pointer"
-                    />
-                </div>
-                <div className="col-span-11 md:col-span-4 flex items-center gap-3">
-                  <div className={`w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 transition-colors ${
-                    selectedIds.has(tpl.id) ? 'bg-surface-container-lowest text-primary' : 'bg-surface-container text-outline-variant'
-                  }`}>
-                    <span className="material-symbols-outlined text-lg">description</span>
-                  </div>
-                  <div className="min-w-0">
-                    <p className={`text-sm font-bold truncate transition-colors ${selectedIds.has(tpl.id) ? 'text-primary' : 'text-on-surface'}`}>{tpl.name}</p>
-                    {tpl.description && <p className="text-[11px] text-outline-variant truncate">{tpl.description}</p>}
-                  </div>
-                </div>
-                <div className="hidden md:block col-span-3 text-xs text-on-surface-variant">
-                  {new Date(tpl.created_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })}
-                </div>
-                <div className="hidden md:flex col-span-2 justify-center">
-                  <span className={`text-xs font-bold px-2.5 py-1 rounded-lg transition-colors ${
-                    selectedIds.has(tpl.id) ? 'bg-primary/15 text-primary' : 'bg-primary/10 text-primary'
-                  }`}>{tpl.items_count || 0}</span>
-                </div>
-                <div className="hidden md:flex col-span-2 justify-end gap-1">
-                  <button onClick={(e) => { e.stopPropagation(); setEditingId(tpl.id); setFormName(tpl.name); setFormDesc(tpl.description || ''); setShowForm(true); }}
-                    className="w-7 h-7 rounded-lg flex items-center justify-center text-outline-variant hover:bg-surface-container-lowest hover:text-primary opacity-0 group-hover:opacity-100 transition-all border border-transparent hover:border-outline-variant/25" title="Edit">
-                    <span className="material-symbols-outlined text-sm">edit</span>
-                  </button>
-                  <button onClick={(e) => { e.stopPropagation(); handleDelete(tpl.id); }}
-                    className="w-7 h-7 rounded-lg flex items-center justify-center text-outline-variant hover:bg-surface-container-lowest hover:text-rose-600 opacity-0 group-hover:opacity-100 transition-all border border-transparent hover:border-outline-variant/25" title="Hapus">
-                    <span className="material-symbols-outlined text-sm">delete</span>
-                  </button>
-                </div>
-              </div>
-            ))}
-
-            {filteredTemplates.length === 0 && (
-              <div className="flex flex-col items-center justify-center py-16 text-center">
-                <span className="material-symbols-outlined text-4xl text-outline-variant/70 mb-3">description</span>
-                <p className="text-outline-variant text-sm font-medium">Belum ada template.</p>
-                <p className="text-outline-variant text-xs">Buat template baru atau simpan dari kampanye existing.</p>
-              </div>
-            )}
-          </div>
-
-          <div className="px-5 py-3 border-t border-outline-variant/15 bg-surface-container-low/50 rounded-b-2xl flex items-center justify-between">
-            <span className="text-xs font-semibold text-on-surface-variant">Total: {filteredTemplates.length} template</span>
-            {selectedIds.size > 0 && (
-                <span className="text-xs font-bold text-primary bg-primary/10 px-3 py-1 rounded-full border border-primary/15 animate-in fade-in zoom-in duration-200">
-                    {selectedIds.size} dipilih
-                </span>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {/* Bulk Action Bar */}
-      {selectedIds.size > 0 && (
-        <div className="fixed bottom-8 max-md:bottom-24 left-1/2 -translate-x-1/2 z-40 max-w-[calc(100vw-1.5rem)] bg-slate-900/90 backdrop-blur-xl border border-slate-700/50 px-4 sm:px-6 py-4 rounded-3xl shadow-2xl flex items-center gap-3 sm:gap-6 animate-in slide-in-from-bottom-8 duration-500 ease-out">
-          <div className="flex items-center gap-3 pr-6 border-r border-slate-700">
-            <div className="w-8 h-8 rounded-full bg-primary flex items-center justify-center text-white text-xs font-black">
-              {selectedIds.size}
+          <div>
+            <label htmlFor="tpl-desc" className="field-label">Deskripsi <span className="font-normal text-outline">(opsional)</span></label>
+            <div className="field">
+              <span className="material-symbols-outlined field-icon">notes</span>
+              <input id="tpl-desc" value={formDesc} onChange={(e) => setFormDesc(e.target.value)} placeholder="Keterangan singkat" className="field-input" />
             </div>
-            <p className="text-xs font-bold text-white/70 uppercase tracking-widest leading-none">Template Terpilih</p>
           </div>
-          
-          <div className="flex items-center gap-2">
-            <button
-                disabled={bulkDeleting}
-                onClick={() => setSelectedIds(new Set())}
-                className="px-4 py-2 text-xs font-bold text-white/60 hover:text-white transition-colors"
-            >
-                Batal
-            </button>
-            <button
-                disabled={bulkDeleting}
-                onClick={handleBulkDelete}
-                className="flex items-center gap-2 bg-rose-500 hover:bg-rose-600 text-white px-5 py-2.5 rounded-2xl text-xs font-black uppercase tracking-wider shadow-lg shadow-rose-500/20 active:scale-95 transition-all disabled:opacity-50"
-            >
-                {bulkDeleting ? (
-                    <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"></span>
-                ) : (
-                    <span className="material-symbols-outlined text-[18px]">delete_sweep</span>
-                )}
-                Hapus Sekaligus
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* Toast */}
-      {toast && (
-        <div className={`fixed bottom-6 max-md:bottom-24 right-6 z-50 px-5 py-3 rounded-xl shadow-2xl text-sm font-bold flex items-center gap-2 animate-in slide-in-from-bottom-4 duration-300 ${
-          toast.type === 'success' ? 'bg-slate-800 text-white' : 'bg-rose-600 text-white'
-        }`}>
-          <span className="material-symbols-outlined text-lg">{toast.type === 'success' ? 'check_circle' : 'error'}</span>
-          {toast.message}
-        </div>
-      )}
+        </form>
+      </Sheet>
     </div>
   );
 }

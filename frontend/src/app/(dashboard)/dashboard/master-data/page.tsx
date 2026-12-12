@@ -7,6 +7,7 @@ import { toast } from 'sonner';
 import clsx from 'clsx';
 import SmartAutocomplete from '@/components/dashboard/shared/SmartAutocomplete';
 import Button from '@/components/ui/Button';
+import BulkBar from '@/components/ui/BulkBar';
 import Sheet from '@/components/ui/Sheet';
 import Select from '@/components/ui/Select';
 import SegmentedControl from '@/components/ui/SegmentedControl';
@@ -240,8 +241,8 @@ export default function MasterDataPage() {
     <div className="space-y-5">
       <header className="flex flex-wrap items-end justify-between gap-4 hbm-reveal">
         <div>
-          <h1 className="font-headline text-3xl font-extrabold tracking-tight text-on-surface">Master Data</h1>
-          <p className="mt-1 text-sm text-on-surface-variant">Data referensi yang dipakai form pelamar & kampanye.</p>
+          <h1 className="type-display text-on-surface">Master Data</h1>
+          <p className="mt-1 type-body text-on-surface-variant">Data referensi yang dipakai form pelamar & kampanye.</p>
         </div>
         <Button icon="add" onClick={openAddForm} className="max-sm:w-full">Tambah {tab.noun}</Button>
       </header>
@@ -256,7 +257,7 @@ export default function MasterDataPage() {
                 key={key}
                 onClick={() => switchTab(key)}
                 aria-current={active ? 'page' : undefined}
-                className={clsx('relative flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-xl px-4 text-sm font-bold transition-colors', active ? 'text-on-primary' : 'text-on-surface-variant hover:text-primary')}
+                className={clsx('relative flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-xl px-4 type-body font-bold transition-colors', active ? 'text-on-primary' : 'text-on-surface-variant hover:text-primary')}
               >
                 {active && <motion.span layoutId="master-tab" transition={springSnappy} className="absolute inset-0 rounded-xl bg-primary shadow-md shadow-primary/25" />}
                 <span className="material-symbols-outlined relative text-[20px]">{TABS[key].icon}</span>
@@ -313,10 +314,10 @@ export default function MasterDataPage() {
           <label className="flex h-11 w-11 cursor-pointer items-center justify-center">
             <input type="checkbox" checked={allChecked} onChange={() => setSelectedIds(allChecked ? [] : data.map((i) => i.id))} className="h-4 w-4 rounded accent-primary" aria-label="Pilih semua" />
           </label>
-          <span className="text-[11px] font-bold uppercase tracking-wider text-on-surface-variant">{tab.label}</span>
-          <span className="hidden text-[11px] font-bold uppercase tracking-wider text-on-surface-variant md:block">{tab.detailLabel ?? ''}</span>
-          <span className="hidden text-[11px] font-bold uppercase tracking-wider text-on-surface-variant md:block">Aktif</span>
-          <span className="ml-auto text-[11px] font-bold uppercase tracking-wider text-on-surface-variant md:ml-0 md:text-right">{pagination.total} data</span>
+          <span className="type-overline text-on-surface-variant">{tab.label}</span>
+          <span className="hidden type-overline text-on-surface-variant md:block">{tab.detailLabel ?? ''}</span>
+          <span className="hidden type-overline text-on-surface-variant md:block">Aktif</span>
+          <span className="ml-auto type-overline text-on-surface-variant md:ml-0 md:text-right">{pagination.total} data</span>
         </div>
 
         {loading && data.length === 0 ? (
@@ -353,10 +354,10 @@ export default function MasterDataPage() {
                       />
                     </label>
                     <div className="min-w-0 flex-1">
-                      <p className={clsx('truncate text-[15px] font-bold md:text-sm', item.is_active ? 'text-on-surface' : 'text-outline line-through decoration-outline-variant')}>{item.name}</p>
-                      {detail && <p className="truncate text-[13px] text-on-surface-variant md:hidden">{detail}</p>}
+                      <p className={clsx('truncate type-heading font-bold ', item.is_active ? 'text-on-surface' : 'text-outline line-through decoration-outline-variant')}>{item.name}</p>
+                      {detail && <p className="truncate type-meta text-on-surface-variant md:hidden">{detail}</p>}
                     </div>
-                    <p className="hidden truncate text-sm text-on-surface-variant md:block">{detail || '—'}</p>
+                    <p className="hidden truncate type-body text-on-surface-variant md:block">{detail || '—'}</p>
                     <Switch
                       checked={item.is_active}
                       onChange={() => handleToggleStatus(item)}
@@ -382,7 +383,7 @@ export default function MasterDataPage() {
 
         {pagination.lastPage > 1 && (
           <div className="flex items-center justify-between border-t border-outline-variant/30 px-4 py-3">
-            <p className="text-xs text-on-surface-variant">Halaman <span className="font-bold text-on-surface">{pagination.currentPage}</span> dari {pagination.lastPage}</p>
+            <p className="type-meta text-on-surface-variant">Halaman <span className="font-bold text-on-surface">{pagination.currentPage}</span> dari {pagination.lastPage}</p>
             <div className="flex gap-1">
               <button onClick={() => fetchAll(pagination.currentPage - 1)} disabled={pagination.currentPage === 1 || loading} className="flex h-11 w-11 items-center justify-center rounded-xl text-on-surface-variant hover:bg-primary/5 hover:text-primary disabled:opacity-30" aria-label="Halaman sebelumnya">
                 <span className="material-symbols-outlined">chevron_left</span>
@@ -395,22 +396,7 @@ export default function MasterDataPage() {
         )}
       </section>
 
-      {/* Aksi massal melayang */}
-      <AnimatePresence>
-        {selectedIds.length > 0 && (
-          <motion.div
-            className="fixed inset-x-3 bottom-[calc(max(0.75rem,env(safe-area-inset-bottom))+5.5rem)] z-40 flex items-center gap-3 rounded-2xl bg-inverse-surface px-4 py-3 text-inverse-on-surface shadow-float-hover md:inset-x-auto md:bottom-6 md:right-8 md:min-w-[24rem]"
-            initial={{ y: 80, opacity: 0 }}
-            animate={{ y: 0, opacity: 1 }}
-            exit={{ y: 80, opacity: 0 }}
-            transition={springSoft}
-          >
-            <span className="text-sm font-bold tabular-nums">{selectedIds.length} dipilih</span>
-            <button onClick={() => setSelectedIds([])} className="min-h-9 px-2 text-sm font-semibold text-inverse-on-surface/70 underline underline-offset-2">Batal</button>
-            <Button variant="danger" size="sm" icon="delete_sweep" loading={saving} onClick={handleBulkDelete} className="ml-auto">Hapus</Button>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      <BulkBar count={selectedIds.length} onClear={() => setSelectedIds([])} onDelete={handleBulkDelete} loading={saving} />
 
       {/* Form tambah / edit */}
       <Sheet

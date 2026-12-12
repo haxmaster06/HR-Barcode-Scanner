@@ -11,7 +11,7 @@ export const STATUS_META: Record<string, { label: string; className: string; dot
 export default function StatusPill({ status, className }: { status: string; className?: string }) {
   const meta = STATUS_META[status] ?? { label: status || '-', className: 'bg-white text-on-surface-variant ring-outline-variant/50', dot: 'bg-outline' };
   return (
-    <span className={clsx('inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-bold ring-1 ring-inset', meta.className, className)}>
+    <span className={clsx('inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 type-meta font-bold ring-1 ring-inset', meta.className, className)}>
       <span className={clsx('h-1.5 w-1.5 rounded-full', meta.dot)} />
       {meta.label}
     </span>

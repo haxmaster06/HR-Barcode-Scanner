@@ -153,7 +153,7 @@ export default function CampaignFormSheet({ open, onClose, campaign, onSaved }: 
               initial={{ opacity: 0, y: -8 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0 }}
-              className="list-disc space-y-1 rounded-xl border border-error/30 py-3 pl-8 pr-4 text-sm text-error"
+              className="list-disc space-y-1 rounded-xl border border-error/30 py-3 pl-8 pr-4 type-body text-error"
               role="alert"
             >
               {errors.map((er) => <li key={er}>{er}</li>)}
@@ -202,7 +202,7 @@ export default function CampaignFormSheet({ open, onClose, campaign, onSaved }: 
               <span className="material-symbols-outlined field-icon">event</span>
               <input id="cf-closed" type="date" className="field-input" value={form.closed_at} onChange={(e) => set('closed_at', e.target.value)} />
             </div>
-            <p className="ml-1 mt-1 text-xs text-outline">Kosongkan bila tanpa batas waktu.</p>
+            <p className="ml-1 mt-1 type-meta text-outline">Kosongkan bila tanpa batas waktu.</p>
           </div>
         </div>
 
@@ -241,11 +241,11 @@ export default function CampaignFormSheet({ open, onClose, campaign, onSaved }: 
         <section className="space-y-4 rounded-2xl border border-outline-variant/50 p-4 md:p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h3 className="flex items-center gap-2 text-sm font-bold text-on-surface">
+              <h3 className="flex items-center gap-2 type-body font-bold text-on-surface">
                 <span className="material-symbols-outlined text-[20px] text-primary">timer</span>
                 Masa berlaku QR
               </h3>
-              <p className="mt-0.5 text-xs text-on-surface-variant">
+              <p className="mt-0.5 type-meta text-on-surface-variant">
                 {form.barcode_expiry_type === 'unlimited' ? 'QR aktif selama kampanye berstatus Aktif.' : 'Setelah waktu ini QR tidak bisa dipindai.'}
               </p>
             </div>
@@ -274,8 +274,8 @@ export default function CampaignFormSheet({ open, onClose, campaign, onSaved }: 
         <label className="flex cursor-pointer items-center gap-4 rounded-2xl border border-outline-variant/50 p-4 md:p-5">
           <span className="material-symbols-outlined text-[22px] text-primary">analytics</span>
           <span className="flex-1">
-            <span className="block text-sm font-bold text-on-surface">Penilaian otomatis</span>
-            <span className="block text-xs text-on-surface-variant">
+            <span className="block type-body font-bold text-on-surface">Penilaian otomatis</span>
+            <span className="block type-meta text-on-surface-variant">
               {form.is_scoring_enabled ? 'Setiap pelamar baru dinilai otomatis.' : 'Pelamar tidak dinilai otomatis.'}
             </span>
           </span>

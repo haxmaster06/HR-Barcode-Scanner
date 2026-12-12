@@ -85,8 +85,8 @@ export default function Sheet({ open, onClose, title, description, footer, size 
               {(title || description) && (
                 <div className="flex items-start gap-3 px-5 pt-2 pb-3 md:px-6 md:pt-6 touch-none md:touch-auto" onPointerDown={startDrag}>
                   <div className="min-w-0 flex-1">
-                    {title && <DialogTitle className="font-headline text-lg font-extrabold text-on-surface">{title}</DialogTitle>}
-                    {description && <p className="mt-1 text-sm text-on-surface-variant">{description}</p>}
+                    {title && <DialogTitle className="type-title text-on-surface">{title}</DialogTitle>}
+                    {description && <p className="mt-1 type-body text-on-surface-variant">{description}</p>}
                   </div>
                   <button
                     type="button"

@@ -78,7 +78,7 @@ export default function Sidebar() {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="px-3 mb-1 text-[10px] font-bold uppercase tracking-[0.15em] text-outline-variant"
+              className="px-3 mb-1 type-overline text-outline"
             >
               Menu
             </motion.p>
@@ -94,7 +94,7 @@ export default function Sidebar() {
                   whileHover={{ x: isActive ? 0 : 3 }}
                   whileTap={{ scale: 0.97 }}
                   transition={{ duration: 0.18 }}
-                  className={`group relative flex items-center gap-3 rounded-xl font-label text-sm font-medium ${
+                  className={`group relative flex items-center gap-3 rounded-xl font-label type-body font-medium ${
                     isMinimized ? 'justify-center px-0 py-3' : 'px-3 py-2.5'
                   } ${isActive ? 'text-primary font-semibold' : 'text-on-surface-variant hover:text-on-surface'}`}
                 >
@@ -131,7 +131,7 @@ export default function Sidebar() {
           <Link
             href="/dashboard/campaigns?create=true"
             title={isMinimized ? 'Buat Kampanye' : undefined}
-            className={`flex items-center justify-center gap-2 rounded-xl bg-primary text-on-primary font-bold text-sm shadow-md shadow-primary/20 hover:shadow-lg hover:shadow-primary/30 transition-shadow ${
+            className={`flex items-center justify-center gap-2 rounded-xl bg-primary text-on-primary font-bold type-body shadow-md shadow-primary/20 hover:shadow-lg hover:shadow-primary/30 transition-shadow ${
               isMinimized ? 'w-[52px] h-[52px] mx-auto' : 'w-full py-3'
             }`}
           >
@@ -147,7 +147,7 @@ export default function Sidebar() {
           <motion.div
             whileHover={{ x: 3 }}
             whileTap={{ scale: 0.97 }}
-            className={`flex items-center gap-3 rounded-xl font-label text-sm font-medium ${
+            className={`flex items-center gap-3 rounded-xl font-label type-body font-medium ${
               isMinimized ? 'justify-center px-0 py-3' : 'px-3 py-2.5'
             } ${
               isNavActive(pathname, SETTINGS_ITEM.href)
@@ -164,7 +164,7 @@ export default function Sidebar() {
           whileHover={{ x: 3 }}
           whileTap={{ scale: 0.97 }}
           title={isMinimized ? 'Keluar' : undefined}
-          className={`flex items-center gap-3 rounded-xl font-label text-sm font-medium text-on-surface-variant hover:bg-error/10 hover:text-error transition-colors w-full text-left ${
+          className={`flex items-center gap-3 rounded-xl font-label type-body font-medium text-on-surface-variant hover:bg-error/10 hover:text-error transition-colors w-full text-left ${
             isMinimized ? 'justify-center px-0 py-3' : 'px-3 py-2.5'
           }`}
         >

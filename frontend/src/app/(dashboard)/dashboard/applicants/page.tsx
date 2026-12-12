@@ -17,6 +17,7 @@ import Lightbox from '@/components/dashboard/applicants/Lightbox';
 import { API_URL, isScored, type Applicant, type SortColumn } from '@/components/dashboard/applicants/types';
 import ApplicantMessageModal from '@/components/dashboard/ApplicantMessageModal';
 import Button from '@/components/ui/Button';
+import BulkBar from '@/components/ui/BulkBar';
 import Sheet from '@/components/ui/Sheet';
 import EmptyState from '@/components/ui/EmptyState';
 import { useConfirm } from '@/components/ui/ConfirmProvider';
@@ -468,14 +469,14 @@ function PelamarContent() {
 
       {/* Judul + ringkasan sebaris (bukan deretan kartu statistik) */}
       <header className="no-print mb-5 hbm-reveal">
-        <h1 className="font-headline text-3xl font-extrabold tracking-tight text-on-surface">Pelamar</h1>
-        <p className="mt-1 text-sm text-on-surface-variant">
+        <h1 className="type-display text-on-surface">Pelamar</h1>
+        <p className="mt-1 type-body text-on-surface-variant">
           <span className="font-bold text-on-surface tabular-nums">{paginationData?.total ?? applicants.length}</span> pelamar
           {avgScore !== null && (
             <>
-              <span className="mx-2 text-outline-variant">•</span>
+              <span className="mx-2 text-outline">•</span>
               rata-rata skor <span className="font-bold text-on-surface tabular-nums">{avgScore}</span>
-              <span className="mx-2 text-outline-variant">•</span>
+              <span className="mx-2 text-outline">•</span>
               <span className="font-bold text-success tabular-nums">{highCount}</span> skor ≥ 80
               {multiPage && <span className="text-outline"> (halaman ini)</span>}
             </>
@@ -503,11 +504,11 @@ function PelamarContent() {
 
               {/* Desktop: Popover */}
               <Popover className="relative hidden lg:block">
-                <PopoverButton className="flex min-h-12 items-center gap-2 rounded-xl bg-white px-4 text-sm font-bold text-on-surface shadow-float ring-1 ring-outline-variant/40 transition-colors hover:text-primary focus:outline-none data-[open]:text-primary data-[open]:ring-primary/50">
+                <PopoverButton className="flex min-h-12 items-center gap-2 rounded-xl bg-white px-4 type-body font-bold text-on-surface shadow-float ring-1 ring-outline-variant/40 transition-colors hover:text-primary focus:outline-none data-[open]:text-primary data-[open]:ring-primary/50">
                   <span className="material-symbols-outlined text-[20px]">tune</span>
                   Filter
                   {activeFilterKeys.length > 0 && (
-                    <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[11px] font-black text-on-primary">{activeFilterKeys.length}</span>
+                    <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[11px] font-black leading-none text-on-primary">{activeFilterKeys.length}</span>
                   )}
                 </PopoverButton>
                 <PopoverPanel
@@ -530,7 +531,7 @@ function PelamarContent() {
               >
                 <span className="material-symbols-outlined">tune</span>
                 {activeFilterKeys.length > 0 && (
-                  <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[11px] font-black text-on-primary ring-2 ring-surface">{activeFilterKeys.length}</span>
+                  <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[11px] font-black leading-none text-on-primary ring-2 ring-surface">{activeFilterKeys.length}</span>
                 )}
               </button>
             </div>
@@ -553,7 +554,7 @@ function PelamarContent() {
                         animate={{ opacity: 1, scale: 1 }}
                         exit={{ opacity: 0, scale: 0.6 }}
                         transition={springSnappy}
-                        className="inline-flex max-w-full items-center gap-1 rounded-full bg-white py-1 pl-3 pr-1 text-[13px] font-semibold text-primary shadow-sm ring-1 ring-primary/25"
+                        className="inline-flex max-w-full items-center gap-1 rounded-full bg-white py-1 pl-3 pr-1 type-meta font-semibold text-primary shadow-sm ring-1 ring-primary/25"
                       >
                         <span className="text-on-surface-variant">{APPLICANT_FILTER_LABELS[k]}:</span>
                         <span className="max-w-[12rem] truncate">{chipValue(k)}</span>
@@ -567,7 +568,7 @@ function PelamarContent() {
                       </motion.span>
                     ))}
                   </AnimatePresence>
-                  <button onClick={resetFilters} className="min-h-9 px-2 text-[13px] font-bold text-on-surface-variant underline underline-offset-2 hover:text-primary">
+                  <button onClick={resetFilters} className="min-h-9 px-2 type-meta font-bold text-on-surface-variant underline underline-offset-2 hover:text-primary">
                     Reset semua
                   </button>
                 </motion.div>
@@ -628,7 +629,7 @@ function PelamarContent() {
             <div className="sticky top-0 z-10 flex items-center gap-2 bg-surface/90 px-2 py-2 backdrop-blur">
               <button
                 onClick={() => setMobileDetailOpen(false)}
-                className="flex min-h-11 items-center gap-1 rounded-xl px-3 text-sm font-bold text-on-surface-variant active:bg-primary/5"
+                className="flex min-h-11 items-center gap-1 rounded-xl px-3 type-body font-bold text-on-surface-variant active:bg-primary/5"
               >
                 <span className="material-symbols-outlined">arrow_back</span>
                 Daftar pelamar
@@ -641,26 +642,7 @@ function PelamarContent() {
         )}
       </AnimatePresence>
 
-      {/* Bilah aksi massal — melayang di atas bottom nav */}
-      <AnimatePresence>
-        {selectedIds.size > 0 && (
-          <motion.div
-            className="fixed inset-x-3 bottom-[calc(max(0.75rem,env(safe-area-inset-bottom))+5.5rem)] z-40 flex items-center gap-3 rounded-2xl bg-inverse-surface px-4 py-3 text-inverse-on-surface shadow-float-hover md:inset-x-auto md:bottom-6 md:right-8 md:min-w-[26rem]"
-            initial={{ y: 80, opacity: 0 }}
-            animate={{ y: 0, opacity: 1 }}
-            exit={{ y: 80, opacity: 0 }}
-            transition={springSoft}
-          >
-            <span className="text-sm font-bold tabular-nums">{selectedIds.size} dipilih</span>
-            <button onClick={() => setSelectedIds(new Set())} className="min-h-9 px-2 text-sm font-semibold text-inverse-on-surface/70 underline underline-offset-2 hover:text-inverse-on-surface">
-              Batal
-            </button>
-            <Button variant="danger" size="sm" icon="delete_sweep" loading={bulkDeleting} onClick={handleBulkDelete} className="ml-auto">
-              Hapus
-            </Button>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      <BulkBar count={selectedIds.size} onClear={() => setSelectedIds(new Set())} onDelete={handleBulkDelete} loading={bulkDeleting} />
 
       {/* Sheet filter (HP) */}
       <Sheet
@@ -736,7 +718,7 @@ function PelamarContent() {
 // Wrap with Suspense to allow useSearchParams properly
 export default function PelamarDashboard() {
   return (
-    <Suspense fallback={<div className="p-8 text-center text-sm text-on-surface-variant">Memuat halaman…</div>}>
+    <Suspense fallback={<div className="p-8 text-center type-body text-on-surface-variant">Memuat halaman…</div>}>
       <PelamarContent />
     </Suspense>
   );

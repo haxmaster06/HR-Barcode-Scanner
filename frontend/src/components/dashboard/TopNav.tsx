@@ -209,7 +209,7 @@ export default function TopNav() {
         >
           <span className="material-symbols-outlined">notifications</span>
           {unreadCount > 0 && (
-            <span className="absolute top-1.5 right-1.5 flex items-center justify-center min-w-[18px] h-[18px] px-1 bg-error text-white text-[10px] font-black rounded-full ring-2 ring-white animate-in zoom-in">
+            <span className="absolute top-1.5 right-1.5 flex items-center justify-center min-w-[18px] h-[18px] px-1 bg-error text-white text-[11px] font-black leading-none rounded-full ring-2 ring-white animate-in zoom-in">
               {unreadCount > 99 ? '99+' : unreadCount}
             </span>
           )}
@@ -224,13 +224,13 @@ export default function TopNav() {
             <>
               <div className="flex items-center justify-between gap-3 border-b border-outline-variant/25 px-4 py-3">
                 <div>
-                  <h3 className="font-headline text-base font-extrabold text-on-surface">Notifikasi</h3>
-                  <p className="text-xs text-on-surface-variant">{unreadCount > 0 ? `${unreadCount} belum dibaca` : 'Semua sudah dibaca'}</p>
+                  <h3 className="type-title text-on-surface">Notifikasi</h3>
+                  <p className="type-meta text-on-surface-variant">{unreadCount > 0 ? `${unreadCount} belum dibaca` : 'Semua sudah dibaca'}</p>
                 </div>
                 {notifications.length > 0 && (
                   <div className="flex items-center gap-1">
                     {unreadCount > 0 && (
-                      <button onClick={handleMarkAllAsRead} className="min-h-9 rounded-lg px-2.5 text-xs font-bold text-primary hover:bg-primary/5 transition-colors">
+                      <button onClick={handleMarkAllAsRead} className="min-h-9 rounded-lg px-2.5 type-meta font-bold text-primary hover:bg-primary/5 transition-colors">
                         Tandai dibaca
                       </button>
                     )}
@@ -247,8 +247,8 @@ export default function TopNav() {
                     <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/8 text-primary">
                       <span className="material-symbols-outlined">notifications_off</span>
                     </span>
-                    <p className="text-sm font-semibold text-on-surface">Belum ada notifikasi</p>
-                    <p className="text-xs text-on-surface-variant">Lamaran baru akan muncul di sini secara realtime.</p>
+                    <p className="type-body font-semibold text-on-surface">Belum ada notifikasi</p>
+                    <p className="type-meta text-on-surface-variant">Lamaran baru akan muncul di sini secara realtime.</p>
                   </div>
                 ) : (
                   <ul className="divide-y divide-outline-variant/20">
@@ -261,9 +261,9 @@ export default function TopNav() {
                         >
                           <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${!notif.read ? 'bg-primary' : 'bg-transparent'}`} />
                           <span className="min-w-0 flex-1">
-                            <span className={`block truncate text-sm ${!notif.read ? 'font-bold text-on-surface' : 'font-semibold text-on-surface-variant'}`}>{notif.title}</span>
-                            <span className="mt-0.5 block text-xs leading-relaxed text-on-surface-variant line-clamp-2">{notif.message}</span>
-                            <span className="mt-1.5 block text-[11px] font-medium text-outline">{relativeTime(notif.created_at)}</span>
+                            <span className={`block truncate type-body ${!notif.read ? 'font-bold text-on-surface' : 'font-semibold text-on-surface-variant'}`}>{notif.title}</span>
+                            <span className="mt-0.5 block type-meta leading-relaxed text-on-surface-variant line-clamp-2">{notif.message}</span>
+                            <span className="mt-1.5 block type-meta font-medium text-outline">{relativeTime(notif.created_at)}</span>
                           </span>
                         </button>
                         <button
@@ -283,7 +283,7 @@ export default function TopNav() {
               <Link
                 href="/dashboard/applicants"
                 onClick={() => close()}
-                className="flex min-h-12 items-center justify-center gap-1 border-t border-outline-variant/25 text-sm font-bold text-primary hover:bg-primary/[0.03] transition-colors rounded-b-2xl"
+                className="flex min-h-12 items-center justify-center gap-1 border-t border-outline-variant/25 type-body font-bold text-primary hover:bg-primary/[0.03] transition-colors rounded-b-2xl"
               >
                 Lihat semua pelamar <span className="material-symbols-outlined text-[18px]">arrow_forward</span>
               </Link>

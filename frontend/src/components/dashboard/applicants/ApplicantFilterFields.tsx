@@ -61,7 +61,7 @@ interface Props {
   columns?: 1 | 2;
 }
 
-const labelClass = 'block text-[11px] font-bold uppercase tracking-wider text-on-surface-variant mb-2 ml-1';
+const labelClass = 'block type-overline text-on-surface-variant mb-2 ml-1';
 /** Opsi yang nilai = labelnya (backend menerima label apa adanya). */
 const same = (labels: string[]) => labels.map((l) => ({ value: l, label: l }));
 
@@ -96,7 +96,7 @@ export default function ApplicantFilterFields({ values, onChange, campaigns, edu
             onChange={(ids) => onChange('education', ids.join(','))}
           />
         ) : (
-          <p className="text-xs text-outline-variant ml-1">Memuat jenjang pendidikan…</p>
+          <p className="type-meta text-outline ml-1">Memuat jenjang pendidikan…</p>
         )}
       </div>
 

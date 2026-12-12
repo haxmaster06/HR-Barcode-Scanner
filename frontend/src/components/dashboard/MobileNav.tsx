@@ -38,7 +38,7 @@ export default function MobileNav() {
       >
         {icon}
       </motion.span>
-      <span className="relative text-[11px] font-bold leading-none">{label}</span>
+      <span className="relative type-meta font-bold leading-none">{label}</span>
     </>
   );
 
@@ -94,7 +94,7 @@ export default function MobileNav() {
                   <span className={clsx('flex h-10 w-10 items-center justify-center rounded-xl', active ? 'bg-primary/10' : 'text-on-surface-variant')}>
                     <span className="material-symbols-outlined text-[22px]">{item.icon}</span>
                   </span>
-                  <span className="flex-1 text-[15px]">{item.label}</span>
+                  <span className="flex-1 type-body">{item.label}</span>
                   <span className="material-symbols-outlined text-[20px] text-outline">chevron_right</span>
                 </Link>
               </li>
@@ -105,7 +105,7 @@ export default function MobileNav() {
               <span className="flex h-10 w-10 items-center justify-center rounded-xl">
                 <span className="material-symbols-outlined text-[22px]">logout</span>
               </span>
-              <span className="text-[15px]">Keluar</span>
+              <span className="type-body">Keluar</span>
             </button>
           </li>
         </ul>

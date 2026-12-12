@@ -24,7 +24,7 @@ export default function Select({ value, onChange, options, ariaLabel, className 
       <ListboxButton
         aria-label={ariaLabel}
         className={clsx(
-          'group flex w-full min-h-11 items-center justify-between gap-2 rounded-xl border border-outline-variant/50 bg-white px-3.5 text-left text-sm font-medium text-on-surface transition-all hover:border-outline-variant focus:outline-none data-[focus]:border-primary data-[focus]:ring-[3.5px] data-[focus]:ring-primary/12 data-[open]:border-primary',
+          'group flex w-full min-h-11 items-center justify-between gap-2 rounded-xl border border-outline-variant/50 bg-white px-3.5 text-left type-body font-medium text-on-surface transition-all hover:border-outline-variant focus:outline-none data-[focus]:border-primary data-[focus]:ring-[3.5px] data-[focus]:ring-primary/12 data-[open]:border-primary',
           className,
         )}
       >
@@ -40,7 +40,7 @@ export default function Select({ value, onChange, options, ariaLabel, className 
           <ListboxOption
             key={o.value}
             value={o.value}
-            className="group flex min-h-10 cursor-pointer items-center gap-2 rounded-lg px-3 text-sm text-on-surface data-[focus]:bg-primary/6 data-[selected]:font-bold data-[selected]:text-primary"
+            className="group flex min-h-10 cursor-pointer items-center gap-2 rounded-lg px-3 type-body text-on-surface data-[focus]:bg-primary/6 data-[selected]:font-bold data-[selected]:text-primary"
           >
             <span className="material-symbols-outlined invisible text-[18px] group-data-[selected]:visible">check</span>
             <span className="truncate">{o.label}</span>

@@ -39,11 +39,11 @@ function SortHeader({ column, label, active, direction, onSort, className }: {
     <button
       type="button"
       onClick={() => onSort(column)}
-      className={clsx('group inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider transition-colors', active ? 'text-primary' : 'text-on-surface-variant hover:text-primary', className)}
+      className={clsx('group inline-flex items-center gap-1 type-overline transition-colors', active ? 'text-primary' : 'text-on-surface-variant hover:text-primary', className)}
       aria-label={`Urutkan berdasarkan ${label}`}
     >
       {label}
-      <span className={clsx('material-symbols-outlined text-[15px] transition-transform', active ? '' : 'opacity-30 group-hover:opacity-70', active && direction === 'desc' && 'rotate-180')}>
+      <span className={clsx('material-symbols-outlined type-body transition-transform', active ? '' : 'opacity-30 group-hover:opacity-70', active && direction === 'desc' && 'rotate-180')}>
         {active ? 'arrow_upward' : 'unfold_more'}
       </span>
     </button>
@@ -93,7 +93,7 @@ export default function ApplicantList(props: Props) {
         </label>
         <div className="flex flex-1 items-center gap-4 md:contents">
           <SortHeader column="name" label="Pelamar" active={sortColumn === 'name'} {...sortProps} />
-          <span className="hidden text-[11px] font-bold uppercase tracking-wider text-on-surface-variant md:block">Profil</span>
+          <span className="hidden type-overline text-on-surface-variant md:block">Profil</span>
           <SortHeader column="score" label="Skor" active={sortColumn === 'score'} {...sortProps} className="ml-auto md:ml-0" />
           <SortHeader column="status" label="Status" active={sortColumn === 'status'} {...sortProps} className="max-md:hidden" />
         </div>
@@ -153,9 +153,9 @@ export default function ApplicantList(props: Props) {
                   <div className="flex min-w-0 flex-1 items-center gap-3">
                     <ApplicantAvatar applicant={app} />
                     <div className="min-w-0 flex-1">
-                      <p className={clsx('truncate text-[15px] md:text-sm', selected ? 'font-extrabold text-primary' : 'font-bold text-on-surface')}>{app.name}</p>
-                      <p className="truncate text-[13px] text-on-surface-variant md:text-sm">{app.campaign?.title || 'Umum'}</p>
-                      <p className="mt-0.5 truncate text-xs text-outline md:text-[11px]">
+                      <p className={clsx('truncate type-heading ', selected ? 'font-extrabold text-primary' : 'font-bold text-on-surface')}>{app.name}</p>
+                      <p className="truncate type-meta text-on-surface-variant ">{app.campaign?.title || 'Umum'}</p>
+                      <p className="mt-0.5 truncate type-meta text-outline ">
                         {meta && <span className="font-semibold text-on-surface-variant md:hidden">{meta} · </span>}
                         {relativeDate(app.created_at)}
                       </p>
@@ -163,14 +163,14 @@ export default function ApplicantList(props: Props) {
                   </div>
 
                   {/* Profil (desktop) */}
-                  <p className="hidden truncate text-sm text-on-surface md:block">
+                  <p className="hidden truncate type-body text-on-surface md:block">
                     {app.education || '-'}
-                    {app.gender && GENDER_LABELS[app.gender] && <span className="block text-[11px] text-on-surface-variant">{GENDER_LABELS[app.gender]}</span>}
+                    {app.gender && GENDER_LABELS[app.gender] && <span className="block type-meta text-on-surface-variant">{GENDER_LABELS[app.gender]}</span>}
                   </p>
 
                   {/* Skor + status: bertumpuk di HP, kolom di desktop */}
                   <div className="flex shrink-0 flex-col items-end gap-1.5 md:contents">
-                    {isScored(app) ? <ScoreMeter score={app.score} /> : <span className="text-xs font-semibold text-outline" title="Skor dinonaktifkan">Tanpa skor</span>}
+                    {isScored(app) ? <ScoreMeter score={app.score} /> : <span className="type-meta font-semibold text-outline" title="Skor dinonaktifkan">Tanpa skor</span>}
                     <StatusPill status={app.status} />
                   </div>
                 </motion.li>
@@ -183,7 +183,7 @@ export default function ApplicantList(props: Props) {
       {/* Paginasi */}
       {pagination && pagination.last_page > 1 && (
         <div className="flex items-center justify-between gap-3 border-t border-outline-variant/30 px-4 py-3">
-          <p className="text-xs text-on-surface-variant">
+          <p className="type-meta text-on-surface-variant">
             <span className="font-bold text-on-surface tabular-nums">{from}–{to}</span> dari <span className="font-bold text-on-surface tabular-nums">{pagination.total}</span>
           </p>
           <div className="flex items-center gap-1">
@@ -195,7 +195,7 @@ export default function ApplicantList(props: Props) {
             >
               <span className="material-symbols-outlined">chevron_left</span>
             </button>
-            <span className="px-2 text-sm font-semibold tabular-nums md:hidden">{currentPage} / {pagination.last_page}</span>
+            <span className="px-2 type-body font-semibold tabular-nums md:hidden">{currentPage} / {pagination.last_page}</span>
             <div className="hidden items-center gap-1 md:flex">
               {Array.from({ length: pagination.last_page }, (_, i) => i + 1).map((n) => {
                 const far = pagination.last_page > 7 && n !== 1 && n !== pagination.last_page && Math.abs(n - currentPage) > 1;
@@ -205,7 +205,7 @@ export default function ApplicantList(props: Props) {
                     key={n}
                     onClick={() => onPageChange(n)}
                     aria-current={currentPage === n ? 'page' : undefined}
-                    className={clsx('relative h-9 min-w-9 rounded-lg px-2 text-sm font-bold tabular-nums transition-colors', currentPage === n ? 'text-on-primary' : 'text-on-surface-variant hover:bg-primary/5')}
+                    className={clsx('relative h-9 min-w-9 rounded-lg px-2 type-body font-bold tabular-nums transition-colors', currentPage === n ? 'text-on-primary' : 'text-on-surface-variant hover:bg-primary/5')}
                   >
                     {currentPage === n && <motion.span layoutId="applicant-page" transition={springSnappy} className="absolute inset-0 rounded-lg bg-primary shadow-md shadow-primary/25" />}
                     <span className="relative">{n}</span>

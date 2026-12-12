@@ -35,7 +35,7 @@ export default function ChipGroup<T extends string | number>({ options, selected
             whileTap={{ scale: 0.9 }}
             transition={springSnappy}
             className={clsx(
-              'inline-flex items-center gap-1 min-h-11 px-3.5 rounded-full border text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-primary',
+              'inline-flex items-center gap-1 min-h-11 px-3.5 rounded-full border type-body font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-primary',
               on
                 ? 'bg-primary border-primary text-on-primary shadow-md shadow-primary/25'
                 : 'bg-white border-outline-variant/60 text-on-surface-variant hover:border-primary/50 hover:text-primary',

@@ -20,8 +20,8 @@ const VARIANTS: Record<Variant, string> = {
 };
 
 const SIZES: Record<Size, string> = {
-  md: 'min-h-11 px-4 text-sm gap-2 rounded-xl',
-  sm: 'min-h-9 px-3 text-xs gap-1.5 rounded-lg',
+  md: 'min-h-11 px-4 type-body gap-2 rounded-xl',
+  sm: 'min-h-9 px-3 type-meta gap-1.5 rounded-lg',
 };
 
 /** Tombol standar dashboard & area kandidat. Efek tekan via transform (murah di HP). */

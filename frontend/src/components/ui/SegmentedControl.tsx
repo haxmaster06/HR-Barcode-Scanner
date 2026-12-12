@@ -37,7 +37,7 @@ export default function SegmentedControl<T extends string>({ options, value, onC
             aria-checked={active}
             onClick={() => onChange(o.value)}
             className={clsx(
-              'relative flex-1 min-h-11 px-3 rounded-lg text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-primary',
+              'relative flex-1 min-h-11 whitespace-nowrap px-3 rounded-lg type-body font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-primary',
               active ? 'text-on-primary' : 'text-on-surface-variant hover:text-on-surface',
             )}
           >

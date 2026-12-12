@@ -44,7 +44,7 @@ function Section({ title, children, aside }: { title: string; children: React.Re
   return (
     <section className="border-t border-outline-variant/30 px-5 py-4">
       <div className="mb-3 flex items-center justify-between gap-2">
-        <h3 className="text-[11px] font-bold uppercase tracking-wider text-on-surface-variant">{title}</h3>
+        <h3 className="type-overline text-on-surface-variant">{title}</h3>
         {aside}
       </div>
       {children}
@@ -84,11 +84,11 @@ export default function ApplicantDetailPanel(p: Props) {
           <ApplicantAvatar applicant={a} size="lg" />
         </button>
         <div className="min-w-0 flex-1">
-          <h2 className="font-headline text-xl font-extrabold leading-tight text-on-surface">{a.name}</h2>
-          <p className="mt-0.5 truncate text-sm font-semibold text-primary">{a.campaign?.title || 'Umum'}</p>
+          <h2 className="type-title text-on-surface">{a.name}</h2>
+          <p className="mt-0.5 truncate type-body font-semibold text-primary">{a.campaign?.title || 'Umum'}</p>
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <StatusPill status={a.status} />
-            {a.created_at && <span className="text-xs text-outline">Melamar {relativeDate(a.created_at)}</span>}
+            {a.created_at && <span className="type-meta text-outline">Melamar {relativeDate(a.created_at)}</span>}
           </div>
         </div>
       </header>
@@ -97,11 +97,11 @@ export default function ApplicantDetailPanel(p: Props) {
       <div className="grid gap-2 px-5 pb-4">
         <a href={a.phone ? `tel:${a.phone}` : undefined} className={clsx('flex min-h-11 items-center gap-2 rounded-xl px-3 ring-1 ring-outline-variant/50 transition-colors', a.phone ? 'hover:ring-primary/40 hover:text-primary' : 'pointer-events-none opacity-50')}>
           <span className="material-symbols-outlined text-[20px] text-primary">call</span>
-          <span className="truncate text-sm font-semibold">{a.phone || 'Tidak ada'}</span>
+          <span className="truncate type-body font-semibold">{a.phone || 'Tidak ada'}</span>
         </a>
         <a href={a.email ? `mailto:${a.email}` : undefined} className={clsx('flex min-h-11 items-center gap-2 rounded-xl px-3 ring-1 ring-outline-variant/50 transition-colors', a.email ? 'hover:ring-primary/40 hover:text-primary' : 'pointer-events-none opacity-50')}>
           <span className="material-symbols-outlined text-[20px] text-primary">mail</span>
-          <span className="truncate text-sm font-semibold">{a.email || 'Tidak ada'}</span>
+          <span className="truncate type-body font-semibold">{a.email || 'Tidak ada'}</span>
         </a>
       </div>
 
@@ -118,7 +118,7 @@ export default function ApplicantDetailPanel(p: Props) {
                 disabled={current || p.statusBusy}
                 onClick={() => p.onChangeStatus(s.value)}
                 className={clsx(
-                  'flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-xl text-xs font-bold transition-colors disabled:cursor-default',
+                  'flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-xl type-meta font-bold transition-colors disabled:cursor-default',
                   current ? s.active : clsx('bg-white ring-1 ring-inset', s.idle),
                 )}
               >
@@ -135,8 +135,8 @@ export default function ApplicantDetailPanel(p: Props) {
         <dl className="divide-y divide-outline-variant/20">
           {info.map((row) => (
             <div key={row.label} className="flex items-baseline justify-between gap-4 py-2">
-              <dt className="shrink-0 text-sm text-on-surface-variant">{row.label}</dt>
-              <dd className="min-w-0 truncate text-right text-sm font-semibold text-on-surface" title={row.value}>
+              <dt className="shrink-0 type-body text-on-surface-variant">{row.label}</dt>
+              <dd className="min-w-0 truncate text-right type-body font-semibold text-on-surface" title={row.value}>
                 {row.href ? <a href={row.href} target="_blank" rel="noreferrer" className="text-primary hover:underline">{row.value}</a> : row.value}
               </dd>
             </div>
@@ -167,18 +167,18 @@ export default function ApplicantDetailPanel(p: Props) {
                 initial={{ scale: 0.6, opacity: 0 }}
                 animate={{ scale: 1, opacity: 1 }}
                 transition={{ type: 'spring', stiffness: 300, damping: 16 }}
-                className={clsx('font-headline text-5xl font-extrabold leading-none tabular-nums', tone.text)}
+                className={clsx('type-kpi', tone.text)}
               >
                 {a.score}
               </motion.span>
               <div className="pb-1">
-                <p className="text-xs text-on-surface-variant">dari 100</p>
-                <p className={clsx('text-sm font-bold', tone.text)}>{tone.label}</p>
+                <p className="type-meta text-on-surface-variant">dari 100</p>
+                <p className={clsx('type-body font-bold', tone.text)}>{tone.label}</p>
               </div>
             </div>
             {scoreBreakdown(a).map((s, i) => (
               <div key={s.label}>
-                <div className="mb-1 flex justify-between text-sm">
+                <div className="mb-1 flex justify-between type-body">
                   <span className="text-on-surface-variant">{s.label}</span>
                   <span className="font-bold tabular-nums text-on-surface">{s.val}</span>
                 </div>
@@ -194,11 +194,11 @@ export default function ApplicantDetailPanel(p: Props) {
             ))}
           </div>
         ) : (
-          <p className="rounded-xl border border-dashed border-outline-variant/60 px-4 py-3 text-sm text-on-surface-variant">
+          <p className="rounded-xl border border-dashed border-outline-variant/60 px-4 py-3 type-body text-on-surface-variant">
             Penilaian otomatis dinonaktifkan untuk pelamar ini.
           </p>
         )}
-        {!scored && a.is_scoring_enabled !== false && <p className="mt-2 text-xs text-outline">Penilaian kampanye ini sedang nonaktif.</p>}
+        {!scored && a.is_scoring_enabled !== false && <p className="mt-2 type-meta text-outline">Penilaian kampanye ini sedang nonaktif.</p>}
       </Section>
 
       {/* Dokumen */}
@@ -210,9 +210,9 @@ export default function ApplicantDetailPanel(p: Props) {
             return (
               <li key={doc.key} className={clsx('flex min-h-12 items-center gap-3', !has && 'opacity-45')}>
                 <span className="material-symbols-outlined text-[20px] text-primary">{doc.icon}</span>
-                <span className="flex-1 text-sm font-medium text-on-surface">{doc.label}</span>
+                <span className="flex-1 type-body font-medium text-on-surface">{doc.label}</span>
                 {!has ? (
-                  <span className="text-xs text-outline">Tidak ada</span>
+                  <span className="type-meta text-outline">Tidak ada</span>
                 ) : (
                   <span className="flex items-center gap-1">
                     {doc.isImage && (
@@ -248,14 +248,14 @@ export default function ApplicantDetailPanel(p: Props) {
           {certs.length === 0 ? (
             <li className="flex min-h-12 items-center gap-3 opacity-45">
               <span className="material-symbols-outlined text-[20px] text-primary">workspace_premium</span>
-              <span className="flex-1 text-sm font-medium text-on-surface">Sertifikat</span>
-              <span className="text-xs text-outline">Tidak ada</span>
+              <span className="flex-1 type-body font-medium text-on-surface">Sertifikat</span>
+              <span className="type-meta text-outline">Tidak ada</span>
             </li>
           ) : (
             certs.map((_, idx) => (
               <li key={`cert-${idx}`} className="flex min-h-12 items-center gap-3">
                 <span className="material-symbols-outlined text-[20px] text-primary">workspace_premium</span>
-                <span className="flex-1 text-sm font-medium text-on-surface">Sertifikat {idx + 1}</span>
+                <span className="flex-1 type-body font-medium text-on-surface">Sertifikat {idx + 1}</span>
                 <a
                   href={a.file_urls?.document_sertifikat?.[idx]}
                   target="_blank"

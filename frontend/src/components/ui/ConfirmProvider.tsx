@@ -76,7 +76,7 @@ export default function ConfirmProvider({ children }: { children: ReactNode }) {
           </>
         }
       >
-        {options?.message && <div className="text-sm leading-relaxed text-on-surface-variant">{options.message}</div>}
+        {options?.message && <div className="type-body leading-relaxed text-on-surface-variant">{options.message}</div>}
       </Sheet>
     </ConfirmContext.Provider>
   );

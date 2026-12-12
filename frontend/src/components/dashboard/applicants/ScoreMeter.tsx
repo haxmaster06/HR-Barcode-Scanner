@@ -9,7 +9,7 @@ export default function ScoreMeter({ score, className }: { score: number; classN
   const tone = scoreTone(score);
   return (
     <div className={clsx('flex items-center gap-2', className)} title={tone.label}>
-      <span className={clsx('w-7 text-right md:w-9 font-headline text-sm font-extrabold tabular-nums', tone.text)}>{score}</span>
+      <span className={clsx('w-7 text-right md:w-9 font-headline type-body font-extrabold tabular-nums', tone.text)}>{score}</span>
       <span className="h-1.5 w-10 overflow-hidden md:w-14 rounded-full bg-primary/10">
         <motion.span
           className={clsx('block h-full origin-left rounded-full', tone.bar)}

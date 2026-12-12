@@ -5,7 +5,7 @@ import { useSearchParams, useRouter } from 'next/navigation';
 import { Popover, PopoverButton, PopoverPanel, Dialog, DialogPanel, DialogBackdrop } from '@headlessui/react';
 import clsx from 'clsx';
 import { getApplicantsChannel } from '@/lib/echo';
-import ApplicantFilterFields, { APPLICANT_FILTER_DEFAULTS, APPLICANT_FILTER_LABELS, type ApplicantFilterValues } from '@/components/dashboard/applicants/ApplicantFilterFields';
+import ApplicantFilterFields, { APPLICANT_FILTER_DEFAULTS, APPLICANT_FILTER_LABELS, GENDER_LABELS, type ApplicantFilterValues, type EducationLevelOption } from '@/components/dashboard/applicants/ApplicantFilterFields';
 import ApplicantMessageModal from '@/components/dashboard/ApplicantMessageModal';
 import type { ApplicantStatus, MessageTemplateRecord } from '@/lib/messageTemplate';
 
@@ -98,7 +98,9 @@ function PelamarContent() {
   const [campaignFilter, setCampaignFilter] = useState(initialCampaign);
   const [priorityFilter, setPriorityFilter] = useState('Semua Prioritas');
   const [statusFilter, setStatusFilter] = useState('Semua Status');
-  const [eduFilter, setEduFilter] = useState('Semua Pendidikan');
+  const [eduFilter, setEduFilter] = useState(''); // id jenjang dipisah koma
+  const [genderFilter, setGenderFilter] = useState('');
+  const [educationLevels, setEducationLevels] = useState<EducationLevelOption[]>([]);
   const [dateFilter, setDateFilter] = useState('Semua Waktu');
   
   const [applicants, setApplicants] = useState<Applicant[]>([]);
@@ -366,6 +368,15 @@ function PelamarContent() {
       }
     };
     fetchCampaigns();
+
+    // Jenjang pendidikan master untuk filter multi-pilih
+    fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:7100'}/api/master/education-levels?per_page=100&is_active=1`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        const items: EducationLevelOption[] = json?.data?.data ?? [];
+        setEducationLevels(items.map(({ id, name }) => ({ id, name })));
+      })
+      .catch((err) => console.error('Failed to fetch education levels for filter:', err));
   }, []);
 
   // Realtime: listen for new applicants via Reverb WebSocket
@@ -399,7 +410,8 @@ function PelamarContent() {
       if (statusFilter !== 'Semua Status') params.append('status', statusFilter);
       if (scoreFilter !== 'Semua Skor') params.append('score_range', scoreFilter);
       if (priorityFilter !== 'Semua Prioritas') params.append('priority', priorityFilter);
-      if (eduFilter !== 'Semua Pendidikan') params.append('education', eduFilter);
+      if (eduFilter) params.append('education_levels', eduFilter);
+      if (genderFilter) params.append('gender', genderFilter);
       if (expFilter !== 'Semua Pengalaman') params.append('experience', expFilter);
       if (dateFilter !== 'Semua Waktu') params.append('date_filter', dateFilter);
       
@@ -436,7 +448,7 @@ function PelamarContent() {
     } finally {
       setLoading(false);
     }
-  }, [searchQuery, campaignFilter, statusFilter, scoreFilter, priorityFilter, eduFilter, expFilter, dateFilter, sortColumn, sortDirection, searchParams, selectedId]);
+  }, [searchQuery, campaignFilter, statusFilter, scoreFilter, priorityFilter, eduFilter, genderFilter, expFilter, dateFilter, sortColumn, sortDirection, searchParams, selectedId]);
 
   // Initial fetch and fetch on filter change
   useEffect(() => {
@@ -444,7 +456,7 @@ function PelamarContent() {
       fetchApplicants(1);
     }, 300); // Debounce search/filter changes
     return () => clearTimeout(timer);
-  }, [searchQuery, campaignFilter, statusFilter, scoreFilter, priorityFilter, eduFilter, expFilter, dateFilter]);
+  }, [searchQuery, campaignFilter, statusFilter, scoreFilter, priorityFilter, eduFilter, genderFilter, expFilter, dateFilter]);
 
   // Fetch when page or sort changes (instantly)
   useEffect(() => {
@@ -477,7 +489,8 @@ function PelamarContent() {
     setStatusFilter('Semua Status');
     setScoreFilter('Semua Skor');
     setPriorityFilter('Semua Prioritas');
-    setEduFilter('Semua Pendidikan');
+    setEduFilter('');
+    setGenderFilter('');
     setExpFilter('Semua Pengalaman');
     setDateFilter('Semua Waktu');
     setCurrentPage(1);
@@ -528,6 +541,7 @@ function PelamarContent() {
 
   // --- Filter ringkas: nilai, setter, dan daftar chip aktif ---
   const filterValues: ApplicantFilterValues = {
+    gender: genderFilter,
     status: statusFilter,
     score: scoreFilter,
     campaign: campaignFilter,
@@ -537,6 +551,7 @@ function PelamarContent() {
     date: dateFilter,
   };
   const filterSetters: Record<keyof ApplicantFilterValues, (v: string) => void> = {
+    gender: setGenderFilter,
     status: setStatusFilter,
     score: setScoreFilter,
     campaign: setCampaignFilter,
@@ -549,6 +564,16 @@ function PelamarContent() {
   const activeFilterKeys = (Object.keys(filterValues) as (keyof ApplicantFilterValues)[]).filter(
     (k) => filterValues[k] !== APPLICANT_FILTER_DEFAULTS[k]
   );
+  // Label ramah untuk nilai chip: kode status/gender & id jenjang diterjemahkan.
+  const chipValue = (k: keyof ApplicantFilterValues): string => {
+    const v = filterValues[k];
+    if (k === 'status') return STATUS_CHIP_LABELS[v] ?? v;
+    if (k === 'gender') return GENDER_LABELS[v] ?? v;
+    if (k === 'education') {
+      return v.split(',').map((id) => educationLevels.find((l) => String(l.id) === id)?.name ?? id).join(', ');
+    }
+    return v;
+  };
 
   return (
     <main className="min-h-screen">
@@ -642,7 +667,7 @@ function PelamarContent() {
                     )}
                   </PopoverButton>
                   <PopoverPanel anchor="bottom end" className="z-30 mt-2 w-[520px] max-w-[90vw] rounded-2xl border border-outline-variant/15 bg-surface-container-lowest p-5 shadow-xl">
-                    <ApplicantFilterFields values={filterValues} onChange={handleFilterChange} campaigns={allCampaigns} columns={2} />
+                    <ApplicantFilterFields values={filterValues} onChange={handleFilterChange} campaigns={allCampaigns} educationLevels={educationLevels} columns={2} />
                     <div className="flex justify-end mt-4">
                       <button onClick={resetFilters} className="flex items-center gap-2 text-[11px] font-bold text-outline-variant hover:text-primary transition-colors">
                         <span className="material-symbols-outlined text-[16px]">restart_alt</span>
@@ -671,7 +696,7 @@ function PelamarContent() {
                   {activeFilterKeys.map(k => (
                     <span key={k} className="inline-flex items-center gap-1.5 max-w-full pl-2.5 pr-1 py-1 rounded-full bg-primary/8 border border-primary/15 text-primary text-[11px] font-semibold">
                       <span className="opacity-60">{APPLICANT_FILTER_LABELS[k]}:</span>
-                      <span className="truncate max-w-[130px]">{k === 'status' ? (STATUS_CHIP_LABELS[filterValues[k]] ?? filterValues[k]) : filterValues[k]}</span>
+                      <span className="truncate max-w-[160px]">{chipValue(k)}</span>
                       <button
                         onClick={() => handleFilterChange(k, APPLICANT_FILTER_DEFAULTS[k])}
                         className="w-4 h-4 flex items-center justify-center rounded-full hover:bg-primary/15 transition-colors"
@@ -699,7 +724,7 @@ function PelamarContent() {
                       <span className="material-symbols-outlined text-[20px]">close</span>
                     </button>
                   </div>
-                  <ApplicantFilterFields values={filterValues} onChange={handleFilterChange} campaigns={allCampaigns} columns={1} />
+                  <ApplicantFilterFields values={filterValues} onChange={handleFilterChange} campaigns={allCampaigns} educationLevels={educationLevels} columns={1} />
                   <div className="flex gap-2 mt-6">
                     <button onClick={resetFilters} className="flex-1 h-11 rounded-xl text-sm font-bold border border-outline-variant/30 text-on-surface-variant hover:bg-surface-container-high transition-colors flex items-center justify-center gap-2">
                       <span className="material-symbols-outlined text-[18px]">restart_alt</span>
@@ -781,7 +806,9 @@ function PelamarContent() {
                         <div className="font-semibold text-sm text-on-surface truncate">{app.name}</div>
                         <div className="text-[10px] text-outline-variant font-medium truncate flex items-center gap-1">
                           <span className="material-symbols-outlined text-[12px] text-outline-variant/50">work</span>
-                          {app.campaign?.title || 'General'}
+                          <span className="truncate">{app.campaign?.title || 'General'}</span>
+                          {app.education && <span className="shrink-0 text-outline">· {app.education}</span>}
+                          {app.gender && GENDER_LABELS[app.gender] && <span className="shrink-0 text-outline">· {GENDER_LABELS[app.gender]}</span>}
                         </div>
                       </div>
                       <div className="hidden md:block col-span-3 truncate min-w-0">

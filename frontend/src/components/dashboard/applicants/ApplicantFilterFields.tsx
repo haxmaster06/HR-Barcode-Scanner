@@ -1,32 +1,47 @@
 'use client';
 
+import SegmentedControl from '@/components/ui/SegmentedControl';
+import ChipGroup from '@/components/ui/ChipGroup';
+
 /**
- * Kumpulan kontrol filter pelamar (7 select). Presentational — semua nilai &
- * perubahan dikelola induk. Dipakai bersama di Popover desktop & bottom-sheet mobile.
+ * Kumpulan kontrol filter pelamar. Presentational — semua nilai & perubahan
+ * dikelola induk. Dipakai bersama di Popover desktop & bottom-sheet mobile.
  */
 
 export interface ApplicantFilterValues {
+  /** '' | 'male' | 'female' — dikirim apa adanya sebagai `gender`. */
+  gender: string;
   status: string;
   score: string;
   campaign: string;
   priority: string;
+  /** Id jenjang master dipisah koma ('' = semua) — dikirim sebagai `education_levels`. */
   education: string;
   experience: string;
   date: string;
 }
 
+export interface EducationLevelOption {
+  id: number;
+  name: string;
+}
+
+export const GENDER_LABELS: Record<string, string> = { male: 'Laki-laki', female: 'Perempuan' };
+
 export const APPLICANT_FILTER_DEFAULTS: ApplicantFilterValues = {
+  gender: '',
   status: 'Semua Status',
   score: 'Semua Skor',
   campaign: 'Semua Posisi',
   priority: 'Semua Prioritas',
-  education: 'Semua Pendidikan',
+  education: '',
   experience: 'Semua Pengalaman',
   date: 'Semua Waktu',
 };
 
 /** Label pendek untuk chip filter aktif. */
 export const APPLICANT_FILTER_LABELS: Record<keyof ApplicantFilterValues, string> = {
+  gender: 'Gender',
   status: 'Status',
   score: 'Skor',
   campaign: 'Posisi',
@@ -40,17 +55,50 @@ interface Props {
   values: ApplicantFilterValues;
   onChange: <K extends keyof ApplicantFilterValues>(key: K, value: string) => void;
   campaigns: string[];
+  educationLevels: EducationLevelOption[];
   /** Susunan grid; default 1 kolom (sheet mobile). Popover desktop pakai 2 kolom. */
   columns?: 1 | 2;
 }
 
 const labelClass = 'block text-[10px] font-bold uppercase tracking-wider text-outline-variant mb-2 ml-1';
 const selectClass =
-  'w-full bg-surface-container-low border border-outline-variant/10 rounded-xl text-sm px-3 py-2.5 focus:ring-2 focus:ring-primary/20 transition-all shadow-sm cursor-pointer';
+  'w-full min-h-11 bg-white border border-outline-variant/50 rounded-xl text-sm px-3 py-2.5 focus:ring-2 focus:ring-primary/20 transition-all shadow-sm cursor-pointer';
 
-export default function ApplicantFilterFields({ values, onChange, campaigns, columns = 1 }: Props) {
+export default function ApplicantFilterFields({ values, onChange, campaigns, educationLevels, columns = 1 }: Props) {
+  const selectedEdu = values.education.split(',').filter(Boolean).map(Number);
+  const wide = columns === 2 ? 'sm:col-span-2' : '';
   return (
     <div className={`grid gap-4 ${columns === 2 ? 'sm:grid-cols-2' : 'grid-cols-1'}`}>
+      {/* Gender */}
+      <div className={wide}>
+        <label className={labelClass}>Jenis Kelamin</label>
+        <SegmentedControl
+          ariaLabel="Jenis kelamin"
+          value={values.gender}
+          onChange={(v) => onChange('gender', v)}
+          options={[
+            { value: '', label: 'Semua' },
+            { value: 'male', label: 'Laki-laki' },
+            { value: 'female', label: 'Perempuan' },
+          ]}
+        />
+      </div>
+
+      {/* Education — multi-pilih jenjang dari master data */}
+      <div className={wide}>
+        <label className={labelClass}>Pendidikan Terakhir {selectedEdu.length > 0 && <span className="normal-case tracking-normal text-primary">· {selectedEdu.length} dipilih</span>}</label>
+        {educationLevels.length > 0 ? (
+          <ChipGroup
+            ariaLabel="Pendidikan terakhir"
+            options={educationLevels.map((l) => ({ value: l.id, label: l.name }))}
+            selected={selectedEdu}
+            onChange={(ids) => onChange('education', ids.join(','))}
+          />
+        ) : (
+          <p className="text-xs text-outline-variant ml-1">Memuat jenjang pendidikan…</p>
+        )}
+      </div>
+
       {/* Status */}
       <div>
         <label className={labelClass}>Status Pelamar</label>
@@ -94,18 +142,6 @@ export default function ApplicantFilterFields({ values, onChange, campaigns, col
           <option>Tinggi</option>
           <option>Sedang</option>
           <option>Rendah</option>
-        </select>
-      </div>
-
-      {/* Education */}
-      <div>
-        <label className={labelClass}>Pendidikan Terakhir</label>
-        <select value={values.education} onChange={(e) => onChange('education', e.target.value)} className={selectClass}>
-          <option>Semua Pendidikan</option>
-          <option>Pascasarjana (S2/S3)</option>
-          <option>Sarjana (S1/D4)</option>
-          <option>Diploma (D1-D3)</option>
-          <option>SMA/SMK</option>
         </select>
       </div>
 

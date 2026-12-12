@@ -86,7 +86,7 @@ export default function LoginPage() {
         initial={{ opacity: 0, y: 28, scale: 0.98 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
         transition={{ type: 'spring', stiffness: 200, damping: 24 }}
-        className="grid w-full max-w-sm overflow-hidden rounded-[1.75rem] bg-white shadow-float-hover lg:max-w-5xl lg:grid-cols-[1.05fr_1fr]"
+        className="grid grid-cols-1 w-full max-w-sm overflow-hidden rounded-[1.75rem] bg-white shadow-float-hover lg:max-w-5xl lg:grid-cols-[1.05fr_1fr]"
       >
         {/* Panel brand (desktop) */}
         <aside className="relative hidden flex-col justify-between overflow-hidden bg-primary p-12 text-on-primary lg:flex">

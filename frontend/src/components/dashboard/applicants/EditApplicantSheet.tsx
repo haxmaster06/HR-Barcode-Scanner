@@ -98,7 +98,7 @@ export default function EditApplicantSheet({ applicant, educationLevels, open, o
         </>
       }
     >
-      <form id="edit-applicant-form" onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
+      <form id="edit-applicant-form" onSubmit={submit} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         {TEXT_FIELDS.map((f) => (
           <div key={f.key} className={f.key === 'address' || f.key === 'name' ? 'sm:col-span-2' : ''}>
             <label htmlFor={`edit-${f.key}`} className="field-label">{f.label}</label>

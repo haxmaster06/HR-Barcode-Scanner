@@ -87,11 +87,11 @@ export default function ApplicantList(props: Props) {
       </AnimatePresence>
 
       {/* Header tabel (desktop) / header ringkas (HP) */}
-      <div className={clsx('sticky top-16 z-[5] flex items-center gap-3 rounded-t-2xl border-b border-outline-variant/30 bg-white/95 px-3 py-2.5 backdrop-blur md:px-0', COLS)}>
+      <div className={clsx('sticky top-16 z-[5] flex items-center gap-2 rounded-t-2xl border-b border-outline-variant/30 bg-white/95 px-3 py-2.5 backdrop-blur md:px-0', COLS)}>
         <label className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center md:mx-auto">
           <input type="checkbox" checked={allChecked} onChange={toggleAll} className="h-4 w-4 cursor-pointer rounded accent-primary" aria-label="Pilih semua di halaman ini" />
         </label>
-        <div className="flex flex-1 items-center gap-4 md:contents">
+        <div className="flex min-w-0 flex-1 items-center gap-2 md:contents">
           <SortHeader column="name" label="Pelamar" active={sortColumn === 'name'} {...sortProps} />
           <span className="hidden type-overline text-on-surface-variant md:block">Profil</span>
           <SortHeader column="score" label="Skor" active={sortColumn === 'score'} {...sortProps} className="ml-auto md:ml-0" />

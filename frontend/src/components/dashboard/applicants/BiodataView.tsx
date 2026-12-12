@@ -110,11 +110,11 @@ export default function BiodataView({ applicant: a, ktpUrl, scoringUpdating, onT
               </div>
             </header>
 
-            <div className="mt-8 grid gap-10 lg:grid-cols-3 print:mt-5 print:gap-6">
+            <div className="mt-8 grid grid-cols-1 gap-10 lg:grid-cols-3 print:mt-5 print:gap-6">
               <div className="space-y-10 lg:col-span-2 print:space-y-6">
                 <section>
                   <Heading icon="person">Ringkasan profil</Heading>
-                  <dl className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
+                  <dl className="grid grid-cols-1 gap-x-8 gap-y-4 sm:grid-cols-2">
                     {[
                       { l: 'Tempat, tanggal lahir', v: `${a.birth_place || '-'}, ${formatDate(a.birth_date)}` },
                       { l: 'Jenis kelamin', v: (a.gender && GENDER_LABELS[a.gender]) || '-' },
@@ -143,7 +143,7 @@ export default function BiodataView({ applicant: a, ktpUrl, scoringUpdating, onT
                 {a.is_scoring_enabled !== false && (
                   <section>
                     <Heading icon="analytics">Analisis kompetensi</Heading>
-                    <div className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
+                    <div className="grid grid-cols-1 gap-x-8 gap-y-4 sm:grid-cols-2">
                       {scoreBreakdown(a).map((s) => (
                         <div key={s.label} className="break-inside-avoid">
                           <div className="mb-1 flex justify-between type-body">

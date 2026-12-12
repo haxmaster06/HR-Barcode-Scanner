@@ -147,7 +147,7 @@ export default function BerandaPage() {
     return (
       <div className="space-y-6">
         <Skeleton className="h-9 w-64" />
-        <div className="grid gap-4 lg:grid-cols-5">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-5">
           <Skeleton className="h-52 lg:col-span-3" />
           <Skeleton className="h-52 lg:col-span-2" />
         </div>
@@ -189,7 +189,7 @@ export default function BerandaPage() {
       </header>
 
       {/* Bento: hero KPI (lebar) + pipeline (sempit) — ukuran & isi berbeda, bukan kartu kembar */}
-      <div className="grid gap-4 md:gap-5 lg:grid-cols-5">
+      <div className="grid grid-cols-1 gap-4 md:gap-5 lg:grid-cols-5">
         <Panel className="relative flex flex-col overflow-hidden lg:col-span-3">
           <div className="flex items-start justify-between gap-3">
             <div>
@@ -323,7 +323,7 @@ export default function BerandaPage() {
       </Panel>
 
       {/* Pelamar terbaru (lebih sering dibuka) + kampanye aktif */}
-      <div className="grid gap-4 md:gap-5 lg:grid-cols-5">
+      <div className="grid grid-cols-1 gap-4 md:gap-5 lg:grid-cols-5">
         <Panel className="lg:col-span-3" delay={0.26}>
           <PanelHead
             title="Pelamar terbaru"

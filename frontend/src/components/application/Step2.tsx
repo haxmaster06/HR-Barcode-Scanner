@@ -331,7 +331,7 @@ export default function Step2({ formData, updateFormData, campaign, errors = {} 
           <h2 className="type-title text-on-surface">Foto <span className="type-meta font-bold text-error">wajib</span></h2>
           <p className="type-meta text-on-surface-variant">Pastikan KTP terbaca jelas & tidak buram. Foto diri sebaiknya berlatar polos.</p>
         </div>
-        <div className="grid gap-4 sm:grid-cols-5">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-5">
           <div className="sm:col-span-2">{photoTile('photo_self', 'Foto diri', 'face', 'Pasfoto tegak · maks. 10 MB', true)}</div>
           <div className="sm:col-span-3">{photoTile('photo_ktp', 'Foto KTP', 'badge', 'Posisi mendatar · maks. 10 MB', false)}</div>
         </div>

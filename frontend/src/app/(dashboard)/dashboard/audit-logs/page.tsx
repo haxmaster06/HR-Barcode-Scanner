@@ -212,7 +212,7 @@ export default function AuditLogsPage() {
         initial={{ opacity: 0, y: 18 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
-        className="grid gap-6 rounded-2xl bg-white p-5 shadow-float md:grid-cols-[minmax(0,1fr)_13rem] md:p-6"
+        className="grid grid-cols-1 gap-6 rounded-2xl bg-white p-5 shadow-float md:grid-cols-[minmax(0,1fr)_13rem] md:p-6"
       >
         <ol className="space-y-4">
           {funnel.map((f, i) => {
@@ -295,7 +295,7 @@ export default function AuditLogsPage() {
 
       {/* Filter + daftar */}
       <section className="rounded-2xl bg-white shadow-float">
-        <div className="grid gap-3 border-b border-outline-variant/30 p-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 border-b border-outline-variant/30 p-4 sm:grid-cols-2">
           <Select
             ariaLabel="Kampanye"
             value={campaignId}

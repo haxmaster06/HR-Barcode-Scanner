@@ -322,7 +322,7 @@ function CampaignList() {
     return (
       <div className="space-y-5">
         <Skeleton className="h-10 w-72" />
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_23rem]">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_23rem]">
           <Skeleton className="h-[28rem]" />
           <Skeleton className="hidden h-[28rem] lg:block" />
         </div>

@@ -124,7 +124,7 @@ export default function Step4({ formData, setStep, campaign }: Step4Props) {
   const certs = Array.isArray(formData.document_sertifikat) ? formData.document_sertifikat : [];
 
   return (
-    <div className="mx-auto grid w-full gap-5 lg:grid-cols-3 lg:items-start">
+    <div className="mx-auto grid grid-cols-1 w-full gap-5 lg:grid-cols-3 lg:items-start">
       {/* Status kesiapan — paling atas di HP, kolom kanan di desktop */}
       <motion.aside
         initial={{ opacity: 0, scale: 0.96 }}

@@ -304,7 +304,7 @@ export default function ScoringConfigTab() {
           ))}
         </div>
 
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
           {/* Preset sebagai pilihan radio (bukan kartu kembar) */}
           <div role="radiogroup" aria-label="Preset bobot" className="space-y-2">
             <p className="type-overline text-on-surface-variant">Preset cepat</p>
@@ -372,7 +372,7 @@ export default function ScoringConfigTab() {
       <section className="rounded-2xl bg-white p-5 shadow-float md:p-6">
         <h2 className="type-title text-on-surface">Ambang batas dashboard</h2>
         <p className="mb-4 type-meta text-on-surface-variant">Hanya memengaruhi klasifikasi di grafik — pelamar tidak ditolak otomatis.</p>
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           {thresholdInput('threshold_qualified', 'Skor minimum "lulus"')}
           {thresholdInput('threshold_rejected', 'Skor maksimum "gagal"')}
         </div>

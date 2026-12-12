@@ -180,6 +180,14 @@
   letter-spacing: 0.08em;
 }
 
+/* HP portrait: konten yang lolos melebar tidak boleh membuat halaman bisa digeser
+   ke samping (browser lalu memperkecil/mengizinkan zoom-out). `clip` — bukan
+   `hidden` — supaya position: sticky tetap bekerja. */
+html,
+body {
+  overflow-x: clip;
+}
+
 body {
   background: var(--background);
   color: var(--foreground);
@@ -204,6 +212,18 @@ body {
 }
 .scrollbar-hide::-webkit-scrollbar {
   display: none;
+}
+
+/* iOS Safari (dan sebagian browser Android) otomatis memperbesar halaman saat
+   input ber-font < 16px difokuskan — zoom itu terbawa ke dashboard setelah login.
+   Di layar sentuh/sempit semua kontrol isian minimal 16px. */
+@media (max-width: 1023px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  select,
+  textarea,
+  [contenteditable="true"] {
+    font-size: max(16px, 1em) !important;
+  }
 }
 
 /* Ukuran px absolut (text-[9px] dst, 300-an pemakaian) tidak ikut basis rem, jadi

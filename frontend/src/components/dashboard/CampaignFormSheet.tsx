@@ -161,7 +161,7 @@ export default function CampaignFormSheet({ open, onClose, campaign, onSaved }: 
           )}
         </AnimatePresence>
 
-        <div className="grid gap-5 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
           <div className="md:col-span-2">
             <SmartAutocomplete required label="Nama posisi *" placeholder="mis. Staff Akuntansi" value={form.title} onChange={(v) => set('title', v)} apiEndpoint="/master/job-titles" storeEndpoint="/master/job-titles" />
           </div>
@@ -207,7 +207,7 @@ export default function CampaignFormSheet({ open, onClose, campaign, onSaved }: 
         </div>
 
         {isEdit && (
-          <div className="grid gap-5 md:grid-cols-2">
+          <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
             <div>
               <span className="field-label">Status kampanye</span>
               <SegmentedControl

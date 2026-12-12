@@ -53,7 +53,7 @@ export default function SettingsPage() {
         <p className="mt-1 type-body text-on-surface-variant">Penilaian otomatis, akun admin, keamanan, dan status layanan.</p>
       </header>
 
-      <div className="grid gap-5 lg:grid-cols-[14rem_minmax(0,1fr)] lg:items-start">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[14rem_minmax(0,1fr)] lg:items-start">
         {/* Navigasi: geser horizontal di HP, kolom vertikal di desktop */}
         <nav aria-label="Bagian pengaturan" className="-mx-4 overflow-x-auto px-4 scrollbar-hide lg:sticky lg:top-20 lg:mx-0 lg:overflow-visible lg:px-0">
           <div className="inline-flex gap-1 rounded-2xl bg-white p-1.5 shadow-float lg:flex lg:w-full lg:flex-col">

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useCallback } from 'react';
+import { Dialog, DialogPanel, DialogTitle } from '@headlessui/react';
 import Cropper from 'react-easy-crop';
 import type { Area, Point } from 'react-easy-crop';
 
@@ -89,14 +90,17 @@ export default function ImageCropModal({
   };
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-in fade-in duration-200">
-      <div className="bg-surface-container-lowest w-full max-w-lg rounded-3xl overflow-hidden shadow-2xl border border-outline-variant/10 animate-in zoom-in-95 duration-300">
+    <Dialog open onClose={onCancel} className="relative z-[100]">
+      <div className="fixed inset-0 bg-black/70 backdrop-blur-sm animate-in fade-in duration-200" aria-hidden />
+      <div className="fixed inset-0 flex items-center justify-center p-4">
+      <DialogPanel className="bg-white w-full max-w-lg rounded-3xl overflow-hidden shadow-float-hover animate-in zoom-in-95 duration-300">
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-outline-variant/10">
-          <h3 className="font-headline font-bold text-lg text-on-surface">{title}</h3>
+          <DialogTitle className="type-title text-on-surface">{title}</DialogTitle>
           <button
             onClick={onCancel}
-            className="w-8 h-8 rounded-lg flex items-center justify-center text-outline-variant hover:bg-surface-container-high hover:text-on-surface transition-all"
+            className="w-11 h-11 rounded-xl flex items-center justify-center text-on-surface-variant hover:bg-primary/5 hover:text-primary transition-all"
+            aria-label="Tutup"
           >
             <span className="material-symbols-outlined text-xl">close</span>
           </button>
@@ -137,7 +141,7 @@ export default function ImageCropModal({
               step={0.05}
               value={zoom}
               onChange={(e) => setZoom(Number(e.target.value))}
-              className="flex-1 h-1.5 bg-surface-container-high rounded-full appearance-none cursor-pointer accent-primary
+              className="flex-1 h-1.5 bg-primary/15 rounded-full appearance-none cursor-pointer accent-primary
                 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-5 [&::-webkit-slider-thumb]:h-5 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-primary [&::-webkit-slider-thumb]:shadow-md [&::-webkit-slider-thumb]:cursor-pointer
                 [&::-moz-range-thumb]:w-5 [&::-moz-range-thumb]:h-5 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:bg-primary [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:shadow-md [&::-moz-range-thumb]:cursor-pointer"
             />
@@ -154,7 +158,7 @@ export default function ImageCropModal({
               step={1}
               value={rotation}
               onChange={(e) => setRotation(Number(e.target.value))}
-              className="flex-1 h-1.5 bg-surface-container-high rounded-full appearance-none cursor-pointer accent-primary
+              className="flex-1 h-1.5 bg-primary/15 rounded-full appearance-none cursor-pointer accent-primary
                 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-5 [&::-webkit-slider-thumb]:h-5 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-primary [&::-webkit-slider-thumb]:shadow-md [&::-webkit-slider-thumb]:cursor-pointer
                 [&::-moz-range-thumb]:w-5 [&::-moz-range-thumb]:h-5 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:bg-primary [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:shadow-md [&::-moz-range-thumb]:cursor-pointer"
             />
@@ -162,7 +166,7 @@ export default function ImageCropModal({
             {rotation !== 0 && (
               <button
                 onClick={() => setRotation(0)}
-                className="text-[10px] font-bold text-primary hover:underline ml-1"
+                className="type-meta font-bold text-primary hover:underline ml-1"
               >
                 Reset
               </button>
@@ -174,14 +178,14 @@ export default function ImageCropModal({
         <div className="flex items-center gap-3 px-6 py-4 border-t border-outline-variant/10">
           <button
             onClick={onCancel}
-            className="flex-1 py-3 rounded-xl font-bold text-sm text-on-surface-variant bg-surface-container hover:bg-surface-container-high transition-all"
+            className="flex-1 py-3 rounded-xl font-bold type-body text-on-surface bg-white ring-1 ring-inset ring-outline-variant/60 hover:ring-primary/50 transition-all"
           >
             Batal
           </button>
           <button
             onClick={handleSave}
             disabled={processing}
-            className={`flex-1 py-3 rounded-xl font-bold text-sm text-on-primary signature-texture-cta shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-2 ${processing ? 'opacity-70 cursor-not-allowed' : ''}`}
+            className={`flex-1 py-3 rounded-xl font-bold type-body text-on-primary signature-texture-cta shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-2 ${processing ? 'opacity-70 cursor-not-allowed' : ''}`}
           >
             {processing ? (
               <span className="animate-pulse">Memproses...</span>
@@ -193,7 +197,8 @@ export default function ImageCropModal({
             )}
           </button>
         </div>
+      </DialogPanel>
       </div>
-    </div>
+    </Dialog>
   );
 }

@@ -9,6 +9,7 @@ use App\Http\Controllers\QrCodeController;
 use App\Http\Controllers\QuestionController;
 use App\Http\Controllers\MasterDataController;
 use App\Http\Controllers\QuestionnaireTemplateController;
+use App\Http\Controllers\MessageTemplateController;
 use App\Http\Controllers\AuditLogController;
 
 /*
@@ -129,6 +130,13 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::put('/questionnaire-templates/{id}/items/{itemId}', [QuestionnaireTemplateController::class, 'updateItem']);
     Route::delete('/questionnaire-templates/{id}/items/{itemId}', [QuestionnaireTemplateController::class, 'destroyItem']);
     Route::delete('/questionnaire-templates/{id}/items-all', [QuestionnaireTemplateController::class, 'destroyAllItems']);
+
+    // Message Template Management (template pesan WhatsApp ke kandidat)
+    Route::get('/message-templates', [MessageTemplateController::class, 'index']);
+    Route::post('/message-templates', [MessageTemplateController::class, 'store']);
+    Route::put('/message-templates/{id}', [MessageTemplateController::class, 'update']);
+    Route::delete('/message-templates/{id}', [MessageTemplateController::class, 'destroy']);
+    Route::post('/message-templates/{id}/duplicate', [MessageTemplateController::class, 'duplicate']);
 
     // Notifications
     Route::get('/notifications', [\App\Http\Controllers\NotificationController::class, 'index']);

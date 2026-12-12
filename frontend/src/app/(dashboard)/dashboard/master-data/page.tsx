@@ -1,886 +1,451 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, type FormEvent } from 'react';
+import { Switch } from '@headlessui/react';
+import { AnimatePresence, motion } from 'framer-motion';
+import { toast } from 'sonner';
+import clsx from 'clsx';
 import SmartAutocomplete from '@/components/dashboard/shared/SmartAutocomplete';
+import Button from '@/components/ui/Button';
+import BulkBar from '@/components/ui/BulkBar';
+import Sheet from '@/components/ui/Sheet';
+import Select from '@/components/ui/Select';
+import SegmentedControl from '@/components/ui/SegmentedControl';
+import EmptyState from '@/components/ui/EmptyState';
+import Skeleton from '@/components/ui/Skeleton';
+import { useConfirm } from '@/components/ui/ConfirmProvider';
+import { springSnappy, springSoft } from '@/lib/motion';
 
-// ===================== TYPES =====================
-interface EducationLevel {
+// ===================== TYPES & CONFIG =====================
+interface MasterItem {
   id: number;
   name: string;
-  level: number;
   is_active: boolean;
-}
-
-interface JobTitle {
-  id: number;
-  name: string;
-  description: string | null;
-  is_active: boolean;
-}
-
-interface Position {
-  id: number;
-  name: string;
-  department: string | null;
-  is_active: boolean;
-}
-
-interface Skill {
-  id: number;
-  name: string;
-  category: string | null;
-  is_active: boolean;
+  level?: number;
+  description?: string | null;
+  department?: string | null;
+  category?: string | null;
 }
 
 type TabKey = 'education' | 'jobTitle' | 'position' | 'skill' | 'department';
 
 const API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:7100';
+const PER_PAGE = 10;
+const SKILL_CATEGORIES = ['Technical', 'Soft Skill', 'Business', 'Language', 'Design', 'Tools', 'Methodology'];
+
+/** Satu sumber konfigurasi per tab — dulu tersebar di 5 switch render terpisah. */
+const TABS: Record<TabKey, { label: string; icon: string; endpoint: string; noun: string; detailLabel?: string; detail?: (i: MasterItem) => string | null | undefined; placeholder: string }> = {
+  education: { label: 'Pendidikan', icon: 'school', endpoint: 'education-levels', noun: 'jenjang', detailLabel: 'Level', detail: (i) => (i.level != null ? `Level ${i.level}` : null), placeholder: 'mis. D3, S1, S2' },
+  jobTitle: { label: 'Jabatan', icon: 'badge', endpoint: 'job-titles', noun: 'jabatan', detailLabel: 'Deskripsi', detail: (i) => i.description, placeholder: 'mis. Supervisor' },
+  position: { label: 'Posisi', icon: 'work', endpoint: 'positions', noun: 'posisi', detailLabel: 'Departemen', detail: (i) => i.department, placeholder: 'mis. Operator Produksi' },
+  skill: { label: 'Keterampilan', icon: 'psychology', endpoint: 'skills', noun: 'keterampilan', detailLabel: 'Kategori', detail: (i) => i.category, placeholder: 'mis. Excel, Leadership' },
+  department: { label: 'Departemen', icon: 'corporate_fare', endpoint: 'departments', noun: 'departemen', placeholder: 'mis. Finance, HRD' },
+};
+const TAB_KEYS = Object.keys(TABS) as TabKey[];
 
 // ===================== COMPONENT =====================
 export default function MasterDataPage() {
+  const confirm = useConfirm();
   const [activeTab, setActiveTab] = useState<TabKey>('education');
-  
-  // Data state
-  const [data, setData] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [pagination, setPagination] = useState({
-    currentPage: 1,
-    lastPage: 1,
-    total: 0,
-    perPage: 10
-  });
+  const tab = TABS[activeTab];
 
-  // Filters state
+  const [data, setData] = useState<MasterItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [pagination, setPagination] = useState({ currentPage: 1, lastPage: 1, total: 0 });
+
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'inactive'>('all');
-  const [typeFilter, setTypeFilter] = useState(''); // Category for skills or Department for positions
-  const [levelFilter, setLevelFilter] = useState(''); // Level for education
+  const [typeFilter, setTypeFilter] = useState(''); // kategori (skill) / departemen (posisi)
+  const [levelFilter, setLevelFilter] = useState(''); // level (pendidikan)
   const [typeOptions, setTypeOptions] = useState<string[]>([]);
   const [levelOptions, setLevelOptions] = useState<number[]>([]);
-  
-  // Selection state
+
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
 
-  // Form state
-  const [showForm, setShowForm] = useState(false);
+  const [formOpen, setFormOpen] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [formData, setFormData] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
 
-  // Toast
-  const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
-
-  useEffect(() => {
-    if (toast) {
-      const t = setTimeout(() => setToast(null), 3000);
-      return () => clearTimeout(t);
-    }
-  }, [toast]);
+  const endpoint = `${API}/api/master/${tab.endpoint}`;
 
   // ===================== FETCH =====================
   const fetchAll = useCallback(async (page = 1) => {
     setLoading(true);
     try {
-      const endpointMap: Record<TabKey, string> = {
-        education: 'education-levels',
-        jobTitle: 'job-titles',
-        position: 'positions',
-        skill: 'skills',
-        department: 'departments',
-      };
-
-      const params = new URLSearchParams({
-        page: page.toString(),
-        per_page: pagination.perPage.toString(),
-      });
-
+      const params = new URLSearchParams({ page: String(page), per_page: String(PER_PAGE) });
       if (searchQuery) params.append('search', searchQuery);
       if (statusFilter !== 'all') params.append('is_active', statusFilter === 'active' ? 'true' : 'false');
-      if (typeFilter) {
-        if (activeTab === 'skill') params.append('category', typeFilter);
-        if (activeTab === 'position') params.append('department', typeFilter);
-      }
-      if (activeTab === 'education' && levelFilter) {
-        params.append('level', levelFilter);
-      }
+      if (typeFilter) params.append(activeTab === 'skill' ? 'category' : 'department', typeFilter);
+      if (activeTab === 'education' && levelFilter) params.append('level', levelFilter);
 
-      const res = await fetch(`${API}/api/master/${endpointMap[activeTab]}?${params.toString()}`);
+      const res = await fetch(`${API}/api/master/${TABS[activeTab].endpoint}?${params.toString()}`);
       const json = await res.json();
-      
       if (json.status === 'success') {
         setData(json.data.data);
-        setPagination({
-          currentPage: json.data.current_page,
-          lastPage: json.data.last_page,
-          total: json.data.total,
-          perPage: json.data.per_page
-        });
+        setPagination({ currentPage: json.data.current_page, lastPage: json.data.last_page, total: json.data.total });
         setSelectedIds([]);
       }
     } catch (e) {
       console.error('Failed to fetch master data:', e);
+      toast.error('Gagal memuat data.');
     } finally {
       setLoading(false);
     }
-  }, [activeTab, searchQuery, statusFilter, typeFilter, levelFilter, pagination.perPage]);
+  }, [activeTab, searchQuery, statusFilter, typeFilter, levelFilter]);
 
   useEffect(() => {
-    fetchAll(1);
-  }, [activeTab, statusFilter, searchQuery, typeFilter, levelFilter]);
+    const t = setTimeout(() => fetchAll(1), 250); // debounce ketikan
+    return () => clearTimeout(t);
+  }, [fetchAll]);
 
-  // Fetch unique options (categories/departments/levels)
+  // Opsi filter kategori/departemen/level sesuai tab
   useEffect(() => {
-    const fetchOptions = async () => {
-      // Fetch Category/Department
-      if (activeTab === 'skill' || activeTab === 'position') {
-        try {
-          const endpoint = activeTab === 'skill' ? 'skills/categories' : 'positions/departments';
-          const res = await fetch(`${API}/api/master/${endpoint}`);
-          const json = await res.json();
-          if (json.status === 'success') {
-            setTypeOptions(json.data);
-          }
-        } catch (error) {
-          console.error('Failed to fetch type options:', error);
-        }
-      } else {
-        setTypeOptions([]);
-      }
-
-      // Fetch Education Levels
-      if (activeTab === 'education') {
-        try {
-          const res = await fetch(`${API}/api/master/education-levels/list`);
-          const json = await res.json();
-          if (json.status === 'success') {
-            setLevelOptions(json.data);
-          }
-        } catch (error) {
-          console.error('Failed to fetch level options:', error);
-        }
-      } else {
-        setLevelOptions([]);
-      }
-    };
-    fetchOptions();
+    const get = (path: string) => fetch(`${API}/api/master/${path}`).then((r) => r.json()).then((j) => (j.status === 'success' ? j.data : []));
+    if (activeTab === 'skill' || activeTab === 'position') {
+      get(activeTab === 'skill' ? 'skills/categories' : 'positions/departments').then(setTypeOptions).catch(() => setTypeOptions([]));
+    }
+    if (activeTab === 'education') {
+      get('education-levels/list').then(setLevelOptions).catch(() => setLevelOptions([]));
+    }
   }, [activeTab]);
 
   // ===================== CRUD =====================
-  const getEndpoint = (tab: TabKey) => {
-    const map: Record<TabKey, string> = {
-      education: 'education-levels',
-      jobTitle: 'job-titles',
-      position: 'positions',
-      skill: 'skills',
-      department: 'departments',
-    };
-    return `${API}/api/master/${map[tab]}`;
-  };
-
-  const handleSave = async () => {
+  const handleSave = async (e: FormEvent) => {
+    e.preventDefault();
     setSaving(true);
     try {
-      const url = editingId ? `${getEndpoint(activeTab)}/${editingId}` : getEndpoint(activeTab);
-      const method = editingId ? 'PUT' : 'POST';
-
-      const res = await fetch(url, {
-        method,
-        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-        body: JSON.stringify(formData),
+      const res = await fetch(editingId ? `${endpoint}/${editingId}` : endpoint, {
+        method: editingId ? 'PUT' : 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        // Rule `boolean` Laravel menolak string "true"/"false" — kirim boolean asli.
+        body: JSON.stringify({ ...formData, is_active: formData.is_active === 'true' || formData.is_active === '1' }),
       });
-
       const json = await res.json();
       if (!res.ok) {
-        const errors = json.errors ? Object.values(json.errors).flat().join(', ') : json.message;
-        setToast({ message: `Gagal: ${errors}`, type: 'error' });
+        toast.error(json.errors ? (Object.values(json.errors).flat() as string[]).join(', ') : json.message || 'Gagal menyimpan.');
         return;
       }
-
-      setToast({ message: json.message || 'Berhasil disimpan', type: 'success' });
-      setShowForm(false);
-      setEditingId(null);
-      setFormData({});
-      fetchAll();
-    } catch (e) {
-      setToast({ message: 'Terjadi kesalahan jaringan', type: 'error' });
+      toast.success(json.message || 'Tersimpan.');
+      setFormOpen(false);
+      fetchAll(editingId ? pagination.currentPage : 1);
+    } catch {
+      toast.error('Terjadi kesalahan jaringan.');
     } finally {
       setSaving(false);
     }
   };
-  const handleDelete = async (id: number) => {
-    if (!confirm('Apakah Anda yakin ingin menghapus data ini?')) return;
+
+  const handleDelete = async (item: MasterItem) => {
+    if (!(await confirm({ title: `Hapus "${item.name}"?`, message: `Data ${tab.noun} ini akan dihapus dari master.`, confirmLabel: 'Hapus', tone: 'danger' }))) return;
     try {
-      const res = await fetch(`${getEndpoint(activeTab)}/${id}`, {
-        method: 'DELETE',
-        headers: { 'Accept': 'application/json' },
-      });
+      const res = await fetch(`${endpoint}/${item.id}`, { method: 'DELETE', headers: { Accept: 'application/json' } });
       if (res.ok) {
-        setToast({ message: 'Data berhasil dihapus', type: 'success' });
+        toast.success('Data dihapus.');
         fetchAll(pagination.currentPage);
+      } else {
+        toast.error('Gagal menghapus data.');
       }
-    } catch (e) {
-      setToast({ message: 'Gagal menghapus data', type: 'error' });
+    } catch {
+      toast.error('Gagal menghapus data.');
     }
   };
 
-  const handleToggleStatus = async (item: any) => {
+  const handleToggleStatus = async (item: MasterItem) => {
+    const next = !item.is_active;
+    setData((prev) => prev.map((x) => (x.id === item.id ? { ...x, is_active: next } : x))); // optimistis
     try {
-      const newStatus = !item.is_active;
-      const res = await fetch(`${getEndpoint(activeTab)}/${item.id}`, {
+      const res = await fetch(`${endpoint}/${item.id}`, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-        body: JSON.stringify({ is_active: newStatus }),
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({ is_active: next }),
       });
-      if (res.ok) {
-        setToast({ message: `Status berhasil diubah ke ${newStatus ? 'Aktif' : 'Nonaktif'}`, type: 'success' });
-        fetchAll(pagination.currentPage);
-      }
-    } catch (e) {
-      setToast({ message: 'Gagal mengubah status', type: 'error' });
+      if (!res.ok) throw new Error();
+      toast.success(`"${item.name}" ${next ? 'diaktifkan' : 'dinonaktifkan'}.`);
+    } catch {
+      setData((prev) => prev.map((x) => (x.id === item.id ? { ...x, is_active: item.is_active } : x)));
+      toast.error('Gagal mengubah status.');
     }
   };
 
   const handleBulkDelete = async () => {
     if (!selectedIds.length) return;
-    if (!confirm(`Hapus ${selectedIds.length} data yang dipilih?`)) return;
-    
+    if (!(await confirm({ title: `Hapus ${selectedIds.length} ${tab.noun}?`, message: 'Data terpilih akan dihapus dari master.', confirmLabel: 'Hapus', tone: 'danger' }))) return;
     setSaving(true);
     try {
-      const res = await fetch(`${getEndpoint(activeTab)}/bulk-delete`, {
+      const res = await fetch(`${endpoint}/bulk-delete`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
         body: JSON.stringify({ ids: selectedIds }),
       });
-      
       const json = await res.json();
       if (res.ok) {
-        setToast({ message: json.message || 'Batch hapus berhasil', type: 'success' });
+        toast.success(json.message || 'Data terpilih dihapus.');
         setSelectedIds([]);
         fetchAll(1);
       } else {
-        setToast({ message: json.message || 'Gagal hapus batch', type: 'error' });
+        toast.error(json.message || 'Gagal menghapus data terpilih.');
       }
-    } catch (e) {
-      setToast({ message: 'Kesalahan jaringan', type: 'error' });
+    } catch {
+      toast.error('Kesalahan jaringan.');
     } finally {
       setSaving(false);
     }
   };
 
-  const toggleSelectAll = () => {
-    if (selectedIds.length === data.length) {
-      setSelectedIds([]);
-    } else {
-      setSelectedIds(data.map(i => i.id));
-    }
-  };
-
-  const toggleSelect = (id: number) => {
-    setSelectedIds(prev =>
-      prev.includes(id) ? prev.filter(i => i !== id) : [...prev, id]
-    );
+  const switchTab = (key: TabKey) => {
+    setActiveTab(key);
+    setSearchQuery('');
+    setStatusFilter('all');
+    setTypeFilter('');
+    setLevelFilter('');
+    setTypeOptions([]);
+    setLevelOptions([]);
+    setFormOpen(false);
   };
 
   const openAddForm = () => {
     setEditingId(null);
-    setFormData({ is_active: 'true' }); // Default to active (string for form compatibility if needed)
-    setShowForm(true);
+    setFormData({ is_active: 'true' });
+    setFormOpen(true);
   };
 
-  const openEditForm = (item: any) => {
+  const openEditForm = (item: MasterItem) => {
     setEditingId(item.id);
-    setFormData({ ...item });
-    setShowForm(true);
+    setFormData(Object.fromEntries(Object.entries(item).map(([k, v]) => [k, v == null ? '' : String(v)])));
+    setFormOpen(true);
   };
 
-  // ===================== TABS =====================
-  const tabs: { key: TabKey; label: string; icon: string }[] = [
-    { key: 'education', label: 'Pendidikan', icon: 'school' },
-    { key: 'jobTitle', label: 'Jabatan', icon: 'badge' },
-    { key: 'position', label: 'Posisi', icon: 'work' },
-    { key: 'skill', label: 'Keterampilan', icon: 'psychology' },
-    { key: 'department', label: 'Departemen', icon: 'corporate_fare' },
-  ];
-
-  // ===================== RENDER FORM FIELDS =====================
-  const renderFormFields = () => {
-    const statusToggle = (
-      <div className="pt-2">
-        <label className="block text-[10px] font-extrabold uppercase tracking-[0.12em] text-outline-variant mb-2.5">Status Aktivitas</label>
-        <div className="flex gap-3">
-          <button
-            type="button"
-            onClick={() => setFormData({ ...formData, is_active: 'true' })}
-            className={`flex-1 py-2 px-4 rounded-xl text-xs font-bold transition-all border ${
-              (String(formData.is_active) === 'true')
-                ? 'bg-emerald-50 border-emerald-200 text-emerald-600 ring-2 ring-emerald-100'
-                : 'bg-surface-container-lowest border-outline-variant/25 text-outline-variant hover:border-outline-variant/40'
-            }`}
-          >
-            Aktif
-          </button>
-          <button
-            type="button"
-            onClick={() => setFormData({ ...formData, is_active: 'false' })}
-            className={`flex-1 py-2 px-4 rounded-xl text-xs font-bold transition-all border ${
-              (String(formData.is_active) === 'false')
-                ? 'bg-rose-50 border-rose-200 text-rose-600 ring-2 ring-rose-100'
-                : 'bg-surface-container-lowest border-outline-variant/25 text-outline-variant hover:border-outline-variant/40'
-            }`}
-          >
-            Nonaktif
-          </button>
-        </div>
-      </div>
-    );
-
-    switch (activeTab) {
-      case 'education':
-        return (
-          <>
-            <div>
-              <label className="block text-[10px] font-extrabold uppercase tracking-[0.12em] text-outline-variant mb-1.5">Nama Jenjang</label>
-              <input
-                type="text"
-                value={formData.name || ''}
-                onChange={e => setFormData({ ...formData, name: e.target.value })}
-                placeholder="Contoh: D3, S1, S2"
-                className="w-full bg-surface-container-lowest border border-outline-variant/25 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-primary/15 focus:border-primary/30 transition-all"
-              />
-            </div>
-            <div>
-              <label className="block text-[10px] font-extrabold uppercase tracking-[0.12em] text-outline-variant mb-1.5">Level Urutan</label>
-              <input
-                type="number"
-                value={formData.level || ''}
-                onChange={e => setFormData({ ...formData, level: e.target.value })}
-                placeholder="1-10 (semakin tinggi = semakin tinggi jenjang)"
-                className="w-full bg-surface-container-lowest border border-outline-variant/25 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-primary/15 focus:border-primary/30 transition-all"
-              />
-            </div>
-            {statusToggle}
-          </>
-        );
-      case 'jobTitle':
-        return (
-          <>
-            <div>
-              <label className="block text-[10px] font-extrabold uppercase tracking-[0.12em] text-outline-variant mb-1.5">Nama Jabatan</label>
-              <input
-                type="text"
-                value={formData.name || ''}
-                onChange={e => setFormData({ ...formData, name: e.target.value })}
-                placeholder="Contoh: Manager, Supervisor"
-                className="w-full bg-surface-container-lowest border border-outline-variant/25 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-primary/15 focus:border-primary/30 transition-all"
-              />
-            </div>
-            <div>
-              <label className="block text-[10px] font-extrabold uppercase tracking-[0.12em] text-outline-variant mb-1.5">Deskripsi</label>
-              <input
-                type="text"
-                value={formData.description || ''}
-                onChange={e => setFormData({ ...formData, description: e.target.value })}
-                placeholder="Keterangan singkat jabatan"
-                className="w-full bg-surface-container-lowest border border-outline-variant/25 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-primary/15 focus:border-primary/30 transition-all"
-              />
-            </div>
-            {statusToggle}
-          </>
-        );
-      case 'position':
-        return (
-          <>
-            <div>
-              <label className="block text-[10px] font-extrabold uppercase tracking-[0.12em] text-outline-variant mb-1.5">Nama Posisi</label>
-              <input
-                type="text"
-                value={formData.name || ''}
-                onChange={e => setFormData({ ...formData, name: e.target.value })}
-                placeholder="Contoh: Operator Produksi, Staff HRD"
-                className="w-full bg-surface-container-lowest border border-outline-variant/25 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-primary/15 focus:border-primary/30 transition-all"
-              />
-            </div>
-            <div>
-              <label className="block text-[10px] font-extrabold uppercase tracking-[0.12em] text-outline-variant mb-1.5">Departemen</label>
-              <SmartAutocomplete
-                label=""
-                value={formData.department || ''}
-                onChange={(val) => setFormData({ ...formData, department: val })}
-                apiEndpoint="/master/departments"
-                storeEndpoint="/master/departments"
-                placeholder="Pilih atau tambah departemen..."
-              />
-            </div>
-            {statusToggle}
-          </>
-        );
-      case 'skill':
-        return (
-          <>
-            <div>
-              <label className="block text-[10px] font-extrabold uppercase tracking-[0.12em] text-outline-variant mb-1.5">Nama Keterampilan</label>
-              <input
-                type="text"
-                value={formData.name || ''}
-                onChange={e => setFormData({ ...formData, name: e.target.value })}
-                placeholder="Contoh: PHP, React, Leadership"
-                className="w-full bg-surface-container-lowest border border-outline-variant/25 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-primary/15 focus:border-primary/30 transition-all"
-              />
-            </div>
-            <div>
-              <label className="block text-[10px] font-extrabold uppercase tracking-[0.12em] text-outline-variant mb-1.5">Kategori</label>
-              <select
-                value={formData.category || ''}
-                onChange={e => setFormData({ ...formData, category: e.target.value })}
-                className="w-full bg-surface-container-lowest border border-outline-variant/25 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-primary/15 focus:border-primary/30 transition-all"
-              >
-                <option value="">-- Pilih Kategori --</option>
-                <option value="Technical">Technical</option>
-                <option value="Soft Skill">Soft Skill</option>
-                <option value="Business">Business</option>
-                <option value="Language">Language</option>
-                <option value="Design">Design</option>
-                <option value="Tools">Tools</option>
-                <option value="Methodology">Methodology</option>
-              </select>
-            </div>
-            {statusToggle}
-          </>
-        );
-      case 'department':
-        return (
-          <>
-            <div className="md:col-span-2">
-              <label className="block text-[10px] font-extrabold uppercase tracking-[0.12em] text-outline-variant mb-1.5">Nama Departemen</label>
-              <input
-                type="text"
-                value={formData.name || ''}
-                onChange={e => setFormData({ ...formData, name: e.target.value })}
-                placeholder="Contoh: Engineering, Marketing, HRD"
-                className="w-full bg-surface-container-lowest border border-outline-variant/25 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-primary/15 focus:border-primary/30 transition-all"
-              />
-            </div>
-            {statusToggle}
-          </>
-        );
-    }
-  };
-
-  // ===================== RENDER TABLE ROW =====================
-  const renderRow = (item: any) => {
-    const isSelected = selectedIds.includes(item.id);
-    const checkboxCol = (
-      <div className="col-span-1 flex items-center justify-center">
+  const field = (key: string, label: string, opts: { type?: string; placeholder?: string; icon?: string } = {}) => (
+    <div>
+      <label htmlFor={`md-${key}`} className="field-label">{label}</label>
+      <div className="field">
+        <span className="material-symbols-outlined field-icon">{opts.icon ?? 'edit'}</span>
         <input
-          type="checkbox"
-          checked={isSelected}
-          onChange={() => toggleSelect(item.id)}
-          className="w-4 h-4 rounded-md border-outline-variant/40 text-primary focus:ring-primary transition-all cursor-pointer"
+          id={`md-${key}`}
+          type={opts.type ?? 'text'}
+          required={key === 'name'}
+          value={formData[key] || ''}
+          onChange={(e) => setFormData({ ...formData, [key]: e.target.value })}
+          placeholder={opts.placeholder}
+          className="field-input"
         />
       </div>
-    );
+    </div>
+  );
 
-    const statusBadge = (
-      <button 
-        onClick={() => handleToggleStatus(item)}
-        className={`text-[10px] font-bold px-2.5 py-1 rounded-lg transition-all hover:scale-105 active:scale-95 ${
-          item.is_active ? 'bg-emerald-50 text-emerald-600 hover:bg-emerald-100' : 'bg-surface-container text-outline-variant hover:bg-surface-container-high'
-        }`}
-      >
-        {item.is_active ? 'Aktif' : 'Nonaktif'}
-      </button>
-    );
-
-    switch (activeTab) {
-      case 'education':
-        return (
-          <>
-            {checkboxCol}
-            <div className="col-span-4 md:col-span-3 flex items-center gap-3">
-              <div className="w-9 h-9 rounded-xl bg-primary/10 flex items-center justify-center flex-shrink-0">
-                <span className="material-symbols-outlined text-primary text-lg">school</span>
-              </div>
-              <span className="text-sm font-bold text-on-surface">{item.name}</span>
-            </div>
-            <div className="hidden md:flex col-span-3 items-center">
-              <span className="bg-primary/10 text-primary text-[10px] font-bold px-2.5 py-1 rounded-lg">Level {item.level}</span>
-            </div>
-            <div className="hidden md:flex col-span-3 items-center">
-              {statusBadge}
-            </div>
-          </>
-        );
-      case 'jobTitle':
-        return (
-          <>
-            {checkboxCol}
-            <div className="col-span-4 md:col-span-3 flex items-center gap-3">
-              <div className="w-9 h-9 rounded-xl bg-amber-50 flex items-center justify-center flex-shrink-0">
-                <span className="material-symbols-outlined text-amber-500 text-lg">badge</span>
-              </div>
-              <div className="min-w-0">
-                <p className="text-sm font-bold text-on-surface truncate">{item.name}</p>
-                {item.description && <p className="text-[11px] text-outline-variant truncate">{item.description}</p>}
-              </div>
-            </div>
-            <div className="hidden md:flex col-span-3 items-center" />
-            <div className="hidden md:flex col-span-3 items-center">
-              {statusBadge}
-            </div>
-          </>
-        );
-      case 'position':
-        return (
-          <>
-            {checkboxCol}
-            <div className="col-span-4 md:col-span-3 flex items-center gap-3">
-              <div className="w-9 h-9 rounded-xl bg-blue-50 flex items-center justify-center flex-shrink-0">
-                <span className="material-symbols-outlined text-blue-500 text-lg">work</span>
-              </div>
-              <div className="min-w-0">
-                <p className="text-sm font-bold text-on-surface truncate">{item.name}</p>
-                {item.department && <p className="text-[11px] text-outline-variant truncate">{item.department}</p>}
-              </div>
-            </div>
-            <div className="hidden md:flex col-span-3 items-center">
-              {item.department && (
-                <span className="bg-blue-50 text-blue-600 text-[10px] font-bold px-2.5 py-1 rounded-lg">{item.department}</span>
-              )}
-            </div>
-            <div className="hidden md:flex col-span-3 items-center">
-              {statusBadge}
-            </div>
-          </>
-        );
-      case 'skill':
-        return (
-          <>
-            {checkboxCol}
-            <div className="col-span-4 md:col-span-3 flex items-center gap-3">
-              <div className="w-9 h-9 rounded-xl bg-purple-50 flex items-center justify-center flex-shrink-0">
-                <span className="material-symbols-outlined text-purple-500 text-lg">psychology</span>
-              </div>
-              <div className="min-w-0">
-                <p className="text-sm font-bold text-on-surface truncate">{item.name}</p>
-                {item.category && <p className="text-[11px] text-outline-variant truncate">{item.category}</p>}
-              </div>
-            </div>
-            <div className="hidden md:flex col-span-3 items-center">
-              {item.category && (
-                <span className="bg-purple-50 text-purple-600 text-[10px] font-bold px-2.5 py-1 rounded-lg">{item.category}</span>
-              )}
-            </div>
-            <div className="hidden md:flex col-span-3 items-center">
-              {statusBadge}
-            </div>
-          </>
-        );
-      case 'department':
-        return (
-          <>
-            {checkboxCol}
-            <div className="col-span-4 md:col-span-3 flex items-center gap-3">
-              <div className="w-9 h-9 rounded-xl bg-emerald-50 flex items-center justify-center flex-shrink-0">
-                <span className="material-symbols-outlined text-emerald-500 text-lg">corporate_fare</span>
-              </div>
-              <span className="text-sm font-bold text-on-surface">{item.name}</span>
-            </div>
-            <div className="hidden md:flex col-span-3 items-center" />
-            <div className="hidden md:flex col-span-3 items-center">
-              {statusBadge}
-            </div>
-          </>
-        );
-    }
-  };
-
-  // ===================== COLUMN HEADERS =====================
-  const getHeaders = () => {
-    switch (activeTab) {
-      case 'education': return ['Jenjang', 'Level', 'Status'];
-      case 'jobTitle': return ['Jabatan', '', 'Status'];
-      case 'position': return ['Posisi', 'Departemen', 'Status'];
-      case 'skill': return ['Keterampilan', 'Kategori', 'Status'];
-      case 'department': return ['Departemen', '', 'Status'];
-    }
-  };
-
-  const headers = getHeaders();
-
-  // ===================== LOADING =====================
-  if (loading) {
-    return (
-      <div className="space-y-6 animate-pulse">
-        <div className="h-8 bg-surface-container-lowest rounded-lg w-48 mb-2"></div>
-        <div className="h-4 bg-surface-container rounded-lg w-64"></div>
-        <div className="flex gap-2">
-          {[1, 2, 3].map(i => <div key={i} className="h-10 bg-surface-container-lowest rounded-xl w-32"></div>)}
-        </div>
-        <div className="space-y-2">
-          {[1, 2, 3, 4, 5].map(i => <div key={i} className="h-14 bg-surface-container-lowest rounded-xl"></div>)}
-        </div>
-      </div>
-    );
-  }
+  const allChecked = data.length > 0 && selectedIds.length === data.length;
 
   // ===================== RENDER =====================
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <header className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
+    <div className="space-y-5">
+      <header className="flex flex-wrap items-end justify-between gap-4 hbm-reveal">
         <div>
-          <h1 className="text-3xl font-headline font-extrabold text-on-surface tracking-tight mb-1">Master Data</h1>
-          <p className="text-on-surface-variant text-sm">Kelola data referensi untuk Pendidikan, Jabatan, dan Posisi rekrutmen.</p>
+          <h1 className="type-display text-on-surface">Master Data</h1>
+          <p className="mt-1 type-body text-on-surface-variant">Data referensi yang dipakai form pelamar & kampanye.</p>
         </div>
-        <button
-          onClick={openAddForm}
-          className="flex items-center gap-2 px-5 py-2.5 bg-gradient-to-r from-primary to-primary-dim text-white rounded-xl text-sm font-bold shadow-lg shadow-primary/20 hover:shadow-primary/30 hover:scale-[1.02] active:scale-[0.98] transition-all w-fit"
-        >
-          <span className="material-symbols-outlined text-lg">add_circle</span>
-          Tambah Data
-        </button>
+        <Button icon="add" onClick={openAddForm} className="max-sm:w-full">Tambah {tab.noun}</Button>
       </header>
 
-      {/* Tabs */}
-      <div className="flex items-center gap-2">
-        {tabs.map(tab => (
-          <button
-            key={tab.key}
-            onClick={() => { 
-              setActiveTab(tab.key); 
-              setSearchQuery(''); 
-              setStatusFilter('all');
-              setTypeFilter('');
-              setLevelFilter('');
-              setShowForm(false); 
-            }}
-            className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold transition-all ${
-              activeTab === tab.key
-                ? 'bg-surface-container-lowest text-on-surface shadow-sm ring-1 ring-slate-200'
-                : 'text-outline-variant hover:text-on-surface-variant hover:bg-surface-container-low'
-            }`}
-          >
-            <span className="material-symbols-outlined text-lg">{tab.icon}</span>
-            {tab.label}
-          </button>
-        ))}
-      </div>
+      {/* Tab — digeser horizontal di HP, indikator meluncur */}
+      <nav className="-mx-4 overflow-x-auto px-4 scrollbar-hide md:mx-0 md:px-0" aria-label="Jenis master data">
+        <div className="inline-flex gap-1 rounded-2xl bg-white p-1.5 shadow-float">
+          {TAB_KEYS.map((key) => {
+            const active = key === activeTab;
+            return (
+              <button
+                key={key}
+                onClick={() => switchTab(key)}
+                aria-current={active ? 'page' : undefined}
+                className={clsx('relative flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-xl px-4 type-body font-bold transition-colors', active ? 'text-on-primary' : 'text-on-surface-variant hover:text-primary')}
+              >
+                {active && <motion.span layoutId="master-tab" transition={springSnappy} className="absolute inset-0 rounded-xl bg-primary shadow-md shadow-primary/25" />}
+                <span className="material-symbols-outlined relative text-[20px]">{TABS[key].icon}</span>
+                <span className="relative">{TABS[key].label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </nav>
 
-      {/* Filters Bar */}
-      <div className="flex flex-wrap items-center gap-3 bg-white/50 p-4 rounded-2xl border border-outline-variant/15">
-        <div className="relative flex-1 min-w-[240px] max-w-sm">
-          <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-outline-variant text-lg">search</span>
+      {/* Filter */}
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-[minmax(0,1fr)_11rem_13rem]">
+        <div className="field col-span-2 shadow-float lg:col-span-1">
+          <span className="material-symbols-outlined field-icon">search</span>
           <input
-            type="text"
-            placeholder={`Cari ${tabs.find(t => t.key === activeTab)?.label.toLowerCase()}...`}
+            type="search"
+            placeholder={`Cari ${tab.noun}…`}
             value={searchQuery}
-            onChange={e => setSearchQuery(e.target.value)}
-            className="w-full bg-surface-container-lowest border border-outline-variant/25 rounded-xl text-sm py-2.5 pl-10 pr-4 focus:ring-2 focus:ring-primary/15 focus:border-primary/30 transition-all placeholder:text-outline-variant outline-none"
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="field-input min-h-11"
+            aria-label={`Cari ${tab.noun}`}
           />
         </div>
-
-        <div className="flex items-center gap-2">
-          <select
-            value={statusFilter}
-            onChange={(e: any) => setStatusFilter(e.target.value)}
-            className="bg-surface-container-lowest border border-outline-variant/25 rounded-xl text-xs font-bold py-2.5 px-4 focus:ring-2 focus:ring-primary/15 transition-all outline-none text-on-surface-variant"
-          >
-            <option value="all">Semua Status</option>
-            <option value="active">Aktif</option>
-            <option value="inactive">Non-aktif</option>
-          </select>
-
-          {(activeTab === 'skill' || activeTab === 'position') && (
-            <select
-              value={typeFilter}
-              onChange={e => setTypeFilter(e.target.value)}
-              className="bg-surface-container-lowest border border-outline-variant/25 rounded-xl text-xs font-bold py-2.5 px-4 focus:ring-2 focus:ring-primary/15 transition-all outline-none text-on-surface-variant min-w-32"
-            >
-              <option value="">Semua {activeTab === 'skill' ? 'Kategori' : 'Departemen'}</option>
-              {typeOptions.map(opt => (
-                <option key={opt} value={opt}>{opt}</option>
-              ))}
-            </select>
-          )}
-
-          {activeTab === 'education' && (
-            <select
-              value={levelFilter}
-              onChange={e => setLevelFilter(e.target.value)}
-              className="bg-surface-container-lowest border border-outline-variant/25 rounded-xl text-xs font-bold py-2.5 px-4 focus:ring-2 focus:ring-primary/15 transition-all outline-none text-on-surface-variant min-w-32"
-            >
-              <option value="">Semua Level</option>
-              {levelOptions.map(opt => (
-                <option key={opt} value={opt}>Level {opt}</option>
-              ))}
-            </select>
-          )}
-        </div>
-
-        {selectedIds.length > 0 && (
-          <button
-            onClick={handleBulkDelete}
-            className="ml-auto flex items-center gap-2 px-4 py-2.5 bg-rose-50 text-rose-600 rounded-xl text-[10px] font-extrabold uppercase tracking-wider hover:bg-rose-100 transition-all animate-in fade-in slide-in-from-right-4 border border-rose-100"
-          >
-            Hapus {selectedIds.length} Data
-            <span className="material-symbols-outlined text-sm">delete_sweep</span>
-          </button>
+        <Select
+          ariaLabel="Status"
+          value={statusFilter}
+          onChange={(v) => setStatusFilter(v as typeof statusFilter)}
+          options={[{ value: 'all', label: 'Semua status' }, { value: 'active', label: 'Aktif' }, { value: 'inactive', label: 'Nonaktif' }]}
+          className="shadow-float"
+        />
+        {(activeTab === 'skill' || activeTab === 'position') && (
+          <Select
+            ariaLabel={activeTab === 'skill' ? 'Kategori' : 'Departemen'}
+            value={typeFilter}
+            onChange={setTypeFilter}
+            options={[{ value: '', label: `Semua ${activeTab === 'skill' ? 'kategori' : 'departemen'}` }, ...typeOptions.map((o) => ({ value: o, label: o }))]}
+            className="shadow-float"
+          />
+        )}
+        {activeTab === 'education' && (
+          <Select
+            ariaLabel="Level"
+            value={levelFilter}
+            onChange={setLevelFilter}
+            options={[{ value: '', label: 'Semua level' }, ...levelOptions.map((l) => ({ value: String(l), label: `Level ${l}` }))]}
+            className="shadow-float"
+          />
         )}
       </div>
 
-      {/* Add/Edit Form */}
-      {showForm && (
-        <div className="bg-surface-container-lowest rounded-2xl border border-primary/15 p-5 shadow-sm">
-          <div className="flex items-center justify-between mb-4">
-            <h3 className="text-sm font-bold text-on-surface">
-              {editingId ? 'Edit Data' : 'Tambah Data Baru'}
-            </h3>
-            <button onClick={() => { setShowForm(false); setEditingId(null); }} className="text-outline-variant hover:text-on-surface-variant">
-              <span className="material-symbols-outlined text-lg">close</span>
-            </button>
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
-            {renderFormFields()}
-          </div>
-          <div className="flex justify-end gap-2">
-            <button
-              onClick={() => { setShowForm(false); setEditingId(null); }}
-              className="px-4 py-2 text-sm font-bold text-on-surface-variant hover:bg-surface-container-low rounded-xl transition-colors"
-            >
-              Batal
-            </button>
-            <button
-              onClick={handleSave}
-              disabled={saving}
-              className="px-5 py-2 bg-gradient-to-r from-primary to-primary-dim text-white rounded-xl text-sm font-bold shadow-md hover:shadow-lg disabled:opacity-50 transition-all flex items-center gap-2"
-            >
-              {saving ? (
-                <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"></span>
-              ) : (
-                <span className="material-symbols-outlined text-sm">save</span>
-              )}
-              {editingId ? 'Perbarui' : 'Simpan'}
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* Table */}
-      <div className="bg-surface-container-lowest rounded-2xl border border-outline-variant/15 flex flex-col h-[600px] shadow-sm">
-        {/* Sticky Header */}
-        <div className="grid grid-cols-12 px-5 py-3 border-b border-outline-variant/15 bg-surface-container-low/50 rounded-t-2xl items-center sticky top-0 z-10">
-          <div className="col-span-1 flex items-center justify-center">
-            <input
-              type="checkbox"
-              checked={data.length > 0 && selectedIds.length === data.length}
-              onChange={toggleSelectAll}
-              className="w-4 h-4 rounded-md border-outline-variant/40 text-primary focus:ring-primary transition-all cursor-pointer"
-            />
-          </div>
-          <div className="col-span-4 md:col-span-3 text-[10px] font-extrabold uppercase tracking-[0.12em] text-outline-variant">{headers[0]}</div>
-          <div className="hidden md:block col-span-3 text-[10px] font-extrabold uppercase tracking-[0.12em] text-outline-variant">{headers[1]}</div>
-          <div className="hidden md:block col-span-3 text-[10px] font-extrabold uppercase tracking-[0.12em] text-outline-variant">{headers[2]}</div>
-          <div className="col-span-7 md:col-span-2 text-[10px] font-extrabold uppercase tracking-[0.12em] text-outline-variant text-right pr-2">Aksi</div>
+      {/* Daftar */}
+      <section className="rounded-2xl bg-white shadow-float">
+        <div className="flex items-center gap-3 border-b border-outline-variant/30 px-2 py-2 md:grid md:grid-cols-[2.75rem_minmax(0,1fr)_minmax(0,14rem)_7rem_6.5rem]">
+          <label className="flex h-11 w-11 cursor-pointer items-center justify-center">
+            <input type="checkbox" checked={allChecked} onChange={() => setSelectedIds(allChecked ? [] : data.map((i) => i.id))} className="h-4 w-4 rounded accent-primary" aria-label="Pilih semua" />
+          </label>
+          <span className="type-overline text-on-surface-variant">{tab.label}</span>
+          <span className="hidden type-overline text-on-surface-variant md:block">{tab.detailLabel ?? ''}</span>
+          <span className="hidden type-overline text-on-surface-variant md:block">Aktif</span>
+          <span className="ml-auto type-overline text-on-surface-variant md:ml-0 md:text-right">{pagination.total} data</span>
         </div>
 
-        {/* Body */}
-        <div className="flex-1 overflow-y-auto p-1.5 space-y-0.5">
-          {data.map((item: any) => (
-            <div
-              key={item.id}
-              className={`grid grid-cols-12 px-4 py-3 items-center rounded-xl transition-all group ${
-                selectedIds.includes(item.id) ? 'bg-primary/5 ring-1 ring-primary/15' : 'hover:bg-surface-container-low'
-              }`}
-            >
-              {renderRow(item)}
-              <div className="col-span-7 md:col-span-2 flex justify-end gap-1">
-                <button
-                  onClick={() => openEditForm(item)}
-                  className="w-8 h-8 rounded-lg flex items-center justify-center text-outline-variant hover:bg-surface-container-lowest hover:text-primary opacity-0 group-hover:opacity-100 transition-all shadow-sm border border-transparent hover:border-outline-variant/15"
-                  title="Edit"
-                >
-                  <span className="material-symbols-outlined text-sm">edit</span>
-                </button>
-                <button
-                  onClick={() => handleDelete(item.id)}
-                  className="w-8 h-8 rounded-lg flex items-center justify-center text-outline-variant hover:bg-surface-container-lowest hover:text-rose-600 opacity-0 group-hover:opacity-100 transition-all shadow-sm border border-transparent hover:border-outline-variant/15"
-                  title="Hapus"
-                >
-                  <span className="material-symbols-outlined text-sm">delete</span>
-                </button>
-              </div>
-            </div>
-          ))}
+        {loading && data.length === 0 ? (
+          <div className="space-y-3 p-4">{Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-12" />)}</div>
+        ) : data.length === 0 ? (
+          <EmptyState
+            icon={tab.icon}
+            title={`Belum ada ${tab.noun}`}
+            description={searchQuery || statusFilter !== 'all' || typeFilter || levelFilter ? 'Coba sesuaikan pencarian atau filter.' : `Tambahkan ${tab.noun} pertama untuk dipakai di form.`}
+            action={<Button variant="secondary" icon="add" onClick={openAddForm}>Tambah {tab.noun}</Button>}
+          />
+        ) : (
+          <ul className={clsx('divide-y divide-outline-variant/20 transition-opacity', loading && 'opacity-60')}>
+            <AnimatePresence initial={false} mode="popLayout">
+              {data.map((item, i) => {
+                const checked = selectedIds.includes(item.id);
+                const detail = tab.detail?.(item);
+                return (
+                  <motion.li
+                    key={`${activeTab}-${item.id}`}
+                    layout
+                    initial={{ opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0, transition: { ...springSoft, delay: Math.min(i, 10) * 0.025 } }}
+                    exit={{ opacity: 0 }}
+                    className={clsx('flex items-center gap-3 px-2 py-2 md:grid md:grid-cols-[2.75rem_minmax(0,1fr)_minmax(0,14rem)_7rem_6.5rem]', checked && 'bg-error/[0.04]')}
+                  >
+                    <label className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center">
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() => setSelectedIds((prev) => (prev.includes(item.id) ? prev.filter((x) => x !== item.id) : [...prev, item.id]))}
+                        className="h-4 w-4 rounded accent-primary"
+                        aria-label={`Pilih ${item.name}`}
+                      />
+                    </label>
+                    <div className="min-w-0 flex-1">
+                      <p className={clsx('truncate type-heading font-bold ', item.is_active ? 'text-on-surface' : 'text-outline line-through decoration-outline-variant')}>{item.name}</p>
+                      {detail && <p className="truncate type-meta text-on-surface-variant md:hidden">{detail}</p>}
+                    </div>
+                    <p className="hidden truncate type-body text-on-surface-variant md:block">{detail || '—'}</p>
+                    <Switch
+                      checked={item.is_active}
+                      onChange={() => handleToggleStatus(item)}
+                      className="group relative inline-flex h-7 w-12 shrink-0 items-center rounded-full bg-outline-variant transition-colors data-[checked]:bg-success"
+                    >
+                      <span className="sr-only">Aktif</span>
+                      <span className="inline-block h-5 w-5 translate-x-1 rounded-full bg-white shadow transition-transform group-data-[checked]:translate-x-6" />
+                    </Switch>
+                    <div className="flex shrink-0 justify-end">
+                      <button onClick={() => openEditForm(item)} className="flex h-11 w-11 items-center justify-center rounded-xl text-on-surface-variant hover:bg-primary/5 hover:text-primary" aria-label={`Edit ${item.name}`}>
+                        <span className="material-symbols-outlined text-[20px]">edit</span>
+                      </button>
+                      <button onClick={() => handleDelete(item)} className="flex h-11 w-11 items-center justify-center rounded-xl text-on-surface-variant hover:bg-error/8 hover:text-error" aria-label={`Hapus ${item.name}`}>
+                        <span className="material-symbols-outlined text-[20px]">delete</span>
+                      </button>
+                    </div>
+                  </motion.li>
+                );
+              })}
+            </AnimatePresence>
+          </ul>
+        )}
 
-          {data.length === 0 && (
-            <div className="flex flex-col items-center justify-center py-24 text-center">
-              <div className="w-16 h-16 rounded-full bg-surface-container-low flex items-center justify-center mb-4">
-                <span className="material-symbols-outlined text-3xl text-outline-variant/50">
-                  {tabs.find(t => t.key === activeTab)?.icon}
-                </span>
-              </div>
-              <p className="text-on-surface-variant text-sm font-bold">Tidak ada data ditemukan</p>
-              <p className="text-outline-variant text-xs mt-1">Coba sesuaikan pencarian atau filter Anda</p>
-              <button 
-                onClick={openAddForm}
-                className="mt-6 px-4 py-2 bg-primary/10 text-primary rounded-xl text-xs font-bold hover:bg-primary/15 transition-all"
-              >
-                Tambah Data Baru
+        {pagination.lastPage > 1 && (
+          <div className="flex items-center justify-between border-t border-outline-variant/30 px-4 py-3">
+            <p className="type-meta text-on-surface-variant">Halaman <span className="font-bold text-on-surface">{pagination.currentPage}</span> dari {pagination.lastPage}</p>
+            <div className="flex gap-1">
+              <button onClick={() => fetchAll(pagination.currentPage - 1)} disabled={pagination.currentPage === 1 || loading} className="flex h-11 w-11 items-center justify-center rounded-xl text-on-surface-variant hover:bg-primary/5 hover:text-primary disabled:opacity-30" aria-label="Halaman sebelumnya">
+                <span className="material-symbols-outlined">chevron_left</span>
+              </button>
+              <button onClick={() => fetchAll(pagination.currentPage + 1)} disabled={pagination.currentPage === pagination.lastPage || loading} className="flex h-11 w-11 items-center justify-center rounded-xl text-on-surface-variant hover:bg-primary/5 hover:text-primary disabled:opacity-30" aria-label="Halaman berikutnya">
+                <span className="material-symbols-outlined">chevron_right</span>
               </button>
             </div>
+          </div>
+        )}
+      </section>
+
+      <BulkBar count={selectedIds.length} onClear={() => setSelectedIds([])} onDelete={handleBulkDelete} loading={saving} />
+
+      {/* Form tambah / edit */}
+      <Sheet
+        open={formOpen}
+        onClose={() => setFormOpen(false)}
+        title={editingId ? `Edit ${tab.noun}` : `Tambah ${tab.noun}`}
+        footer={
+          <>
+            <Button variant="secondary" className="flex-1" onClick={() => setFormOpen(false)}>Batal</Button>
+            <Button type="submit" form="master-form" icon="save" loading={saving} className="flex-1">{editingId ? 'Perbarui' : 'Simpan'}</Button>
+          </>
+        }
+      >
+        <form id="master-form" onSubmit={handleSave} className="space-y-4">
+          {field('name', `Nama ${tab.noun}`, { placeholder: tab.placeholder, icon: tab.icon })}
+          {activeTab === 'education' && field('level', 'Level urutan', { type: 'number', placeholder: 'Makin tinggi = jenjang makin tinggi', icon: 'stairs' })}
+          {activeTab === 'jobTitle' && field('description', 'Deskripsi', { placeholder: 'Keterangan singkat jabatan', icon: 'notes' })}
+          {activeTab === 'position' && (
+            <SmartAutocomplete
+              label="Departemen"
+              value={formData.department || ''}
+              onChange={(val) => setFormData({ ...formData, department: val })}
+              apiEndpoint="/master/departments"
+              storeEndpoint="/master/departments"
+              placeholder="Pilih atau tambah departemen…"
+            />
           )}
-        </div>
-
-        {/* Improved Pagination Footer */}
-        <div className="px-5 py-3 border-t border-outline-variant/15 bg-surface-container-low/50 rounded-b-2xl flex items-center justify-between">
-          <div className="flex items-center gap-4">
-             <span className="text-[10px] font-extrabold uppercase tracking-wider text-outline-variant">
-              Total: {pagination.total} data
-            </span>
-            {selectedIds.length > 0 && (
-              <span className="text-[10px] font-extrabold uppercase tracking-wider text-primary bg-primary/10 px-2 py-0.5 rounded-md">
-                {selectedIds.length} Terpilih
-              </span>
-            )}
-          </div>
-          
-          <div className="flex items-center gap-1">
-            <button
-              onClick={() => fetchAll(pagination.currentPage - 1)}
-              disabled={pagination.currentPage === 1 || loading}
-              className="p-1.5 rounded-lg hover:bg-surface-container-lowest disabled:opacity-30 transition-all border border-transparent hover:border-outline-variant/25"
-            >
-              <span className="material-symbols-outlined text-lg">chevron_left</span>
-            </button>
-            
-            <div className="flex items-center gap-1 px-2">
-              <span className="text-xs font-bold text-on-surface">{pagination.currentPage}</span>
-              <span className="text-[10px] font-bold text-outline-variant">/</span>
-              <span className="text-[10px] font-bold text-outline-variant">{pagination.lastPage}</span>
+          {activeTab === 'skill' && (
+            <div>
+              <span className="field-label">Kategori</span>
+              <Select
+                ariaLabel="Kategori"
+                value={formData.category || ''}
+                onChange={(v) => setFormData({ ...formData, category: v })}
+                options={[{ value: '', label: 'Pilih kategori' }, ...SKILL_CATEGORIES.map((c) => ({ value: c, label: c }))]}
+              />
             </div>
-
-            <button
-              onClick={() => fetchAll(pagination.currentPage + 1)}
-              disabled={pagination.currentPage === pagination.lastPage || loading}
-              className="p-1.5 rounded-lg hover:bg-surface-container-lowest disabled:opacity-30 transition-all border border-transparent hover:border-outline-variant/25"
-            >
-              <span className="material-symbols-outlined text-lg">chevron_right</span>
-            </button>
+          )}
+          <div>
+            <span className="field-label">Status</span>
+            <SegmentedControl
+              ariaLabel="Status"
+              value={String(formData.is_active ?? 'true') === 'false' || String(formData.is_active) === '0' ? 'false' : 'true'}
+              onChange={(v) => setFormData({ ...formData, is_active: v })}
+              options={[{ value: 'true', label: 'Aktif' }, { value: 'false', label: 'Nonaktif' }]}
+            />
           </div>
-        </div>
-      </div>
-
-      {/* Toast */}
-      {toast && (
-        <div className={`fixed bottom-6 right-6 z-50 px-5 py-3 rounded-xl shadow-2xl text-sm font-bold flex items-center gap-2 animate-in slide-in-from-bottom-4 duration-300 ${
-          toast.type === 'success' ? 'bg-slate-800 text-white' : 'bg-rose-600 text-white'
-        }`}>
-          <span className="material-symbols-outlined text-lg">
-            {toast.type === 'success' ? 'check_circle' : 'error'}
-          </span>
-          {toast.message}
-        </div>
-      )}
+        </form>
+      </Sheet>
     </div>
   );
 }

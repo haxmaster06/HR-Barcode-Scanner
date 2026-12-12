@@ -1,4 +1,6 @@
 @import "tailwindcss";
+/* Kelas animate-in / fade-in / slide-in-from-* / zoom-in-* (dipakai ±60×) baru berfungsi dengan ini. */
+@import "tw-animate-css";
 
 @theme {
   /* ========================================
@@ -36,9 +38,10 @@
   --color-on-success: #ffffff;
 
   /* Surface & Background */
-  --color-background: #f8f9ff;
+  /* Kanvas sedikit lebih dalam dari putih supaya kartu putih + shadow-float "melayang". */
+  --color-background: #f4f6fb;
   --color-on-background: #191c20;
-  --color-surface: #f8f9ff;
+  --color-surface: #f4f6fb;
   --color-on-surface: #191c20;
   --color-surface-variant: #dfe2eb;
   --color-on-surface-variant: #43474e;
@@ -72,19 +75,163 @@
   --radius-xl: 1rem;
   --radius-xxl: 1.5rem;
 
+  /* Elevasi — kartu melayang: kontak tipis + bayangan lebar bernuansa primary.
+     Menghasilkan utility `shadow-float` & `shadow-float-hover`. */
+  --shadow-float:
+    0 1px 2px rgb(16 24 40 / 0.05),
+    0 6px 16px -4px rgb(16 24 40 / 0.08),
+    0 18px 40px -12px rgb(0 90 194 / 0.14);
+  --shadow-float-hover:
+    0 2px 4px rgb(16 24 40 / 0.06),
+    0 12px 24px -6px rgb(16 24 40 / 0.10),
+    0 28px 56px -14px rgb(0 90 194 / 0.22);
+
   /* Animations */
   --transition-premium: 300ms cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 :root {
-  --background: #f8f9ff;
+  --background: #f4f6fb;
   --foreground: #191c20;
+
+  /* ==========================================================================
+     SKALA TIPOGRAFI (mobile-first). Sengaja dalam px — TIDAK ikut trik basis
+     12px desktop di bawah, supaya teks data tetap terbaca di layar lebar.
+     Pakai lewat utilitas `type-*` (lihat bawah), bukan text-[..]/text-xs acak.
+     ========================================================================== */
+  --fs-kpi: 48px;       /* angka KPI besar */
+  --fs-display: 30px;   /* judul halaman (h1) */
+  --fs-stat: 24px;      /* angka di strip metrik / funnel */
+  --fs-title: 19px;     /* judul panel/kartu/sheet */
+  --fs-heading: 16px;   /* nama item di daftar (pelamar, kampanye) */
+  --fs-body: 15px;      /* isi, nilai, input */
+  --fs-meta: 13px;      /* info sekunder: posisi, waktu, keterangan */
+  --fs-overline: 12px;  /* label kolom / judul seksi kecil (kapital) */
+}
+@media (min-width: 1024px) {
+  :root {
+    --fs-display: 28px;
+    --fs-stat: 22px;
+    --fs-title: 18px;
+    --fs-heading: 15px;
+    --fs-body: 14px;
+    --fs-overline: 11px;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Utilitas tipe — satu kelas = ukuran + ketebalan + leading + tracking.
+   Aturan gaya teks:
+   - Tebal (700–800) hanya untuk judul, nama/identitas utama, dan angka.
+   - Semibold (600) untuk label field, nilai di baris label–nilai, tombol.
+   - Regular (400) untuk isi & keterangan. Jangan menebalkan satu paragraf.
+   - Miring hanya untuk keadaan kosong/placeholder ("Tidak dijawab") & kutipan.
+   - Garis bawah hanya untuk tautan & tombol teks (mis. "Reset semua").
+   - KAPITAL + tracking hanya di type-overline, tidak untuk isi/tombol.
+   - Coret hanya untuk status nonaktif/usang.
+   -------------------------------------------------------------------------- */
+@utility type-kpi {
+  font-family: var(--font-headline);
+  font-size: var(--fs-kpi);
+  line-height: 1;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+@utility type-stat {
+  font-family: var(--font-headline);
+  font-size: var(--fs-stat);
+  line-height: 1.1;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+@utility type-display {
+  font-family: var(--font-headline);
+  font-size: var(--fs-display);
+  line-height: 1.15;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+@utility type-title {
+  font-family: var(--font-headline);
+  font-size: var(--fs-title);
+  line-height: 1.3;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+@utility type-heading {
+  font-size: var(--fs-heading);
+  line-height: 1.35;
+  font-weight: 700;
+}
+@utility type-body {
+  font-size: var(--fs-body);
+  line-height: 1.55;
+}
+@utility type-meta {
+  font-size: var(--fs-meta);
+  line-height: 1.45;
+}
+@utility type-overline {
+  font-size: var(--fs-overline);
+  line-height: 1.3;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+/* HP portrait: konten yang lolos melebar tidak boleh membuat halaman bisa digeser
+   ke samping (browser lalu memperkecil/mengizinkan zoom-out). `clip` — bukan
+   `hidden` — supaya position: sticky tetap bekerja. */
+html,
+body {
+  overflow-x: clip;
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
   @apply font-body antialiased;
+}
+
+/* Dashboard dipadatkan ke basis 12px (75%) supaya muat banyak data — tapi HANYA
+   di layar desktop. Semua utility Tailwind pakai rem, jadi di HP basis 12px
+   membuat text-sm jadi 10.5px dan text-base 12px: user terpaksa pinch-zoom.
+   HP landscape (~844px) sengaja masih di bawah ambang 1024px. */
+@media (min-width: 1024px) {
+  html:has(#dashboard-shell) {
+    font-size: 12px;
+  }
+}
+
+/* Dipakai di beberapa strip yang bisa digeser horizontal, tapi belum pernah
+   didefinisikan — jadi scrollbar-nya tetap muncul. */
+.scrollbar-hide {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.scrollbar-hide::-webkit-scrollbar {
+  display: none;
+}
+
+/* iOS Safari (dan sebagian browser Android) otomatis memperbesar halaman saat
+   input ber-font < 16px difokuskan — zoom itu terbawa ke dashboard setelah login.
+   Di layar sentuh/sempit semua kontrol isian minimal 16px. */
+@media (max-width: 1023px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  select,
+  textarea,
+  [contenteditable="true"] {
+    font-size: max(16px, 1em) !important;
+  }
+}
+
+/* Ukuran px absolut (text-[9px] dst, 300-an pemakaian) tidak ikut basis rem, jadi
+   di HP tetap mepet. Kasih lantai 12px khusus mobile — desktop tidak berubah. */
+@media (max-width: 1023px) {
+  #dashboard-shell :is(.text-\[7px\], .text-\[8px\], .text-\[9px\], .text-\[10px\], .text-\[11px\]) {
+    font-size: 12px;
+  }
 }
 
 /* ============================================
@@ -100,64 +247,22 @@ body {
 .signature-texture-cta:hover { background: var(--color-primary-dim); }
 .signature-texture-cta::after { content: none; }
 
-.signature-gradient {
-  background: var(--color-primary);
-  color: var(--color-on-primary);
-}
-
 /* Glass Morphism */
 .glass-card {
   backdrop-filter: blur(16px);
   background-color: rgba(255, 255, 255, 0.82);
 }
 
-/* Soft ambient shadow */
+/* Kartu melayang — kelas lama tetap dipakai banyak halaman, kini = shadow-float. */
 .ambient-shadow {
-  box-shadow:
-    0 1px 2px rgba(0, 0, 0, 0.04),
-    0 4px 16px rgba(0, 0, 0, 0.06),
-    0 12px 40px rgba(0, 90, 194, 0.04);
-}
-
-/* Focus states */
-.ghost-border-focus {
-  @apply transition-all duration-200 outline-none;
-}
-
-.ghost-border-focus:focus {
-  @apply ring-2 ring-primary/40;
-}
-
-/* Texture Overlays */
-.signature-noise {
-  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
-  opacity: 0.03;
-  mix-blend-mode: soft-light;
-  pointer-events: none;
-}
-
-/* Custom scrollbar for modals */
-.custom-scrollbar::-webkit-scrollbar {
-  width: 6px;
-}
-.custom-scrollbar::-webkit-scrollbar-track {
-  background: transparent;
-}
-.custom-scrollbar::-webkit-scrollbar-thumb {
-  background: var(--color-outline-variant);
-  border-radius: 100px;
+  box-shadow: var(--shadow-float);
 }
 
 /* Fade-in and scale-up for modals */
-@keyframes fade-in {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
 @keyframes scale-up {
   from { opacity: 0; transform: scale(0.96); }
   to { opacity: 1; transform: scale(1); }
 }
-.animate-fade-in { animation: fade-in 200ms ease-out; }
 .animate-scale-up { animation: scale-up 300ms cubic-bezier(0.4, 0, 0.2, 1); }
 
 /* ==========================================================================
@@ -171,8 +276,22 @@ body {
 }
 .hbm-reveal { animation: hbm-reveal 480ms cubic-bezier(0.22, 1, 0.36, 1) both; }
 
+/* Skeleton memuat — kilau tipis bernuansa primary di atas putih (bukan blok abu). */
+@keyframes hbm-shimmer {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
+.hbm-skeleton {
+  background: linear-gradient(90deg,
+    color-mix(in srgb, var(--color-primary) 5%, white) 25%,
+    color-mix(in srgb, var(--color-primary) 10%, white) 50%,
+    color-mix(in srgb, var(--color-primary) 5%, white) 75%);
+  background-size: 200% 100%;
+  animation: hbm-shimmer 1.4s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .hbm-reveal { animation: none; }
+  .hbm-reveal, .hbm-skeleton { animation: none; }
 }
 
 /* ==========================================================================
@@ -218,7 +337,7 @@ body {
   border: 0;
   outline: 0;
   padding: 0.68rem 0.9rem 0.68rem 0.15rem;
-  font-size: 0.9375rem;
+  font-size: var(--fs-body);
   font-weight: 500;
   color: var(--color-on-surface);
   line-height: 1.4;
@@ -229,13 +348,13 @@ textarea.field-input { resize: none; min-height: 96px; }
 
 .field-label {
   display: block;
-  font-size: 0.8125rem;
+  font-size: var(--fs-meta);
   font-weight: 600;
   color: var(--color-on-surface);
   margin-bottom: 0.4rem;
   margin-left: 0.15rem;
 }
-.field-error { color: var(--color-error); font-size: 0.75rem; font-weight: 600; margin-top: 0.35rem; margin-left: 0.15rem; }
+.field-error { color: var(--color-error); font-size: var(--fs-meta); font-weight: 600; margin-top: 0.35rem; margin-left: 0.15rem; }
 
 /* Input mandiri (tanpa ikon-wrapper) — putih, garis tipis, ramping. Untuk
    input/select/textarea di modal & form dashboard. */
@@ -245,7 +364,7 @@ textarea.field-input { resize: none; min-height: 96px; }
   border: 1px solid color-mix(in srgb, var(--color-outline-variant) 55%, transparent);
   border-radius: 0.75rem;
   padding: 0.6rem 0.9rem;
-  font-size: 0.875rem;
+  font-size: var(--fs-body);
   font-weight: 500;
   color: var(--color-on-surface);
   transition: border-color .18s ease, box-shadow .18s ease, background .18s ease;
@@ -258,6 +377,15 @@ textarea.field-input { resize: none; min-height: 96px; }
   box-shadow: 0 0 0 3.5px color-mix(in srgb, var(--color-primary) 12%, transparent);
 }
 textarea.input-modern { resize: none; }
+
+/* Disabled tetap putih (bukan abu) — dibedakan garis putus-putus & teks redup. */
+.field:has(.field-input:disabled),
+.input-modern:disabled {
+  background: var(--color-surface-container-lowest);
+  border-style: dashed;
+  color: var(--color-outline);
+  cursor: not-allowed;
+}
 
 /* ==========================================================================
    Tiptap / ProseMirror & HTML Prose Typography Styles
@@ -313,3 +441,21 @@ textarea.input-modern { resize: none; }
   height: 0;
 }
 
+
+/* ==========================================================================
+   Kalender (react-day-picker) — samakan dengan token warna dashboard.
+   ========================================================================== */
+.hbm-daypicker {
+  --rdp-accent-color: var(--color-primary);
+  --rdp-accent-background-color: color-mix(in srgb, var(--color-primary) 12%, transparent);
+  --rdp-today-color: var(--color-primary);
+  --rdp-day-width: 2.25rem;
+  --rdp-day-height: 2.25rem;
+  --rdp-disabled-opacity: 0.3;
+  font-family: var(--font-body);
+  font-size: 0.8125rem;
+  color: var(--color-on-surface);
+}
+.hbm-daypicker .rdp-caption_label { font-weight: 700; text-transform: capitalize; }
+.hbm-daypicker .rdp-weekday { text-transform: capitalize; font-weight: 600; }
+.hbm-daypicker .rdp-day_button { border-radius: 0.625rem; }

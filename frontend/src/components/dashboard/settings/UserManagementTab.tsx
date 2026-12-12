@@ -1,6 +1,12 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, type FormEvent } from 'react';
+import { toast } from 'sonner';
+import Button from '@/components/ui/Button';
+import Sheet from '@/components/ui/Sheet';
+import Skeleton from '@/components/ui/Skeleton';
+import EmptyState from '@/components/ui/EmptyState';
+import { useConfirm } from '@/components/ui/ConfirmProvider';
 
 interface User {
   id: number;
@@ -9,30 +15,24 @@ interface User {
   created_at: string;
 }
 
+const API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:7100';
+const initials = (name: string) => name.split(' ').map((n) => n[0]).join('').slice(0, 2).toUpperCase();
+
 export default function UserManagementTab() {
+  const confirm = useConfirm();
   const [users, setUsers] = useState<User[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingUser, setEditingUser] = useState<User | null>(null);
-  
-  const [formData, setFormData] = useState({
-    name: '',
-    email: '',
-    password: ''
-  });
+  const [formData, setFormData] = useState({ name: '', email: '', password: '' });
   const [isSaving, setIsSaving] = useState(false);
   const [errorText, setErrorText] = useState('');
-
-  const API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:7100';
 
   const fetchUsers = async () => {
     try {
       setIsLoading(true);
       const res = await fetch(`${API}/api/users`);
-      if (res.ok) {
-        const body = await res.json();
-        setUsers(body.data);
-      }
+      if (res.ok) setUsers((await res.json()).data);
     } catch (error) {
       console.error('Fetch users error:', error);
     } finally {
@@ -45,203 +45,125 @@ export default function UserManagementTab() {
   }, []);
 
   const openModal = (user?: User) => {
-    if (user) {
-      setEditingUser(user);
-      setFormData({ name: user.name, email: user.email, password: '' });
-    } else {
-      setEditingUser(null);
-      setFormData({ name: '', email: '', password: '' });
-    }
+    setEditingUser(user ?? null);
+    setFormData({ name: user?.name ?? '', email: user?.email ?? '', password: '' });
     setErrorText('');
     setIsModalOpen(true);
   };
 
-  const closeModal = () => {
-    setIsModalOpen(false);
-  };
-
-  const handleSave = async (e: React.FormEvent) => {
+  const handleSave = async (e: FormEvent) => {
     e.preventDefault();
     setIsSaving(true);
     setErrorText('');
-
     try {
-      const url = editingUser ? `${API}/api/users/${editingUser.id}` : `${API}/api/users`;
-      const method = editingUser ? 'PUT' : 'POST';
-
-      const sendData: any = { name: formData.name, email: formData.email };
-      if (formData.password) {
-        sendData.password = formData.password;
-      }
-
-      const res = await fetch(url, {
-        method,
+      const sendData: Record<string, string> = { name: formData.name, email: formData.email };
+      if (formData.password) sendData.password = formData.password;
+      const res = await fetch(editingUser ? `${API}/api/users/${editingUser.id}` : `${API}/api/users`, {
+        method: editingUser ? 'PUT' : 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(sendData)
+        body: JSON.stringify(sendData),
       });
       const data = await res.json();
-
       if (res.ok && data.status === 'success') {
+        toast.success(editingUser ? 'Data admin diperbarui.' : 'Admin baru ditambahkan.');
         fetchUsers();
-        closeModal();
+        setIsModalOpen(false);
       } else {
         setErrorText(data.message || 'Terjadi kesalahan validasi.');
       }
-    } catch (err) {
+    } catch {
       setErrorText('Koneksi terputus.');
     } finally {
       setIsSaving(false);
     }
   };
 
-  const handleDelete = async (id: number) => {
-    if (!confirm('Yakin ingin menghapus admin ini?')) return;
-
+  const handleDelete = async (user: User) => {
+    if (!(await confirm({ title: `Hapus admin ${user.name}?`, message: 'Akun ini tidak bisa lagi masuk ke dashboard.', confirmLabel: 'Hapus', tone: 'danger' }))) return;
     try {
-      const res = await fetch(`${API}/api/users/${id}`, { method: 'DELETE' });
+      const res = await fetch(`${API}/api/users/${user.id}`, { method: 'DELETE' });
       const data = await res.json();
       if (res.ok && data.status === 'success') {
+        toast.success('Admin dihapus.');
         fetchUsers();
       } else {
-        alert(data.message || 'Gagal menghapus user');
+        toast.error(data.message || 'Gagal menghapus admin.');
       }
-    } catch (err) {
-      alert('Error koneksi.');
+    } catch {
+      toast.error('Koneksi gagal.');
     }
   };
 
-  return (
-    <div className="bg-surface-container-lowest p-8 rounded-2xl ambient-shadow border border-outline-variant/20">
-      <div className="flex justify-between items-center mb-6">
-        <h2 className="text-lg font-headline font-bold text-on-surface flex items-center gap-2">
-          <span className="material-symbols-outlined text-primary">manage_accounts</span>
-          Manajemen Pengguna (Admin)
-        </h2>
-        <button 
-          onClick={() => openModal()}
-          className="bg-primary text-white px-4 py-2 rounded-lg text-sm font-bold flex items-center gap-1 hover:bg-primary/90 transition-colors"
-        >
-          <span className="material-symbols-outlined text-[18px]">add</span> Tambah Admin
-        </button>
+  const input = (key: 'name' | 'email' | 'password', label: string, type: string, icon: string, autoComplete: string, required = true) => (
+    <div>
+      <label htmlFor={`um-${key}`} className="field-label">{label}</label>
+      <div className="field">
+        <span className="material-symbols-outlined field-icon">{icon}</span>
+        <input
+          id={`um-${key}`}
+          type={type}
+          required={required}
+          autoComplete={autoComplete}
+          value={formData[key]}
+          onChange={(e) => setFormData({ ...formData, [key]: e.target.value })}
+          className="field-input"
+        />
       </div>
-      
-      {isLoading ? (
-        <div className="flex justify-center p-8">
-          <span className="material-symbols-outlined animate-spin text-primary text-3xl">refresh</span>
-        </div>
-      ) : (
-        <div className="border border-outline-variant/20 rounded-xl overflow-x-auto">
-          <table className="w-full min-w-[480px] text-left border-collapse">
-            <thead>
-              <tr className="bg-surface-container border-b border-outline-variant/20">
-                <th className="px-4 py-3 text-[11px] font-black uppercase text-on-surface-variant tracking-wider">Nama</th>
-                <th className="px-4 py-3 text-[11px] font-black uppercase text-on-surface-variant tracking-wider">Email</th>
-                <th className="px-4 py-3 text-[11px] font-black uppercase text-on-surface-variant tracking-wider text-right">Aksi</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-outline-variant/10">
-              {users.map(u => (
-                <tr key={u.id} className="hover:bg-surface-container-low/50 transition-colors">
-                  <td className="px-4 py-3 font-semibold text-sm text-on-surface">{u.name}</td>
-                  <td className="px-4 py-3 text-sm text-on-surface-variant">{u.email}</td>
-                  <td className="px-4 py-3 text-right">
-                    <button onClick={() => openModal(u)} className="p-1.5 text-outline-variant hover:text-primary transition-colors" title="Edit">
-                      <span className="material-symbols-outlined text-[18px]">edit</span>
-                    </button>
-                    <button onClick={() => handleDelete(u.id)} className="p-1.5 text-outline-variant hover:text-error transition-colors" title="Hapus">
-                      <span className="material-symbols-outlined text-[18px]">delete</span>
-                    </button>
-                  </td>
-                </tr>
-              ))}
-              {users.length === 0 && (
-                <tr>
-                  <td colSpan={3} className="px-4 py-8 text-center text-sm text-on-surface-variant">
-                    Belum ada data admin lain.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      )}
-
-      {/* Modal User Form */}
-      {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="bg-surface-container-lowest w-full max-w-md rounded-2xl shadow-xl flex flex-col max-h-[90vh] overflow-hidden animate-in zoom-in-95 duration-200 border border-outline-variant/20">
-            <div className="p-5 border-b border-outline-variant/20 flex justify-between items-center bg-surface-container/50">
-              <h3 className="font-headline font-bold text-on-surface text-lg">
-                {editingUser ? 'Edit Admin' : 'Tambah Admin Baru'}
-              </h3>
-              <button onClick={closeModal} className="text-outline-variant hover:text-error transition-colors">
-                <span className="material-symbols-outlined">close</span>
-              </button>
-            </div>
-            
-            <form onSubmit={handleSave} className="p-5 overflow-y-auto space-y-4">
-              {errorText && (
-                <div className="bg-error/10 text-error p-3 rounded-lg text-sm font-semibold border border-error/20">
-                  {errorText}
-                </div>
-              )}
-
-              <div>
-                <label className="block text-[11px] font-black uppercase text-on-surface-variant mb-1">Nama Lengkap</label>
-                <input 
-                  type="text" 
-                  required
-                  value={formData.name}
-                  onChange={e => setFormData({...formData, name: e.target.value})}
-                  className="w-full border border-outline-variant/40 rounded-xl px-4 py-2 text-sm bg-surface-container-lowest focus:ring-2 focus:ring-primary/20 outline-none transition-all"
-                />
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-black uppercase text-on-surface-variant mb-1">Alamat Email</label>
-                <input 
-                  type="email" 
-                  required
-                  value={formData.email}
-                  onChange={e => setFormData({...formData, email: e.target.value})}
-                  className="w-full border border-outline-variant/40 rounded-xl px-4 py-2 text-sm bg-surface-container-lowest focus:ring-2 focus:ring-primary/20 outline-none transition-all"
-                />
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-black uppercase text-on-surface-variant mb-1">
-                  Katasandi {editingUser && '(Kosongkan jika tidak ingin diubah)'}
-                </label>
-                <input 
-                  type="password" 
-                  required={!editingUser}
-                  value={formData.password}
-                  onChange={e => setFormData({...formData, password: e.target.value})}
-                  className="w-full border border-outline-variant/40 rounded-xl px-4 py-2 text-sm bg-surface-container-lowest focus:ring-2 focus:ring-primary/20 outline-none transition-all"
-                />
-              </div>
-            </form>
-
-            <div className="p-5 border-t border-outline-variant/20 bg-surface-container/30 flex justify-end gap-3">
-              <button 
-                type="button" 
-                onClick={closeModal}
-                className="px-5 py-2 text-sm font-semibold text-on-surface-variant hover:bg-surface-container rounded-lg transition-colors"
-                disabled={isSaving}
-              >
-                Batal
-              </button>
-              <button 
-                onClick={handleSave}
-                disabled={isSaving}
-                className="px-5 py-2 bg-primary text-white text-sm font-bold rounded-lg hover:bg-primary/90 flex items-center gap-2 transition-colors disabled:opacity-50"
-              >
-                {isSaving ? <span className="material-symbols-outlined animate-spin text-[18px]">refresh</span> : 'Simpan'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
+  );
+
+  return (
+    <section className="rounded-2xl bg-white shadow-float">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-outline-variant/30 p-5">
+        <div>
+          <h2 className="type-title text-on-surface">Admin dashboard</h2>
+          <p className="type-meta text-on-surface-variant">Orang yang bisa masuk dan mengelola rekrutmen.</p>
+        </div>
+        <Button icon="person_add" onClick={() => openModal()}>Tambah admin</Button>
+      </div>
+
+      {isLoading ? (
+        <div className="space-y-3 p-5">{[1, 2, 3].map((i) => <Skeleton key={i} className="h-12" />)}</div>
+      ) : users.length === 0 ? (
+        <EmptyState icon="manage_accounts" title="Belum ada admin lain" description="Tambahkan rekan HR supaya bisa ikut menyaring pelamar." />
+      ) : (
+        <ul className="divide-y divide-outline-variant/20">
+          {users.map((u) => (
+            <li key={u.id} className="flex items-center gap-3 px-5 py-3">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 font-headline font-extrabold text-primary type-meta">{initials(u.name)}</span>
+              <div className="min-w-0 flex-1">
+                <p className="truncate type-heading text-on-surface">{u.name}</p>
+                <p className="truncate type-meta text-on-surface-variant">{u.email}</p>
+              </div>
+              <button onClick={() => openModal(u)} className="flex h-11 w-11 items-center justify-center rounded-xl text-on-surface-variant hover:bg-primary/5 hover:text-primary" aria-label={`Edit ${u.name}`}>
+                <span className="material-symbols-outlined text-[20px]">edit</span>
+              </button>
+              <button onClick={() => handleDelete(u)} className="flex h-11 w-11 items-center justify-center rounded-xl text-on-surface-variant hover:bg-error/8 hover:text-error" aria-label={`Hapus ${u.name}`}>
+                <span className="material-symbols-outlined text-[20px]">delete</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <Sheet
+        open={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+        title={editingUser ? 'Edit admin' : 'Tambah admin'}
+        footer={
+          <>
+            <Button variant="secondary" className="flex-1" onClick={() => setIsModalOpen(false)} disabled={isSaving}>Batal</Button>
+            <Button type="submit" form="user-form" icon="save" loading={isSaving} className="flex-1">Simpan</Button>
+          </>
+        }
+      >
+        <form id="user-form" onSubmit={handleSave} className="space-y-4">
+          {errorText && <p role="alert" className="rounded-xl border border-error/30 px-4 py-3 type-body font-semibold text-error">{errorText}</p>}
+          {input('name', 'Nama lengkap', 'text', 'person', 'name')}
+          {input('email', 'Email', 'email', 'mail', 'email')}
+          {input('password', editingUser ? 'Kata sandi baru (kosongkan bila tidak diubah)' : 'Kata sandi', 'password', 'lock', 'new-password', !editingUser)}
+        </form>
+      </Sheet>
+    </section>
   );
 }

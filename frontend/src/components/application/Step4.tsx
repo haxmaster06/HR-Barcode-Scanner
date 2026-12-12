@@ -1,232 +1,220 @@
 'use client';
 
+import type { ReactNode } from 'react';
+import { motion } from 'framer-motion';
+import clsx from 'clsx';
+import { sanitizeRichText } from '@/lib/sanitizeHtml';
+
 interface Step4Props {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- bentuk form dinamis dari useMultiStepForm
   formData: any;
   setStep: (step: number) => void;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   campaign?: any;
 }
 
-export default function Step4({ formData, setStep, campaign }: Step4Props) {
-  const dynamicQuestions = campaign?.questions || [];
+interface Question {
+  id: number;
+  question: string;
+  type: string;
+  parent_id: number | null;
+  logic_rules: { trigger_value: string | string[] } | null;
+}
 
-  // Visibility Logic: Check if a question should have been shown
-  const isQuestionVisible = (q: any): boolean => {
+const GENDER: Record<string, string> = { male: 'Laki-laki', female: 'Perempuan' };
+const EXPERIENCE: Record<string, string> = {
+  'fresh-graduate': 'Fresh graduate',
+  '0-2': '0–2 tahun',
+  '3-5': '3–5 tahun',
+  '6-10': '6–10 tahun',
+  '11-15': '11–15 tahun',
+  '15+': 'Lebih dari 15 tahun',
+};
+
+const formatDate = (d?: string) => {
+  if (!d) return '';
+  const date = new Date(d);
+  return isNaN(date.getTime()) ? d : new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }).format(date);
+};
+
+function Section({ title, step, onEdit, children, delay }: { title: string; step: number; onEdit: (s: number) => void; children: ReactNode; delay: number }) {
+  return (
+    <motion.section
+      initial={{ opacity: 0, y: 16 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.45, delay, ease: [0.22, 1, 0.36, 1] }}
+      className="rounded-2xl bg-white shadow-float"
+    >
+      <div className="flex items-center justify-between gap-3 border-b border-outline-variant/30 px-5 py-3">
+        <h3 className="type-title text-on-surface">{title}</h3>
+        <button
+          type="button"
+          onClick={() => onEdit(step)}
+          className="flex min-h-11 items-center gap-1 rounded-xl px-3 type-meta font-bold text-primary ring-1 ring-inset ring-primary/30 active:scale-95"
+        >
+          <span className="material-symbols-outlined text-[18px]">edit</span>
+          Ubah
+        </button>
+      </div>
+      <div className="px-5 py-2">{children}</div>
+    </motion.section>
+  );
+}
+
+function Row({ label, value }: { label: string; value: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-0.5 border-b border-outline-variant/20 py-2.5 last:border-0 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
+      <dt className="shrink-0 type-meta text-on-surface-variant">{label}</dt>
+      <dd className="min-w-0 break-words type-body font-semibold text-on-surface sm:text-right">
+        {value || <span className="font-normal italic text-outline">Tidak diisi</span>}
+      </dd>
+    </div>
+  );
+}
+
+function FileRow({ label, file, required }: { label: string; file?: { name: string } | null; required?: boolean }) {
+  return (
+    <li className="flex min-h-12 items-center gap-3 border-b border-outline-variant/20 last:border-0">
+      <span className={clsx('material-symbols-outlined text-[22px]', file ? 'text-success' : required ? 'text-error' : 'text-outline')}>
+        {file ? 'check_circle' : required ? 'error' : 'remove'}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block type-body font-semibold text-on-surface">{label}</span>
+        <span className={clsx('block truncate type-meta', !file && required ? 'font-semibold text-error' : 'text-on-surface-variant')}>
+          {file?.name || (required ? 'Wajib diunggah' : 'Tidak dilampirkan')}
+        </span>
+      </span>
+    </li>
+  );
+}
+
+export default function Step4({ formData, setStep, campaign }: Step4Props) {
+  const dynamicQuestions: Question[] = campaign?.questions || [];
+
+  const isQuestionVisible = (q: Question): boolean => {
     if (!q.parent_id) return true;
-    const parent = dynamicQuestions.find((p: any) => p.id === q.parent_id);
-    if (!parent) return false;
-    if (!isQuestionVisible(parent)) return false;
+    const parent = dynamicQuestions.find((p) => p.id === q.parent_id);
+    if (!parent || !isQuestionVisible(parent)) return false;
     const parentAnswer = formData.dynamic_answers?.[parent.id];
     const trigger = q.logic_rules?.trigger_value;
     if (!parentAnswer || !trigger) return false;
-    if (Array.isArray(parentAnswer)) return parentAnswer.includes(trigger);
+    if (Array.isArray(parentAnswer)) return parentAnswer.includes(trigger as string);
     return String(parentAnswer).toLowerCase() === String(trigger).toLowerCase();
   };
-
   const visibleQuestions = dynamicQuestions.filter(isQuestionVisible);
 
-  const formatDate = (dateString?: string) => {
-    if (!dateString) return '—';
-    try {
-      const date = new Date(dateString);
-      return new Intl.DateTimeFormat('id-ID', {
-        day: 'numeric',
-        month: 'long',
-        year: 'numeric'
-      }).format(date);
-    } catch (e) {
-      return dateString;
-    }
-  };
-
-  const getAnswerText = (q: any) => {
+  const answer = (q: Question): ReactNode => {
     const value = formData.dynamic_answers?.[q.id];
     const file = formData.files?.[q.id];
-
-    if (q.type === 'file' && file) {
-      return (
-        <div className="flex items-center gap-1.5 text-primary text-sm font-medium">
-          <span className="material-symbols-outlined text-[14px]">attachment</span>
-          <span>{file.name}</span>
-        </div>
-      );
-    }
-
-    if (!value) return <span className="text-outline italic text-xs">Tidak diisi</span>;
+    if (q.type === 'file') return file ? file.name : null;
+    if (!value || (Array.isArray(value) && value.length === 0)) return null;
     if (Array.isArray(value)) return value.join(', ');
-    
     if (q.type === 'textarea') {
-      return (
-        <div 
-          className="prose prose-sm max-w-none text-on-surface font-medium prose-p:my-0.5 prose-li:my-0 select-none pointer-events-none"
-          dangerouslySetInnerHTML={{ __html: String(value) }} 
-        />
-      );
+      return <div className="prose max-w-none select-none font-normal prose-p:my-0.5" dangerouslySetInnerHTML={{ __html: sanitizeRichText(String(value)) }} />;
     }
-    
     return String(value);
   };
 
-  // Reusable field renderer
-  const Field = ({ label, value, colSpan = 1 }: { label: string; value: React.ReactNode; colSpan?: number }) => (
-    <div className={colSpan === 2 ? 'sm:col-span-2' : ''}>
-      <p className="text-[11px] font-semibold text-on-surface-variant/70 uppercase tracking-wider mb-1">{label}</p>
-      <div className="text-sm font-medium text-on-surface leading-relaxed">{value || '—'}</div>
-    </div>
-  );
-
-  // Section header with edit button
-  const SectionHeader = ({ icon, iconColor, title, step, editColor }: { icon: string; iconColor: string; title: string; step: number; editColor: string }) => (
-    <div className="flex items-center justify-between mb-5 pb-3 border-b border-outline-variant/10">
-      <div className="flex items-center gap-2.5">
-        <div className={`w-8 h-8 ${iconColor} rounded-lg flex items-center justify-center`}>
-          <span className="material-symbols-outlined text-[18px]">{icon}</span>
-        </div>
-        <h3 className="font-headline text-base font-bold text-on-surface">{title}</h3>
-      </div>
-      <button
-        onClick={() => setStep(step)}
-        className={`flex items-center gap-1 px-3 py-1.5 rounded-lg text-[11px] font-bold uppercase tracking-wider ${editColor} transition-all hover:scale-[1.02] active:scale-[0.98]`}
-      >
-        <span className="material-symbols-outlined text-[14px]">edit</span>
-        Ubah
-      </button>
-    </div>
-  );
-
-  // File status badge
-  const FileBadge = ({ label, file, required = false }: { label: string; file: any; required?: boolean }) => (
-    <div className="flex items-center gap-2.5 py-2 px-3 rounded-lg bg-surface-container-low/50">
-      <span className={`material-symbols-outlined text-[16px] ${file ? 'text-success' : required ? 'text-error' : 'text-outline'}`}>
-        {file ? 'check_circle' : required ? 'error' : 'remove'}
-      </span>
-      <div className="flex-1 min-w-0">
-        <p className="text-xs font-semibold text-on-surface truncate">{label} {required && <span className="text-error">*</span>}</p>
-        <p className="text-[10px] text-on-surface-variant truncate">{file?.name || (required ? 'Wajib diunggah' : 'Opsional')}</p>
-      </div>
-    </div>
-  );
+  // Isian wajib yang belum lengkap → tahap tempat memperbaikinya.
+  const missing = [
+    ...(!formData.name || !formData.gender || !formData.phone || !formData.address || !formData.birth_place || !formData.birth_date ? [{ label: 'Data pribadi', step: 1 }] : []),
+    ...(!formData.education_level_id || !formData.graduation_major || !formData.experience_years ? [{ label: 'Pendidikan & pengalaman', step: 2 }] : []),
+    ...(!formData.photo_ktp || !formData.photo_self ? [{ label: 'Foto KTP & foto diri', step: 2 }] : []),
+  ];
+  const certs = Array.isArray(formData.document_sertifikat) ? formData.document_sertifikat : [];
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
-      {/* Main Content */}
-      <div className="lg:col-span-2 space-y-5">
+    <div className="mx-auto grid grid-cols-1 w-full gap-5 lg:grid-cols-3 lg:items-start">
+      {/* Status kesiapan — paling atas di HP, kolom kanan di desktop */}
+      <motion.aside
+        initial={{ opacity: 0, scale: 0.96 }}
+        animate={{ opacity: 1, scale: 1 }}
+        transition={{ type: 'spring', stiffness: 260, damping: 24 }}
+        className={clsx('rounded-2xl p-5 shadow-float lg:sticky lg:top-24 lg:order-last', missing.length ? 'bg-white ring-2 ring-error/30' : 'bg-white ring-2 ring-success/30')}
+      >
+        {missing.length ? (
+          <>
+            <p className="flex items-center gap-2 type-heading text-error">
+              <span className="material-symbols-outlined">error</span>
+              Masih ada yang kurang
+            </p>
+            <ul className="mt-3 space-y-2">
+              {missing.map((m) => (
+                <li key={m.label}>
+                  <button type="button" onClick={() => setStep(m.step)} className="flex min-h-11 w-full items-center justify-between rounded-xl px-3 type-body font-semibold text-on-surface ring-1 ring-inset ring-outline-variant/60 hover:ring-primary/50">
+                    {m.label}
+                    <span className="material-symbols-outlined text-primary">chevron_right</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </>
+        ) : (
+          <>
+            <p className="flex items-center gap-2 type-heading text-success">
+              <span className="material-symbols-outlined">verified</span>
+              Siap dikirim
+            </p>
+            <p className="mt-2 type-meta text-on-surface-variant">
+              Periksa sekali lagi — setelah dikirim, data tidak bisa diubah. Tim HR akan menghubungi Anda lewat WhatsApp.
+            </p>
+          </>
+        )}
+        <p className="mt-4 border-t border-outline-variant/30 pt-3 type-meta text-on-surface-variant">
+          Dengan menekan <strong className="font-semibold text-on-surface">Kirim lamaran</strong>, Anda menyatakan data yang diisi benar.
+        </p>
+      </motion.aside>
 
-        {/* Card: Informasi Pribadi */}
-        <div className="bg-surface-container-lowest p-6 rounded-2xl border border-outline-variant/10 ambient-shadow">
-          <SectionHeader icon="person" iconColor="bg-primary/10 text-primary" title="Informasi Pribadi" step={1} editColor="text-primary bg-primary/5 hover:bg-primary/10" />
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-4">
-            <Field label="Nama Lengkap" value={formData.name} />
-            <Field label="Nomor Telepon" value={formData.phone} />
-            <Field label="Alamat Email" value={formData.email} colSpan={2} />
-            <Field label="Tempat, Tanggal Lahir" value={`${formData.birth_place || '—'}, ${formatDate(formData.birth_date)}`} colSpan={2} />
-            <Field label="Alamat Lengkap" value={formData.address} colSpan={2} />
-            <Field label="Target Posisi" value={
-              <span className="inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-bold bg-primary/10 text-primary">
-                {campaign?.title || '—'}
-              </span>
-            } colSpan={2} />
-          </div>
-        </div>
+      <div className="space-y-5 lg:col-span-2">
+        <Section title="Data pribadi" step={1} onEdit={setStep} delay={0.05}>
+          <dl>
+            <Row label="Nama lengkap" value={formData.name} />
+            <Row label="Jenis kelamin" value={GENDER[formData.gender]} />
+            <Row label="WhatsApp" value={formData.phone} />
+            <Row label="Email" value={formData.email} />
+            <Row label="Tempat, tanggal lahir" value={formData.birth_place || formData.birth_date ? `${formData.birth_place || '—'}, ${formatDate(formData.birth_date) || '—'}` : null} />
+            <Row label="Alamat" value={formData.address} />
+            {formData.portfolio_url && <Row label="Portofolio" value={formData.portfolio_url} />}
+            {formData.github_url && <Row label="GitHub" value={formData.github_url} />}
+            <Row label="Posisi dilamar" value={campaign?.title} />
+          </dl>
+        </Section>
 
-        {/* Card: Rekam Jejak Profesional */}
-        <div className="bg-surface-container-lowest p-6 rounded-2xl border border-outline-variant/10 ambient-shadow">
-          <SectionHeader icon="work" iconColor="bg-tertiary/10 text-tertiary" title="Rekam Jejak Profesional" step={2} editColor="text-tertiary bg-tertiary/5 hover:bg-tertiary/10" />
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-4">
-            <Field label="Jabatan Terakhir" value={formData.current_job_title} colSpan={2} />
-            <Field label="Durasi Pengalaman" value={
-              formData.experience_years ? (
-                <span className="flex items-center gap-1.5">
-                  <span className="material-symbols-outlined text-[14px] text-tertiary">history</span>
-                  {formData.experience_years}
-                </span>
-              ) : '—'
-            } />
-            <Field label="Pendidikan Terakhir" value={
-              <div className="space-y-1">
-                <span className="inline-flex items-center px-2.5 py-0.5 rounded-md text-[11px] font-bold bg-tertiary/10 text-tertiary uppercase tracking-wider">
-                  {formData.education?.replace('-', ' ') || '—'}
-                </span>
-                {formData.graduation_major && (
-                  <p className="text-xs text-on-surface-variant">{formData.graduation_major}</p>
-                )}
-              </div>
-            } />
-          </div>
-        </div>
+        <Section title="Pendidikan & pengalaman" step={2} onEdit={setStep} delay={0.1}>
+          <dl>
+            <Row label="Pendidikan terakhir" value={formData.education} />
+            <Row label="Jurusan & institusi" value={formData.graduation_major} />
+            <Row label="Pengalaman kerja" value={EXPERIENCE[formData.experience_years] ?? formData.experience_years} />
+            {formData.current_job_title && <Row label="Jabatan terakhir" value={formData.current_job_title} />}
+          </dl>
+        </Section>
 
-        {/* Card: Dokumen Pendukung */}
-        <div className="bg-surface-container-lowest p-6 rounded-2xl border border-outline-variant/10 ambient-shadow">
-          <SectionHeader icon="folder" iconColor="bg-secondary/10 text-secondary" title="Dokumen Pendukung" step={2} editColor="text-secondary bg-secondary/5 hover:bg-secondary/10" />
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <FileBadge label="Foto KTP" file={formData.photo_ktp} required />
-            <FileBadge label="Foto Diri" file={formData.photo_self} required />
-            <FileBadge label="Curriculum Vitae" file={formData.document_cv} />
-            <FileBadge label="Ijazah" file={formData.document_ijazah} />
-            <div className="sm:col-span-2">
-              <FileBadge
-                label={`Sertifikat (${formData.document_sertifikat?.length || 0} file)`}
-                file={formData.document_sertifikat?.length > 0 ? { name: `${formData.document_sertifikat.length} file terlampir` } : null}
-              />
-            </div>
-          </div>
-        </div>
+        <Section title="Foto & dokumen" step={2} onEdit={setStep} delay={0.15}>
+          <ul>
+            <FileRow label="Foto diri" file={formData.photo_self} required />
+            <FileRow label="Foto KTP" file={formData.photo_ktp} required />
+            <FileRow label="CV / Resume" file={formData.document_cv} />
+            <FileRow label="Ijazah" file={formData.document_ijazah} />
+            <FileRow label="Transkrip nilai" file={formData.document_transcript} />
+            <FileRow label="File portofolio" file={formData.document_portfolio} />
+            <FileRow label="Sertifikat" file={certs.length ? { name: `${certs.length} file terlampir` } : null} />
+          </ul>
+        </Section>
 
-        {/* Card: Kualifikasi Khusus */}
-        <div className="bg-surface-container-lowest p-6 rounded-2xl border border-outline-variant/10 ambient-shadow">
-          <SectionHeader icon="analytics" iconColor="bg-primary/10 text-primary" title="Kualifikasi Khusus" step={3} editColor="text-primary bg-primary/5 hover:bg-primary/10" />
-          {visibleQuestions.length > 0 ? (
-            <div className="space-y-3">
-              {visibleQuestions.map((q: any) => (
-                <div key={q.id} className="py-3 px-4 rounded-xl bg-surface-container-low/30 border border-outline-variant/60 hover:border-outline-variant/15 transition-colors">
-                  <p className="text-[11px] font-semibold text-on-surface-variant/70 uppercase tracking-wider mb-1">{q.question}</p>
-                  <div className="text-sm font-medium text-on-surface">{getAnswerText(q)}</div>
+        <Section title="Jawaban kuesioner" step={3} onEdit={setStep} delay={0.2}>
+          {visibleQuestions.length ? (
+            <dl>
+              {visibleQuestions.map((q, i) => (
+                <div key={q.id} className="border-b border-outline-variant/20 py-3 last:border-0">
+                  <dt className="type-meta text-on-surface-variant">{i + 1}. {q.question}</dt>
+                  <dd className="mt-1 type-body font-semibold text-on-surface">{answer(q) ?? <span className="font-normal italic text-outline">Tidak dijawab</span>}</dd>
                 </div>
               ))}
-            </div>
+            </dl>
           ) : (
-            <div className="text-center py-5 bg-surface-container-low/30 rounded-xl">
-              <p className="text-xs text-on-surface-variant italic">Tidak ada pertanyaan tambahan yang diisi.</p>
-            </div>
+            <p className="py-3 type-body italic text-outline">Tidak ada pertanyaan tambahan.</p>
           )}
-        </div>
-      </div>
-
-      {/* Sidebar: Konfirmasi Akhir */}
-      <div className="space-y-5">
-        <div className="sticky top-24">
-          <div className="bg-surface-container p-6 rounded-2xl shadow-lg border border-white/15 relative overflow-hidden">
-            <div className="absolute top-0 right-0 w-24 h-24 bg-primary/8 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2"></div>
-            
-            <h3 className="font-headline font-bold text-base mb-5 relative z-10">Konfirmasi Akhir</h3>
-            
-            <div className="space-y-4 relative z-10">
-              <div className="flex justify-between items-center">
-                <span className="text-[11px] font-semibold text-on-surface-variant uppercase tracking-wider">Validitas Data</span>
-                <span className="text-[10px] font-bold text-on-primary bg-success px-2.5 py-1 rounded-full uppercase">Siap Kirim</span>
-              </div>
-              <div className="flex justify-between items-center">
-                <span className="text-[11px] font-semibold text-on-surface-variant uppercase tracking-wider">Metode Seleksi</span>
-                <span className="text-[10px] font-bold text-primary bg-primary/10 px-2.5 py-1 rounded-full uppercase">Core Scoring</span>
-              </div>
-              
-              <hr className="border-outline-variant/10 my-4"/>
-              
-              <p className="text-[11px] text-on-surface-variant leading-relaxed">
-                Sistem kami akan melakukan pemindaian otomatis terhadap kualifikasi Anda berdasarkan standar performa HBM Corporation. Pastikan seluruh data akurat.
-              </p>
-
-              <div className="bg-primary/5 p-3 rounded-xl flex items-center gap-2.5 border border-primary/10">
-                <span className="material-symbols-outlined text-primary text-[15px]">verified</span>
-                <span className="text-[10px] font-bold text-primary uppercase tracking-wider leading-tight">Data enkripsi aktif</span>
-              </div>
-            </div>
-          </div>
-          
-          <div className="mt-4 flex flex-col gap-1 px-4 italic text-[10px] text-on-surface-variant text-center opacity-50">
-            <p>Dengan klik 'Kirim Lamaran Sekarang' di bawah,</p>
-            <p>Anda menyetujui syarat & ketentuan rekrutmen kami.</p>
-          </div>
-        </div>
+        </Section>
       </div>
     </div>
   );

@@ -22,7 +22,6 @@ export default function DashboardLayout({
   const router = useRouter();
   const pathname = usePathname();
   const [isAuth, setIsAuth] = useState(false);
-  const [isDrawerOpen, setIsDrawerOpen] = useState(false);
 
   useEffect(() => {
     // Simple client-side auth check
@@ -61,16 +60,6 @@ export default function DashboardLayout({
     }
   }, [pathname, router]);
 
-  // Scale down dashboard to 12px base (75% scale)
-  useEffect(() => {
-    if (isAuth) {
-      document.documentElement.style.fontSize = '12px';
-    }
-    return () => {
-      document.documentElement.style.fontSize = '';
-    };
-  }, [isAuth]);
-
   if (!isAuth) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-surface">
@@ -80,16 +69,16 @@ export default function DashboardLayout({
   }
 
   return (
-    <div className="bg-surface text-on-background font-body antialiased min-h-screen">
+    <div id="dashboard-shell" className="bg-surface text-on-background font-body antialiased min-h-screen">
       <div className="print:hidden">
-        <TopNav onMenuClick={() => setIsDrawerOpen(true)} />
-        <MobileNav isDrawerOpen={isDrawerOpen} setIsDrawerOpen={setIsDrawerOpen} />
+        <TopNav />
+        <MobileNav />
       </div>
       <div className="flex pt-16 print:pt-0">
         <div className="print:hidden">
           <Sidebar />
         </div>
-        <main className="flex-grow p-4 lg:p-6 xl:p-8 bg-surface relative print:p-0 print:m-0 print:bg-white pb-20 md:pb-6">
+        <main className="flex-grow min-w-0 p-4 lg:p-6 xl:p-8 bg-surface relative print:p-0 print:m-0 print:bg-white pb-32 md:pb-6">
           <div className="max-w-7xl mx-auto">
             {children}
           </div>

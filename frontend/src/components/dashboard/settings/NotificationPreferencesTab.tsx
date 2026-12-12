@@ -65,8 +65,8 @@ export default function NotificationPreferencesTab() {
   };
 
   const renderSection = (category: 'channel' | 'event' | 'other', title: string, icon: string) => (
-    <div className="bg-surface-container-lowest p-6 rounded-2xl border border-outline-variant/20 shadow-sm">
-      <h3 className="text-sm font-headline font-bold text-on-surface flex items-center gap-2 mb-6">
+    <div className="bg-white p-5 md:p-6 rounded-2xl shadow-float">
+      <h3 className="type-title text-on-surface flex items-center gap-2 mb-6">
         <span className="material-symbols-outlined text-primary text-[20px]">{icon}</span>
         {title}
       </h3>
@@ -74,8 +74,8 @@ export default function NotificationPreferencesTab() {
         {settings.filter(s => s.category === category).map(setting => (
           <div key={setting.id} className="flex items-start justify-between gap-4 group">
             <div className="flex-1">
-              <p className="text-sm font-bold text-on-surface group-hover:text-primary transition-colors">{setting.label}</p>
-              <p className="text-xs text-on-surface-variant mt-0.5">{setting.description}</p>
+              <p className="type-body font-bold text-on-surface group-hover:text-primary transition-colors">{setting.label}</p>
+              <p className="type-meta text-on-surface-variant mt-0.5">{setting.description}</p>
             </div>
             <button 
               onClick={() => handleToggle(setting.id)}
@@ -96,11 +96,11 @@ export default function NotificationPreferencesTab() {
         {renderSection('event', 'Kegiatan Pemicu', 'event_note')}
       </div>
 
-      <div className="bg-surface-container-lowest p-6 rounded-2xl border border-outline-variant/20 shadow-sm relative overflow-hidden">
+      <div className="bg-white p-5 md:p-6 rounded-2xl shadow-float relative overflow-hidden">
         <div className="absolute top-0 right-0 w-32 h-32 bg-amber-500/5 rounded-bl-[100px] -mr-8 -mt-8"></div>
         
         <div className="flex items-center justify-between mb-6 relative">
-          <h3 className="text-sm font-headline font-bold text-on-surface flex items-center gap-2">
+          <h3 className="type-title text-on-surface flex items-center gap-2">
             <span className="material-symbols-outlined text-amber-600 text-[20px]">dark_mode</span>
             Mode Senyap (Quiet Hours)
           </h3>
@@ -114,21 +114,21 @@ export default function NotificationPreferencesTab() {
 
         <div className={`grid grid-cols-1 md:grid-cols-2 gap-6 transition-all duration-300 ${isQuietMode ? 'opacity-100' : 'opacity-40 grayscale pointer-events-none'}`}>
           <div>
-            <label className="block text-[10px] font-black text-outline uppercase tracking-widest mb-2">Mulai Senyap</label>
+            <label className="field-label">Mulai Senyap</label>
             <input 
               type="time" 
               value={quietHours.start}
               onChange={e => setQuietHours({...quietHours, start: e.target.value})}
-              className="w-full bg-surface-container/50 border border-outline-variant/30 rounded-xl px-4 py-2.5 text-sm font-bold text-on-surface outline-none focus:ring-2 focus:ring-primary/20 transition-all"
+              className="input-modern min-h-11"
             />
           </div>
           <div>
-            <label className="block text-[10px] font-black text-outline uppercase tracking-widest mb-2">Berakhir Melalui</label>
+            <label className="field-label">Berakhir Melalui</label>
             <input 
               type="time" 
               value={quietHours.end}
               onChange={e => setQuietHours({...quietHours, end: e.target.value})}
-              className="w-full bg-surface-container/50 border border-outline-variant/30 rounded-xl px-4 py-2.5 text-sm font-bold text-on-surface outline-none focus:ring-2 focus:ring-primary/20 transition-all"
+              className="input-modern min-h-11"
             />
           </div>
           <p className="md:col-span-2 text-[11px] text-amber-700/70 font-medium italic">
@@ -137,15 +137,15 @@ export default function NotificationPreferencesTab() {
         </div>
       </div>
 
-      <div className="bg-surface-container-lowest p-6 rounded-2xl border border-outline-variant/20 shadow-sm">
+      <div className="bg-white p-5 md:p-6 rounded-2xl shadow-float">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-4">
-            <div className={`w-10 h-10 rounded-xl flex items-center justify-center transition-colors ${settings.find(s=>s.id==='opt_sound')?.enabled ? 'bg-primary/10 text-primary' : 'bg-surface-container text-outline-variant'}`}>
+            <div className={`w-10 h-10 rounded-xl flex items-center justify-center transition-colors ${settings.find(s=>s.id==='opt_sound')?.enabled ? 'bg-primary/10 text-primary' : 'bg-primary/5 text-outline'}`}>
               <span className="material-symbols-outlined">{settings.find(s=>s.id==='opt_sound')?.enabled ? 'volume_up' : 'volume_off'}</span>
             </div>
             <div>
-              <p className="text-sm font-bold text-on-surface">Efek Suara</p>
-              <p className="text-xs text-on-surface-variant font-medium">Mainkan suara saat ada notifikasi baru masuk.</p>
+              <p className="type-body font-bold text-on-surface">Efek Suara</p>
+              <p className="type-meta text-on-surface-variant font-medium">Mainkan suara saat ada notifikasi baru masuk.</p>
             </div>
           </div>
           <button 
@@ -161,7 +161,7 @@ export default function NotificationPreferencesTab() {
         <button 
           onClick={handleSave}
           disabled={isSaving}
-          className="signature-texture-cta px-10 py-3.5 rounded-xl font-bold text-sm shadow-xl shadow-primary/20 hover:scale-[1.02] active:scale-95 transition-all flex items-center gap-2 disabled:opacity-50"
+          className="signature-texture-cta px-10 py-3.5 rounded-xl font-bold type-body shadow-xl shadow-primary/20 hover:scale-[1.02] active:scale-95 transition-all flex items-center gap-2 disabled:opacity-50"
         >
           {isSaving ? (
             <>
@@ -171,13 +171,13 @@ export default function NotificationPreferencesTab() {
           ) : (
             <>
               Simpan Preferensi
-              <span className="material-symbols-outlined text-sm">save</span>
+              <span className="material-symbols-outlined type-body">save</span>
             </>
           )}
         </button>
 
         {showToast && (
-          <div className="bg-emerald-50 text-emerald-700 px-4 py-2.5 rounded-xl border border-emerald-100 text-xs font-bold flex items-center gap-2 animate-in fade-in slide-in-from-left-4">
+          <div className="bg-emerald-50 text-emerald-700 px-4 py-2.5 rounded-xl border border-emerald-100 type-meta font-bold flex items-center gap-2 animate-in fade-in slide-in-from-left-4">
             <span className="material-symbols-outlined text-[18px]">check_circle</span>
             Preferensi berhasil diperbarui
           </div>

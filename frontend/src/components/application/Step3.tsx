@@ -1,6 +1,12 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
+import { AnimatePresence, motion, useAnimationControls } from 'framer-motion';
+import { toast } from 'sonner';
+import clsx from 'clsx';
+import Sheet from '@/components/ui/Sheet';
+import Button from '@/components/ui/Button';
+import StepFooter from './StepFooter';
 import { useEditor, EditorContent } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import Placeholder from '@tiptap/extension-placeholder';
@@ -17,7 +23,7 @@ const RichTextEditor = ({ value, onChange, placeholder, onPasteBlock }: { value:
     },
     editorProps: {
       attributes: {
-        class: 'w-full min-h-[96px] bg-transparent p-4 outline-none text-sm text-on-surface font-medium prose prose-sm max-w-none prose-p:my-1 prose-li:my-0 focus:ring-0',
+        class: 'w-full min-h-[140px] bg-transparent p-4 outline-none type-body text-on-surface prose max-w-none prose-p:my-1 prose-li:my-0 focus:ring-0',
       },
       handlePaste: (view, event, slice) => {
         onPasteBlock(event);
@@ -35,19 +41,19 @@ const RichTextEditor = ({ value, onChange, placeholder, onPasteBlock }: { value:
   if (!editor) return null;
 
   return (
-    <div className="rich-text-editor-container border rounded-xl overflow-hidden bg-surface-container-low border-outline-variant/30 focus-within:border-primary/30 focus-within:ring-2 focus-within:ring-primary/10 transition-all duration-300">
-      <div className="flex flex-wrap items-center gap-1 p-2 border-b border-outline-variant/20 bg-surface-container/50">
-        <button type="button" onClick={() => editor.chain().focus().toggleBold().run()} className={`p-1.5 rounded hover:bg-surface-container-high transition-colors ${editor.isActive('bold') ? 'text-primary bg-primary/10' : 'text-on-surface-variant'}`} title="Bold">
+    <div className="rich-text-editor-container overflow-hidden rounded-xl border border-outline-variant/60 bg-white transition-all duration-300 focus-within:border-primary focus-within:ring-4 focus-within:ring-primary/10">
+      <div className="flex flex-wrap items-center gap-1 border-b border-outline-variant/40 p-1.5">
+        <button type="button" onClick={() => editor.chain().focus().toggleBold().run()} className={`flex h-10 w-10 items-center justify-center rounded-lg hover:bg-primary/5 transition-colors ${editor.isActive('bold') ? 'text-primary bg-primary/10' : 'text-on-surface-variant'}`} title="Bold">
           <span className="material-symbols-outlined text-[18px]">format_bold</span>
         </button>
-        <button type="button" onClick={() => editor.chain().focus().toggleItalic().run()} className={`p-1.5 rounded hover:bg-surface-container-high transition-colors ${editor.isActive('italic') ? 'text-primary bg-primary/10' : 'text-on-surface-variant'}`} title="Italic">
+        <button type="button" onClick={() => editor.chain().focus().toggleItalic().run()} className={`flex h-10 w-10 items-center justify-center rounded-lg hover:bg-primary/5 transition-colors ${editor.isActive('italic') ? 'text-primary bg-primary/10' : 'text-on-surface-variant'}`} title="Italic">
           <span className="material-symbols-outlined text-[18px]">format_italic</span>
         </button>
         <div className="w-px h-4 bg-outline-variant/30 mx-1"></div>
-        <button type="button" onClick={() => editor.chain().focus().toggleBulletList().run()} className={`p-1.5 rounded hover:bg-surface-container-high transition-colors ${editor.isActive('bulletList') ? 'text-primary bg-primary/10' : 'text-on-surface-variant'}`} title="Bullet List">
+        <button type="button" onClick={() => editor.chain().focus().toggleBulletList().run()} className={`flex h-10 w-10 items-center justify-center rounded-lg hover:bg-primary/5 transition-colors ${editor.isActive('bulletList') ? 'text-primary bg-primary/10' : 'text-on-surface-variant'}`} title="Bullet List">
           <span className="material-symbols-outlined text-[18px]">format_list_bulleted</span>
         </button>
-        <button type="button" onClick={() => editor.chain().focus().toggleOrderedList().run()} className={`p-1.5 rounded hover:bg-surface-container-high transition-colors ${editor.isActive('orderedList') ? 'text-primary bg-primary/10' : 'text-on-surface-variant'}`} title="Numbered List">
+        <button type="button" onClick={() => editor.chain().focus().toggleOrderedList().run()} className={`flex h-10 w-10 items-center justify-center rounded-lg hover:bg-primary/5 transition-colors ${editor.isActive('orderedList') ? 'text-primary bg-primary/10' : 'text-on-surface-variant'}`} title="Numbered List">
           <span className="material-symbols-outlined text-[18px]">format_list_numbered</span>
         </button>
       </div>
@@ -78,9 +84,16 @@ interface Step3Props {
   errors?: Record<string, string>;
 }
 
-export default function Step3({ formData, updateFormData, campaign, nextStep, prevStep, errors = {} }: Step3Props) {
-  const [currentQIndex, setCurrentQIndex] = useState(0);
+export default function Step3({ formData, updateFormData, campaign, nextStep, prevStep }: Step3Props) {
   const [cheatWarnings, setCheatWarnings] = useState(formData.integrity_warnings || 0);
+  // Ref, bukan state: listener visibilitychange terdaftar sekali, jadi state di dalamnya
+  // basi — dulu hitungan tak pernah naik lebih dari +1 per kunjungan ke tahap ini.
+  const warningsRef = useRef<number>(formData.integrity_warnings || 0);
+  // Membuka pemilih file/kamera di HP menyembunyikan halaman → jangan dihitung curang.
+  const filePickerOpen = useRef(false);
+  const [direction, setDirection] = useState(1);
+  const [qError, setQError] = useState(false);
+  const shake = useAnimationControls();
   const [showCheatModal, setShowCheatModal] = useState(false);
   const [cheatReason, setCheatReason] = useState("");
   
@@ -90,16 +103,18 @@ export default function Step3({ formData, updateFormData, campaign, nextStep, pr
   const recordCheating = (reason: string) => {
     setCheatReason(reason);
     setShowCheatModal(true);
-    const nextWarnings = cheatWarnings + 1;
-    setCheatWarnings(nextWarnings);
-    updateFormData({ integrity_warnings: nextWarnings });
+    warningsRef.current += 1;
+    setCheatWarnings(warningsRef.current);
+    updateFormData({ integrity_warnings: warningsRef.current });
   };
 
   useEffect(() => {
     const handleVisibilityChange = () => {
       if (document.hidden) {
-        // Tab switching detected
-        recordCheating("Sistem mendeteksi Anda meninggalkan halaman tes (Tab Switching).");
+        if (filePickerOpen.current) return;
+        recordCheating("Sistem mendeteksi Anda meninggalkan halaman (pindah tab/aplikasi).");
+      } else {
+        filePickerOpen.current = false;
       }
     };
     
@@ -142,8 +157,9 @@ export default function Step3({ formData, updateFormData, campaign, nextStep, pr
   };
 
   const handleFileChange = (questionId: number, file: File | null) => {
+    filePickerOpen.current = false;
     if (file && file.size > 5 * 1024 * 1024) {
-      alert("Ukuran file maksimal 5MB!");
+      toast.error('Ukuran file maksimal 5 MB.');
       return;
     }
     const currentFiles = formData.files || {};
@@ -177,6 +193,15 @@ export default function Step3({ formData, updateFormData, campaign, nextStep, pr
   };
 
   const visibleQuestions = dynamicQuestions.filter(isQuestionVisible);
+  const isAnswered = (qq: Question) => {
+    const a = qq.type === 'file' ? formData.files?.[qq.id] : formData.dynamic_answers?.[qq.id];
+    return !!a && !(Array.isArray(a) && a.length === 0);
+  };
+  // Kembali ke tahap ini → lanjut dari pertanyaan pertama yang belum dijawab (dulu selalu dari awal).
+  const [currentQIndex, setCurrentQIndex] = useState(() => {
+    const firstOpen = visibleQuestions.findIndex((qq: Question) => !isAnswered(qq));
+    return firstOpen === -1 ? Math.max(visibleQuestions.length - 1, 0) : firstOpen;
+  });
   const q = visibleQuestions[currentQIndex];
 
   const handleNextQ = () => {
@@ -185,14 +210,14 @@ export default function Step3({ formData, updateFormData, campaign, nextStep, pr
     const answer = isFile ? formData.files?.[q.id] : formData.dynamic_answers?.[q.id];
     
     if (!answer || (Array.isArray(answer) && answer.length === 0)) {
-      // Trigger visual shake or local error
-      const element = document.getElementById(`q-container-${q.id}`);
-      element?.classList.add('animate-shake', 'border-error');
-      setTimeout(() => element?.classList.remove('animate-shake'), 500);
+      setQError(true);
+      shake.start({ x: [0, -12, 12, -8, 8, -4, 0], transition: { duration: 0.45 } });
       return;
     }
+    setQError(false);
 
     if (currentQIndex < visibleQuestions.length - 1) {
+      setDirection(1);
       setCurrentQIndex(currentQIndex + 1);
     } else {
       if (nextStep) nextStep();
@@ -200,83 +225,79 @@ export default function Step3({ formData, updateFormData, campaign, nextStep, pr
   };
 
   const handlePrevQ = () => {
+    setQError(false);
     if (currentQIndex > 0) {
+      setDirection(-1);
       setCurrentQIndex(currentQIndex - 1);
     } else {
       if (prevStep) prevStep();
     }
   };
 
-  const inputPremiumClass = "w-full bg-surface-container-low border-2 border-outline-variant/60 rounded-xl p-4 focus:ring-4 focus:ring-primary/5 focus:bg-surface-container-lowest focus:border-primary/20 transition-all duration-300 text-on-surface text-sm font-medium outline-none";
+  // Input putih bergaris tipis (dulu fill abu + border tebal).
+  const inputPremiumClass = "w-full min-h-12 rounded-xl border border-outline-variant/60 bg-white p-4 type-body font-medium text-on-surface outline-none transition-all duration-300 focus:border-primary focus:ring-4 focus:ring-primary/10";
+  const answerDone = q ? isAnswered(q) : false;
 
   return (
-    <div 
-      className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500 w-full max-w-2xl mx-auto"
-      onContextMenu={handleContextMenuBlock} // Prevent right click globally in this step
-    >
-      {/* Hide parent footer because we use an internal one for Q-pagination */}
-      <style jsx global>{`
-        footer { display: none !important; }
-        .step3-footer { display: flex !important; }
-      `}</style>
-      
-      {/* Anti-Cheat Modal */}
-      {showCheatModal && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-background/80 backdrop-blur-sm animate-in fade-in">
-          <div className="bg-surface-container-lowest p-8 rounded-3xl max-w-md w-full shadow-2xl border-2 border-error/20 text-center animate-in zoom-in-95">
-            <div className="w-16 h-16 bg-error/10 text-error rounded-full flex items-center justify-center mx-auto mb-6">
-              <span className="material-symbols-outlined text-4xl">warning</span>
-            </div>
-            <h3 className="text-xl font-headline font-black text-on-surface mb-2">Peringatan Integritas</h3>
-            <p className="text-sm text-on-surface-variant font-medium mb-6">
-              {cheatReason}
+    <div className="mx-auto w-full max-w-2xl space-y-5" onContextMenu={handleContextMenuBlock}>
+      {/* Peringatan integritas */}
+      <Sheet
+        open={showCheatModal}
+        onClose={() => setShowCheatModal(false)}
+        size="sm"
+        title={
+          <span className="flex items-center gap-3">
+            <span className="flex h-10 w-10 items-center justify-center rounded-full bg-error/10 text-error"><span className="material-symbols-outlined">warning</span></span>
+            Peringatan integritas
+          </span>
+        }
+        footer={<Button variant="danger" className="flex-1" onClick={() => setShowCheatModal(false)}>Saya mengerti</Button>}
+      >
+        <p className="type-body text-on-surface-variant">{cheatReason}</p>
+        <p className="mt-3 type-meta font-semibold text-error">Tercatat {cheatWarnings} peringatan.</p>
+      </Sheet>
+
+      {/* Progres pertanyaan */}
+      {visibleQuestions.length > 0 && (
+        <div className="space-y-2">
+          <div className="flex items-center justify-between gap-3">
+            <p className="type-meta font-semibold text-on-surface-variant">
+              Pertanyaan <span className="font-bold tabular-nums text-on-surface">{currentQIndex + 1}</span> dari {visibleQuestions.length}
             </p>
-            <div className="bg-surface-container-low p-3 rounded-xl mb-6 border border-outline-variant/20">
-               <span className="text-[10px] font-black uppercase tracking-widest text-outline">Tercatat: {cheatWarnings} Peringatan</span>
-            </div>
-            <button
-              onClick={() => setShowCheatModal(false)}
-              className="w-full py-3 bg-error text-on-error rounded-xl font-bold uppercase tracking-wider text-xs hover:bg-error/90 active:scale-95 transition-all"
-            >
-              Saya Mengerti
-            </button>
+            {cheatWarnings > 0 && (
+              <span className="flex items-center gap-1 rounded-full px-2.5 py-0.5 type-meta font-bold text-error ring-1 ring-inset ring-error/30">
+                <span className="material-symbols-outlined text-[16px]">shield</span>
+                {cheatWarnings} peringatan
+              </span>
+            )}
+          </div>
+          <div className="h-1.5 overflow-hidden rounded-full bg-primary/10">
+            <motion.div className="h-full origin-left rounded-full bg-primary" animate={{ scaleX: (currentQIndex + 1) / visibleQuestions.length }} transition={{ type: 'spring', stiffness: 200, damping: 26 }} />
           </div>
         </div>
       )}
 
-      <div className="text-center mb-6">
-        <h2 className="text-2xl font-headline font-bold text-on-surface mb-2">Keahlian & Keterampilan</h2>
-        <p className="text-on-surface-variant text-sm">Jawab pertanyaan berikut secara akurat sesuai pengalaman Anda.</p>
-        
-        {/* Progress text for internal questions */}
-        {visibleQuestions.length > 0 && (
-          <div className="mt-4 inline-flex items-center gap-2 flex-wrap justify-center">
-            <div className="px-3 py-1 bg-surface-container rounded-full text-xs font-bold text-primary">
-              <span>Bagian {currentQIndex + 1} dari {visibleQuestions.length}</span>
-            </div>
-            {cheatWarnings > 0 && (
-              <div className="px-3 py-1 bg-error/10 border border-error/20 rounded-full text-[10px] font-black uppercase text-error tracking-widest flex items-center gap-1">
-                <span className="material-symbols-outlined text-[12px]">security</span>
-                <span>Proctoring Active</span>
-              </div>
-            )}
-          </div>
-        )}
-      </div>
-
-      <div className="space-y-8">
+      <AnimatePresence mode="wait" initial={false} custom={direction}>
         {visibleQuestions.length > 0 && q ? (
-          <div key={q.id} id={`q-container-${q.id}`} className="bg-surface-container-lowest p-6 md:p-10 rounded-2xl ambient-shadow border border-outline-variant/20 animate-in fade-in zoom-in-95 duration-300 transition-colors">
+          <motion.div
+            key={q.id}
+            custom={direction}
+            initial={{ opacity: 0, x: direction * 48 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: direction * -48 }}
+            transition={{ type: 'spring', stiffness: 320, damping: 32 }}
+          >
+          <motion.div animate={shake} id={`q-container-${q.id}`} className={clsx('rounded-2xl bg-white p-5 shadow-float sm:p-8', qError && 'ring-2 ring-error/50')}>
             {/* Dynamic Layout Header based on layout_type */}
             {(() => {
               const mediaUrl = q.media_path ? `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:7100'}/storage/${q.media_path}` : null;
               
               const QuestionText = ({ align = 'left' }: { align?: 'left' | 'center' }) => (
                 <div className={`w-full ${align === 'center' ? 'text-center' : ''}`}>
-                  <h3 className="text-lg md:text-xl font-bold font-headline leading-relaxed text-on-background select-none pointer-events-none tracking-tight">{q.question}</h3>
                   {q.parent_id && (
-                    <span className="inline-block mt-3 text-[9px] font-bold text-primary uppercase tracking-widest bg-primary/5 px-2.5 py-1 rounded border border-primary/10">Pertanyaan Lanjutan</span>
+                    <span className="mb-2 inline-block rounded-full px-2.5 py-0.5 type-meta font-bold text-primary ring-1 ring-inset ring-primary/25">Pertanyaan lanjutan</span>
                   )}
+                  <h3 className="type-title select-none text-on-surface">{q.question}</h3>
                 </div>
               );
 
@@ -291,7 +312,7 @@ export default function Step3({ formData, updateFormData, campaign, nextStep, pr
               if (q.layout_type === 'split') {
                 return (
                   <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 mb-10 w-full animate-in fade-in slide-in-from-bottom-4 duration-500">
-                    <div className="lg:col-span-6 flex items-center justify-center p-4 bg-surface-container-low/40 rounded-[2rem] border border-outline-variant/10 shadow-inner group overflow-hidden">
+                    <div className="lg:col-span-6 flex items-center justify-center p-4 rounded-2xl border border-outline-variant/40 group overflow-hidden">
                       <img 
                         src={mediaUrl} 
                         alt="Ilustrasi Pertanyaan" 
@@ -308,7 +329,7 @@ export default function Step3({ formData, updateFormData, campaign, nextStep, pr
               if (q.layout_type === 'layered') {
                 return (
                   <div className="flex flex-col gap-6 mb-10 w-full animate-in fade-in slide-in-from-bottom-4 duration-500">
-                    <div className="w-full relative rounded-3xl overflow-hidden shadow-2xl shadow-primary/5 border border-outline-variant/20 group bg-surface-container-low/30 flex items-center justify-center p-2 md:p-4">
+                    <div className="w-full relative rounded-3xl overflow-hidden shadow-2xl shadow-primary/5 border border-outline-variant/20 group flex items-center justify-center p-2 md:p-4">
                       <div className="absolute inset-0 bg-primary/5 mix-blend-overlay z-10 pointer-events-none transition-colors duration-500 group-hover:bg-transparent"></div>
                       <img 
                         src={mediaUrl} 
@@ -366,7 +387,7 @@ export default function Step3({ formData, updateFormData, campaign, nextStep, pr
               {q.type === 'multiple_choice' && (
                 <div className="space-y-3">
                   {q.options?.map((option: string) => (
-                    <label key={option} className={`group flex items-center p-4 rounded-xl cursor-pointer transition-all duration-200 border ${formData.dynamic_answers?.[q.id] === option ? 'bg-primary/5 border-primary/30 ring-1 ring-primary/20' : 'bg-surface-container-low border-outline-variant/60 hover:border-outline-variant'}`}>
+                    <label key={option} className={`group flex min-h-14 items-center px-4 rounded-xl cursor-pointer transition-all duration-200 active:scale-[0.99] ${formData.dynamic_answers?.[q.id] === option ? 'bg-primary/[0.06] ring-2 ring-inset ring-primary' : 'bg-white ring-1 ring-inset ring-outline-variant/60 hover:ring-primary/50'}`}>
                       <input
                         type="radio"
                         name={`q-${q.id}`}
@@ -375,7 +396,7 @@ export default function Step3({ formData, updateFormData, campaign, nextStep, pr
                         onChange={() => handleAnswerChange(q.id, option)}
                         className="w-5 h-5 text-primary border-outline-variant focus:ring-primary/40"
                       />
-                      <span className={`ml-4 transition-colors font-medium text-sm select-none ${formData.dynamic_answers?.[q.id] === option ? 'text-primary' : 'text-on-surface'}`}>{option}</span>
+                      <span className={`ml-4 transition-colors font-semibold type-body select-none ${formData.dynamic_answers?.[q.id] === option ? 'text-primary' : 'text-on-surface'}`}>{option}</span>
                     </label>
                   ))}
                 </div>
@@ -386,7 +407,7 @@ export default function Step3({ formData, updateFormData, campaign, nextStep, pr
                 <select 
                   value={formData.dynamic_answers?.[q.id] || ''}
                   onChange={(e) => handleAnswerChange(q.id, e.target.value)}
-                  className={`${inputPremiumClass} bg-surface-container-low`}
+                  className={inputPremiumClass}
                 >
                   <option value="">Pilih opsi...</option>
                   {q.options?.map((option: string) => (
@@ -401,10 +422,10 @@ export default function Step3({ formData, updateFormData, campaign, nextStep, pr
                   {q.options?.map((option: string) => (
                     <label 
                       key={option}
-                      className={`relative flex items-center p-4 rounded-xl border transition-all cursor-pointer group ${
+                      className={`relative flex min-h-14 items-center px-4 rounded-xl transition-all cursor-pointer group active:scale-[0.99] ${
                         (formData.dynamic_answers?.[q.id] || []).includes(option) 
-                        ? 'bg-primary-container border-primary shadow-sm' 
-                        : 'border-outline-variant/10 bg-surface-container-low hover:border-outline-variant'
+                        ? 'bg-primary/[0.06] ring-2 ring-inset ring-primary' 
+                        : 'bg-white ring-1 ring-inset ring-outline-variant/60 hover:ring-primary/50'
                       }`}
                     >
                       <input
@@ -413,7 +434,7 @@ export default function Step3({ formData, updateFormData, campaign, nextStep, pr
                         onChange={() => handleCheckboxChange(q.id, option)}
                         className="rounded w-5 h-5 text-primary focus:ring-primary/40 border-outline-variant/30"
                       />
-                      <span className={`ml-3 text-sm font-semibold font-headline select-none ${(formData.dynamic_answers?.[q.id] || []).includes(option) ? 'text-primary' : 'text-on-surface'}`}>{option}</span>
+                      <span className={`ml-3 type-body font-semibold select-none ${(formData.dynamic_answers?.[q.id] || []).includes(option) ? 'text-primary' : 'text-on-surface'}`}>{option}</span>
                     </label>
                   ))}
                 </div>
@@ -423,8 +444,8 @@ export default function Step3({ formData, updateFormData, campaign, nextStep, pr
               {q.type === 'rating' && (
                 <div className="flex flex-col gap-4">
                   <div className="flex justify-between items-center px-2 select-none">
-                     <span className="text-xs font-bold text-outline">Sangat Rendah (1)</span>
-                     <span className="text-xs font-bold text-outline">Sangat Tinggi (10)</span>
+                     <span className="type-meta font-semibold text-on-surface-variant">1 · sangat rendah</span>
+                     <span className="type-meta font-semibold text-on-surface-variant">10 · sangat tinggi</span>
                   </div>
                   <div className="grid grid-cols-5 md:flex md:gap-2 gap-1">
                     {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(val => (
@@ -432,10 +453,10 @@ export default function Step3({ formData, updateFormData, campaign, nextStep, pr
                         key={val}
                         type="button"
                         onClick={() => handleAnswerChange(q.id, val)}
-                        className={`aspect-square md:flex-1 md:aspect-auto md:h-12 flex items-center justify-center rounded-xl text-sm font-black transition-all ${
+                        className={`min-h-12 md:flex-1 flex items-center justify-center rounded-xl type-heading transition-all ${
                           formData.dynamic_answers?.[q.id] === val 
-                          ? 'bg-primary text-on-primary shadow-lg scale-110 z-10' 
-                          : 'bg-surface-container-low text-on-surface-variant hover:bg-surface-container-high'
+                          ? 'bg-primary text-on-primary shadow-lg shadow-primary/30 scale-110 z-10' 
+                          : 'bg-white text-on-surface ring-1 ring-inset ring-outline-variant/60 hover:ring-primary/50'
                         }`}
                       >
                         {val}
@@ -477,6 +498,7 @@ export default function Step3({ formData, updateFormData, campaign, nextStep, pr
                   <div className="relative">
                     <input
                       type="file"
+                      onClick={() => { filePickerOpen.current = true; }}
                       onChange={(e) => handleFileChange(q.id, e.target.files?.[0] || null)}
                       className="hidden"
                       id={`file-${q.id}`}
@@ -486,19 +508,19 @@ export default function Step3({ formData, updateFormData, campaign, nextStep, pr
                       className={`w-full flex flex-col items-center justify-center border-2 border-dashed rounded-3xl p-8 cursor-pointer transition-all ${
                         formData.files?.[q.id] 
                         ? 'border-primary bg-primary/5' 
-                        : 'border-outline-variant/30 bg-surface-container-low/50 hover:bg-surface-container-low'
+                        : 'border-outline-variant/70 bg-white hover:border-primary/50'
                       }`}
                     >
                       <span className="material-symbols-outlined text-4xl text-primary mb-3">upload_file</span>
                       {formData.files?.[q.id] ? (
                         <div className="text-center">
-                          <p className="font-bold text-on-surface text-sm">{formData.files[q.id].name}</p>
-                          <p className="text-[10px] text-primary font-black uppercase tracking-widest mt-1">File Terpilih</p>
+                          <p className="type-body font-bold text-on-surface">{formData.files[q.id].name}</p>
+                          <p className="mt-1 type-meta font-semibold text-success">File terpilih — ketuk untuk ganti</p>
                         </div>
                       ) : (
                         <div className="text-center">
-                          <p className="font-bold text-on-surface text-sm">Klik untuk Browse atau Drop File</p>
-                          <p className="text-[10px] text-outline font-bold uppercase tracking-widest mt-1">Max capacity 5MB</p>
+                          <p className="type-body font-bold text-on-surface">Ketuk untuk memilih file</p>
+                          <p className="mt-1 type-meta text-on-surface-variant">Maksimal 5 MB</p>
                         </div>
                       )}
                     </label>
@@ -506,41 +528,32 @@ export default function Step3({ formData, updateFormData, campaign, nextStep, pr
                 </div>
               )}
             </div>
-          </div>
+            <AnimatePresence>
+              {qError && !answerDone && (
+                <motion.p initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="field-error mt-3">
+                  Jawab pertanyaan ini dulu sebelum lanjut.
+                </motion.p>
+              )}
+            </AnimatePresence>
+          </motion.div>
+          </motion.div>
         ) : (
-          <div className="text-center py-20 bg-surface-container-low/50 rounded-[2.5rem] border-2 border-dashed border-outline-variant/30">
-            <div className="w-16 h-16 bg-surface-container rounded-full flex items-center justify-center mx-auto mb-4">
-              <span className="material-symbols-outlined text-4xl text-outline-variant">description</span>
-            </div>
-            <h4 className="font-headline font-bold text-on-surface">Data Kualifikasi Tambahan</h4>
-            <p className="text-on-surface-variant text-sm mt-1">Tidak ada pertanyaan khusus untuk saat ini.</p>
-          </div>
+          <motion.div key="empty" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="rounded-2xl bg-white px-6 py-14 text-center shadow-float">
+            <span className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-primary/8 text-primary">
+              <span className="material-symbols-outlined text-[32px]">task_alt</span>
+            </span>
+            <h4 className="type-title text-on-surface">Tidak ada pertanyaan tambahan</h4>
+            <p className="mt-1 type-body text-on-surface-variant">Lowongan ini tidak memerlukan kuesioner. Lanjutkan ke tahap review.</p>
+          </motion.div>
         )}
-      </div>
+      </AnimatePresence>
 
-      {/* Internal Footer specifically for Step 3, positioned fixed like the parent */}
-      <footer className="step3-footer fixed bottom-0 left-0 w-full z-50 glass-card border-t border-outline-variant/30 px-6 py-6 sm:py-8 shadow-[0_-4px_20px_rgba(0,90,194,0.05)] text-left">
-        <div className="max-w-3xl mx-auto w-full flex items-center justify-between gap-6">
-          <button
-            onClick={handlePrevQ}
-            className="flex items-center gap-2 font-semibold px-4 py-2 transition-all text-on-surface-variant hover:text-primary"
-          >
-            <span className="material-symbols-outlined text-[20px]">arrow_back</span>
-            <span className="hidden sm:inline">Sebelumnya</span>
-          </button>
-          
-          <div className="flex-grow sm:flex-grow-0 flex items-center gap-4 w-full sm:w-auto">
-            <button
-              onClick={handleNextQ}
-              className="flex-1 sm:flex-none signature-texture-cta font-bold py-4 px-12 rounded-2xl shadow-lg hover:shadow-primary/20 transition-all active:scale-[0.98] flex items-center justify-center gap-3 relative overflow-hidden group"
-            >
-              <div className="absolute inset-0 border-t border-white/10 rounded-2xl pointer-events-none"></div>
-              <span className="font-headline text-lg tracking-tight">Selanjutnya</span>
-              <span className="material-symbols-outlined text-[20px]">arrow_forward</span>
-            </button>
-          </div>
-        </div>
-      </footer>
+      <StepFooter
+        onBack={handlePrevQ}
+        onNext={visibleQuestions.length > 0 && q ? handleNextQ : () => nextStep?.()}
+        backLabel={currentQIndex > 0 ? 'Sebelumnya' : 'Kembali'}
+        nextLabel={currentQIndex < visibleQuestions.length - 1 ? 'Selanjutnya' : 'Lanjut ke review'}
+      />
     </div>
   );
 }

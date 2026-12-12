@@ -1,6 +1,12 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
+import { motion } from 'framer-motion';
+import { toast } from 'sonner';
+import clsx from 'clsx';
+import Button from '@/components/ui/Button';
+import Skeleton from '@/components/ui/Skeleton';
+import { useConfirm } from '@/components/ui/ConfirmProvider';
 
 interface ConfigItem {
   key: string;
@@ -31,23 +37,23 @@ const WEIGHT_META: Record<WeightKey, { label: string; icon: string; desc: string
 const SCORING_PRESETS = [
   {
     key: 'balanced',
-    name: 'Standard Balanced',
-    description: 'Kesetaraan bobot 25% di semua kategori.',
+    name: 'Seimbang',
+    description: 'Bobot sama rata 25% di semua kategori.',
     icon: 'balance',
     color: 'emerald',
     weights: { weight_education: 25, weight_experience: 25, weight_document: 25, weight_certificate_portfolio: 25 }
   },
   {
     key: 'experience',
-    name: 'Experience Focus',
-    description: 'Mengutamakan jam terbang (40%) dan pendidikan.',
+    name: 'Fokus pengalaman',
+    description: 'Mengutamakan jam terbang (40%).',
     icon: 'account_tree',
     color: 'blue',
     weights: { weight_education: 25, weight_experience: 40, weight_document: 20, weight_certificate_portfolio: 15 }
   },
   {
     key: 'document',
-    name: 'Document First',
+    name: 'Dokumen dulu',
     description: 'Prioritas kelengkapan dokumen & sertifikat.',
     icon: 'folder_open',
     color: 'purple',
@@ -55,8 +61,8 @@ const SCORING_PRESETS = [
   },
   {
     key: 'default',
-    name: 'HBM Default v2.1',
-    description: 'Konfigurasi default: Exp 35%, Edu & Doc 25%, Cert 15%.',
+    name: 'Bawaan HBM v2.1',
+    description: 'Pengalaman 35%, pendidikan & dokumen 25%, sertifikat 15%.',
     icon: 'auto_awesome',
     color: 'amber',
     weights: { weight_education: 25, weight_experience: 35, weight_document: 25, weight_certificate_portfolio: 15 }
@@ -69,7 +75,7 @@ export default function ScoringConfigTab() {
   const [saving, setSaving] = useState(false);
   const [recalculating, setRecalculating] = useState(false);
   const [activePreset, setActivePreset] = useState<string | null>(null);
-  const [message, setMessage] = useState<{ type: 'success' | 'error', text: string } | null>(null);
+  const confirm = useConfirm();
 
   const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:7100';
 
@@ -105,7 +111,7 @@ export default function ScoringConfigTab() {
   const handleWeightChange = (changedKey: WeightKey, newValue: number) => {
     setActivePreset('custom');
     
-    const currentValues: Record<WeightKey, number> = {} as any;
+    const currentValues = {} as Record<WeightKey, number>;
     WEIGHT_KEYS.forEach(k => {
       currentValues[k] = getConfigValue(k, 'scoring');
     });
@@ -184,11 +190,10 @@ export default function ScoringConfigTab() {
   const handleSave = async () => {
     const total = calculateTotalWeight();
     if (total !== 100) {
-      setMessage({ type: 'error', text: `Total bobot harus 100%. Saat ini: ${total}%` });
+      toast.error(`Total bobot harus 100% (saat ini ${total}%).`);
       return;
     }
     setSaving(true);
-    setMessage(null);
     try {
       const token = localStorage.getItem('admin_token') || localStorage.getItem('token') || '';
       const allConfigs = Object.values(configs).flat();
@@ -203,19 +208,24 @@ export default function ScoringConfigTab() {
       });
       const result = await response.json();
       if (result.status === 'success') {
-        setMessage({ type: 'success', text: 'Konfigurasi berhasil disimpan.' });
+        toast.success('Konfigurasi penilaian disimpan.');
       }
     } catch {
-      setMessage({ type: 'error', text: 'Gagal menyimpan konfigurasi.' });
+      toast.error('Gagal menyimpan konfigurasi.');
     } finally {
       setSaving(false);
     }
   };
 
   const handleRecalculate = async () => {
-    if (!confirm('Anda yakin ingin menghitung ulang skor untuk SEMUA pelamar? Proses ini tidak dapat dibatalkan.')) return;
+    if (!(await confirm({
+      title: 'Hitung ulang skor semua pelamar?',
+      message: 'Skor seluruh pelamar akan diganti dengan hasil perhitungan bobot saat ini. Tidak bisa dibatalkan.',
+      confirmLabel: 'Hitung ulang',
+      tone: 'danger',
+    }))) return;
     setRecalculating(true);
-    setMessage({ type: 'success', text: 'Sedang menghitung ulang skor... Mohon tunggu.' });
+    const pending = toast.loading('Menghitung ulang skor… mohon tunggu.');
     try {
       const token = localStorage.getItem('admin_token') || localStorage.getItem('token') || '';
       const response = await fetch(`${API_URL}/api/scoring-config/recalculate`, {
@@ -226,11 +236,10 @@ export default function ScoringConfigTab() {
         }
       });
       const result = await response.json();
-      if (result.status === 'success') {
-        setMessage({ type: 'success', text: result.message });
-      }
+      if (result.status === 'success') toast.success(result.message || 'Skor dihitung ulang.', { id: pending });
+      else toast.error(result.message || 'Gagal menghitung ulang skor.', { id: pending });
     } catch {
-      setMessage({ type: 'error', text: 'Gagal menghitung ulang skor.' });
+      toast.error('Gagal menghitung ulang skor.', { id: pending });
     } finally {
       setRecalculating(false);
     }
@@ -238,219 +247,153 @@ export default function ScoringConfigTab() {
 
   if (loading) {
     return (
-      <div className="flex flex-col items-center justify-center py-20 animate-pulse">
-        <div className="w-12 h-12 rounded-full border-4 border-outline-variant/15 border-t-primary animate-spin mb-4"></div>
-        <p className="text-outline-variant text-sm font-medium">Memuat konfigurasi...</p>
+      <div className="space-y-4">
+        <Skeleton className="h-72" />
+        <Skeleton className="h-40" />
       </div>
     );
   }
 
   const totalWeight = calculateTotalWeight();
-  const colorMap: Record<string, { active: string; icon: string; text: string }> = {
-    emerald: { active: 'border-emerald-500 bg-emerald-50/50 ring-emerald-100', icon: 'bg-emerald-500', text: 'text-emerald-600' },
-    blue: { active: 'border-blue-500 bg-blue-50/50 ring-blue-100', icon: 'bg-blue-500', text: 'text-blue-600' },
-    purple: { active: 'border-purple-500 bg-purple-50/50 ring-purple-100', icon: 'bg-purple-500', text: 'text-purple-600' },
-    amber: { active: 'border-amber-500 bg-amber-50/50 ring-amber-100', icon: 'bg-amber-500', text: 'text-amber-600' },
-  };
+  // Preset aktif juga dikenali dari bobot tersimpan (bukan hanya saat diklik).
+  const currentPreset = activePreset ?? SCORING_PRESETS.find((p) => WEIGHT_KEYS.every((k) => p.weights[k] === getConfigValue(k, 'scoring')))?.key;
+  const shades = ['bg-primary', 'bg-primary/70', 'bg-primary/45', 'bg-primary/25'];
+  const thresholdInput = (key: 'threshold_qualified' | 'threshold_rejected', label: string) => (
+    <div>
+      <label htmlFor={`th-${key}`} className="field-label">{label}</label>
+      <div className="field">
+        <span className="material-symbols-outlined field-icon">{key === 'threshold_qualified' ? 'trending_up' : 'trending_down'}</span>
+        <input
+          id={`th-${key}`}
+          type="number"
+          inputMode="numeric"
+          value={configs['dashboard']?.find((i) => i.key === key)?.value || ''}
+          onChange={(e) => {
+            setConfigs((prev) => {
+              const items = [...(prev['dashboard'] || [])];
+              const idx = items.findIndex((i) => i.key === key);
+              if (idx > -1) items[idx] = { ...items[idx], value: e.target.value };
+              return { ...prev, dashboard: items };
+            });
+          }}
+          className="field-input font-bold tabular-nums"
+        />
+        <span className="pr-4 type-meta font-semibold text-outline">poin</span>
+      </div>
+    </div>
+  );
 
   return (
-    <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-500">
-      {/* Weights Card */}
-      <div className="bg-surface-container-lowest p-8 rounded-2xl border border-outline-variant/20 shadow-sm relative overflow-hidden group">
-        <div className="absolute top-0 right-0 w-32 h-32 bg-primary/5 rounded-bl-[100px] -mr-8 -mt-8 transition-transform group-hover:scale-110"></div>
-        
-        <div className="flex justify-between items-start mb-4 relative">
+    <div className="space-y-5">
+      {/* Bobot */}
+      <section className="rounded-2xl bg-white p-5 shadow-float md:p-6">
+        <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h2 className="text-lg font-headline font-bold text-on-surface flex items-center gap-2">
-              <span className="material-symbols-outlined text-primary">analytics</span>
-              Bobot Penilaian v2.1
-            </h2>
-            <p className="text-xs text-on-surface-variant mt-1">4 dimensi penilaian otomatis. Slider auto-balance agar total tetap 100%.</p>
+            <h2 className="type-title text-on-surface">Bobot penilaian</h2>
+            <p className="type-meta text-on-surface-variant">Empat dimensi skor otomatis. Geser satu, sisanya menyesuaikan agar total 100%.</p>
           </div>
-          <div className={`px-4 py-2 rounded-xl text-xs font-black transition-all ${totalWeight === 100 ? 'bg-emerald-50 text-emerald-600' : 'bg-rose-50 text-rose-600 border border-rose-100'}`}>
-            TOTAL: {totalWeight}%
-          </div>
+          <span className={clsx('rounded-full px-3 py-1 type-meta font-bold ring-1 ring-inset', totalWeight === 100 ? 'text-success ring-success/30' : 'text-error ring-error/30')}>
+            Total {totalWeight}%
+          </span>
         </div>
 
-        {/* Presets Grid */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-8 relative">
-          {SCORING_PRESETS.map((p) => {
-            const isActive = activePreset === p.key;
-            const c = colorMap[p.color] || colorMap.emerald;
-
-            return (
-              <button
-                key={p.key}
-                type="button"
-                onClick={() => applyPreset(p.key)}
-                className={`flex flex-col items-start p-4 rounded-2xl border-2 transition-all duration-300 text-left group/preset relative overflow-hidden ${
-                  isActive 
-                    ? `${c.active} shadow-lg ring-4` 
-                    : 'border-outline-variant/10 bg-surface-container/20 hover:border-outline-variant/30 hover:bg-surface-container/50'
-                }`}
-              >
-                <div className={`w-8 h-8 rounded-lg flex items-center justify-center mb-3 group-hover/preset:scale-110 transition-transform ${isActive ? `${c.icon} text-white` : `bg-surface-container ${c.text}`}`}>
-                  <span className="material-symbols-outlined text-[18px]">{p.icon}</span>
-                </div>
-                <h4 className={`text-[11px] font-black uppercase tracking-widest mb-1 ${isActive ? c.text : 'text-on-surface'}`}>{p.name}</h4>
-                <p className="text-[10px] text-on-surface-variant font-medium leading-relaxed opacity-70 group-hover/preset:opacity-100">{p.description}</p>
-                {isActive && <div className={`absolute top-2 right-2 w-1.5 h-1.5 rounded-full ${c.icon} animate-ping`}></div>}
-              </button>
-            );
-          })}
+        {/* Komposisi live: batang bertumpuk ikut bergerak saat slider digeser */}
+        <div className="mb-6 flex h-4 gap-0.5 overflow-hidden rounded-full bg-primary/8" aria-hidden>
+          {WEIGHT_KEYS.map((k, i) => (
+            <motion.div key={k} layout className={clsx('h-full', shades[i])} style={{ width: `${getConfigValue(k, 'scoring')}%` }} transition={{ type: 'spring', stiffness: 300, damping: 30 }} />
+          ))}
         </div>
 
-        {/* Weight Sliders */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 relative">
-          {WEIGHT_KEYS.map((key) => {
-            const meta = WEIGHT_META[key];
-            const val = getConfigValue(key, 'scoring');
-            return (
-              <div key={key} className="space-y-3 p-4 rounded-2xl bg-surface-container/30 border border-outline-variant/10">
-                <div className="flex justify-between items-center">
-                  <div className="flex items-center gap-2.5">
-                    <span className="material-symbols-outlined text-outline-variant text-[20px]">{meta.icon}</span>
-                    <div>
-                      <label className="text-[11px] font-black text-outline uppercase tracking-widest block">{meta.label}</label>
-                      <p className="text-[9px] text-on-surface-variant font-medium">{meta.desc}</p>
-                    </div>
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
+          {/* Preset sebagai pilihan radio (bukan kartu kembar) */}
+          <div role="radiogroup" aria-label="Preset bobot" className="space-y-2">
+            <p className="type-overline text-on-surface-variant">Preset cepat</p>
+            {SCORING_PRESETS.map((p) => {
+              const active = currentPreset === p.key;
+              return (
+                <button
+                  key={p.key}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  onClick={() => applyPreset(p.key)}
+                  className={clsx('flex w-full items-start gap-3 rounded-xl px-3 py-3 text-left ring-1 ring-inset transition-all', active ? 'bg-primary/[0.05] ring-primary/40' : 'ring-outline-variant/50 hover:ring-primary/30')}
+                >
+                  <span className={clsx('mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full ring-2 ring-inset', active ? 'ring-primary' : 'ring-outline-variant')}>
+                    {active && <motion.span layoutId="preset-dot" className="h-2.5 w-2.5 rounded-full bg-primary" />}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className={clsx('block type-heading', active ? 'text-primary' : 'text-on-surface')}>{p.name}</span>
+                    <span className="block type-meta text-on-surface-variant">{p.description}</span>
+                    <span className="mt-2 flex h-1.5 gap-px overflow-hidden rounded-full" aria-hidden>
+                      {WEIGHT_KEYS.map((k, i) => <span key={k} className={shades[i]} style={{ width: `${p.weights[k]}%` }} />)}
+                    </span>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Slider */}
+          <div className="divide-y divide-outline-variant/25">
+            {WEIGHT_KEYS.map((key, i) => {
+              const meta = WEIGHT_META[key];
+              const val = getConfigValue(key, 'scoring');
+              return (
+                <div key={key} className="py-3 first:pt-0">
+                  <div className="mb-2 flex items-center justify-between gap-3">
+                    <label htmlFor={`w-${key}`} className="flex items-center gap-2">
+                      <span className={clsx('h-2.5 w-2.5 rounded-full', shades[i])} />
+                      <span>
+                        <span className="block type-body font-semibold text-on-surface">{meta.label}</span>
+                        <span className="block type-meta text-on-surface-variant">{meta.desc}</span>
+                      </span>
+                    </label>
+                    <span className="type-stat text-primary">{val}%</span>
                   </div>
-                  <div className="text-sm font-bold text-primary min-w-[40px] text-right">{val}%</div>
-                </div>
-                <input 
-                  type="range" 
-                  min="0" 
-                  max="100" 
-                  step="5"
-                  value={val}
-                  onChange={(e) => handleWeightChange(key, parseInt(e.target.value))}
-                  className="w-full accent-primary h-1.5 bg-outline-variant/30 rounded-full cursor-pointer"
-                />
-                {/* Visual bar */}
-                <div className="h-1 bg-outline-variant/20 rounded-full overflow-hidden">
-                  <div className="h-full bg-primary/60 rounded-full transition-all duration-300" style={{ width: `${val}%` }}></div>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Thresholds Card */}
-      <div className="bg-surface-container-lowest p-8 rounded-2xl border border-outline-variant/20 shadow-sm relative overflow-hidden group">
-        <div className="flex items-start gap-6">
-          <div className="flex-1 space-y-6">
-            <div>
-              <h2 className="text-lg font-headline font-bold text-on-surface flex items-center gap-2">
-                <span className="material-symbols-outlined text-primary">leaderboard</span>
-                Ambang Batas Dashboard
-              </h2>
-              <p className="text-xs text-on-surface-variant mt-1">Target skor untuk klasifikasi kandidat di halaman utama.</p>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pb-2">
-              <div>
-                <label className="block text-[10px] font-black text-outline uppercase tracking-widest mb-2.5">Skor Minimum "Lulus"</label>
-                <div className="relative">
-                  <input 
-                    type="number" 
-                    value={configs['dashboard']?.find(i => i.key === 'threshold_qualified')?.value || ''}
-                    onChange={(e) => {
-                      setConfigs(prev => {
-                        const items = [...(prev['dashboard'] || [])];
-                        const idx = items.findIndex(i => i.key === 'threshold_qualified');
-                        if (idx > -1) items[idx] = { ...items[idx], value: e.target.value };
-                        return { ...prev, dashboard: items };
-                      });
-                    }}
-                    className="w-full pl-4 pr-12 py-3 bg-surface-container/50 border border-outline-variant/30 rounded-xl font-bold text-on-surface focus:ring-2 focus:ring-primary/20 outline-none"
+                  <input
+                    id={`w-${key}`}
+                    type="range"
+                    min="0"
+                    max="100"
+                    step="5"
+                    value={val}
+                    onChange={(e) => handleWeightChange(key, parseInt(e.target.value))}
+                    className="h-2 w-full cursor-pointer accent-primary"
                   />
-                  <span className="absolute right-4 top-1/2 -translate-y-1/2 text-[10px] font-black text-outline">PTS</span>
                 </div>
-              </div>
-
-              <div>
-                <label className="block text-[10px] font-black text-outline uppercase tracking-widest mb-2.5">Skor Maksimum "Gagal"</label>
-                <div className="relative">
-                  <input 
-                    type="number" 
-                    value={configs['dashboard']?.find(i => i.key === 'threshold_rejected')?.value || ''}
-                    onChange={(e) => {
-                      setConfigs(prev => {
-                        const items = [...(prev['dashboard'] || [])];
-                        const idx = items.findIndex(i => i.key === 'threshold_rejected');
-                        if (idx > -1) items[idx] = { ...items[idx], value: e.target.value };
-                        return { ...prev, dashboard: items };
-                      });
-                    }}
-                    className="w-full pl-4 pr-12 py-3 bg-surface-container/50 border border-outline-variant/30 rounded-xl font-bold text-on-surface focus:ring-2 focus:ring-primary/20 outline-none"
-                  />
-                  <span className="absolute right-4 top-1/2 -translate-y-1/2 text-[10px] font-black text-outline">PTS</span>
-                </div>
-              </div>
-            </div>
-
-            <div className="p-4 bg-primary/5 rounded-2xl border border-primary/10 flex gap-4 items-start">
-               <span className="material-symbols-outlined text-primary text-[20px]">info</span>
-               <p className="text-[11px] text-primary/80 leading-relaxed font-medium">
-                 Parameter ini hanya mempengaruhi visualisasi pada Dashboard dan grafik. Pelamar tidak akan ditolak secara otomatis berdasarkan angka ini.
-               </p>
-            </div>
-          </div>
-          <div className="hidden lg:block w-48 shrink-0 py-4 opacity-40 group-hover:opacity-60 transition-opacity translate-x-4">
-             <span className="material-symbols-outlined text-[160px] text-primary select-none">monitoring</span>
+              );
+            })}
           </div>
         </div>
-      </div>
+      </section>
 
-      {/* Recalculate Section */}
-      <div className="bg-surface-container-lowest p-8 rounded-2xl border border-outline-variant/20 shadow-sm">
-        <div className="flex flex-col md:flex-row gap-6 items-center justify-between">
-          <div className="flex gap-4">
-             <div className="w-12 h-12 rounded-2xl bg-amber-50 flex items-center justify-center shrink-0">
-               <span className="material-symbols-outlined text-amber-600">refresh</span>
-             </div>
-             <div>
-               <h3 className="font-headline font-bold text-on-surface">Hitung Ulang Skor</h3>
-               <p className="text-xs text-on-surface-variant max-w-sm mt-0.5 font-medium italic">Wajib ditekan setelah mengubah bobot penilaian agar data pelamar lama terupdate.</p>
-             </div>
-          </div>
-          <button 
-            onClick={handleRecalculate}
-            disabled={recalculating}
-            className={`px-8 py-3 rounded-xl font-bold text-sm shadow-md transition-all flex items-center gap-2 ${recalculating ? 'bg-surface-container text-outline-variant cursor-not-allowed' : 'bg-surface-container-high text-on-surface hover:bg-surface-container-highest active:scale-95'}`}
-          >
-            {recalculating ? (
-              <>
-                <div className="w-4 h-4 border-2 border-outline-variant/40 border-t-primary rounded-full animate-spin"></div>
-                Memproses...
-              </>
-            ) : (
-              'Proses Recalculate'
-            )}
-          </button>
+      {/* Ambang batas */}
+      <section className="rounded-2xl bg-white p-5 shadow-float md:p-6">
+        <h2 className="type-title text-on-surface">Ambang batas dashboard</h2>
+        <p className="mb-4 type-meta text-on-surface-variant">Hanya memengaruhi klasifikasi di grafik — pelamar tidak ditolak otomatis.</p>
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          {thresholdInput('threshold_qualified', 'Skor minimum "lulus"')}
+          {thresholdInput('threshold_rejected', 'Skor maksimum "gagal"')}
         </div>
-      </div>
+      </section>
 
-      {/* Action Bar */}
-      <div className="pt-4 flex flex-col gap-4">
-        {message && (
-          <div className={`p-4 rounded-xl flex items-center gap-3 animate-in fade-in zoom-in slide-in-from-top-4 duration-300 ${message.type === 'success' ? 'bg-emerald-50 text-emerald-700 border border-emerald-100' : 'bg-rose-50 text-rose-700 border border-rose-100'}`}>
-            <span className="material-symbols-outlined text-[20px]">{message.type === 'success' ? 'check_circle' : 'error'}</span>
-            <p className="text-xs font-bold">{message.text}</p>
-          </div>
-        )}
-        
+      {/* Hitung ulang */}
+      <section className="flex flex-col gap-4 rounded-2xl bg-white p-5 shadow-float md:flex-row md:items-center md:justify-between md:p-6">
         <div className="flex gap-3">
-          <button 
-            onClick={handleSave}
-            disabled={saving}
-            className="signature-texture-cta px-10 py-3.5 rounded-xl font-bold text-sm shadow-xl shadow-primary/20 hover:scale-[1.02] active:scale-95 transition-all flex items-center gap-2 disabled:opacity-50"
-          >
-            {saving ? 'Menyimpan...' : 'Simpan Konfigurasi'}
-            <span className="material-symbols-outlined text-sm">save</span>
-          </button>
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-800">
+            <span className="material-symbols-outlined">refresh</span>
+          </span>
+          <div>
+            <h3 className="type-heading text-on-surface">Hitung ulang skor</h3>
+            <p className="type-meta text-on-surface-variant">Jalankan setelah bobot diubah supaya skor pelamar lama ikut diperbarui.</p>
+          </div>
         </div>
+        <Button variant="secondary" icon="autorenew" loading={recalculating} onClick={handleRecalculate} className="shrink-0">Hitung ulang</Button>
+      </section>
+
+      <div className="flex justify-end max-md:sticky max-md:bottom-[calc(max(0.75rem,env(safe-area-inset-bottom))+5.5rem)] max-md:z-20">
+        <Button icon="save" loading={saving} onClick={handleSave} className="max-md:w-full max-md:shadow-float-hover">Simpan konfigurasi</Button>
       </div>
     </div>
   );

@@ -6,6 +6,7 @@ use Illuminate\Http\Request;
 use App\Models\Campaign;
 use App\Models\Applicant;
 use App\Models\Answer;
+use App\Models\EducationLevel;
 use App\Services\ScoringService;
 use App\Events\ApplicantApplied;
 use Illuminate\Http\JsonResponse;
@@ -295,22 +296,22 @@ class ApplicationController extends Controller
             }
         }
 
-        // 6. Education Filter
-        if ($request->filled('education') && $request->education !== 'Semua Pendidikan') {
-            $edu = $request->education;
-            $query->where(function($q) use ($edu) {
-                if ($edu === 'Pascasarjana (S2/S3)') {
-                    $q->whereIn('education', ['S2', 'S3', 'master', 'doctorate']);
-                } elseif ($edu === 'Sarjana (S1/D4)') {
-                    $q->whereIn('education', ['D4/S1', 'bachelor']);
-                } elseif ($edu === 'Diploma (D1-D3)') {
-                    $q->whereIn('education', ['D1', 'D2', 'D3', 'associate']);
-                } elseif ($edu === 'SMA/SMK') {
-                    $q->whereIn('education', ['SMA/SMK', 'high-school']);
-                } else {
-                    $q->where('education', 'like', "%{$edu}%");
-                }
-            });
+        // 6. Education Filter — daftar id jenjang master (education_levels), dipisah koma.
+        // Baris lama tanpa education_level_id ditangkap lewat nama jenjang di kolom `education`.
+        if ($request->filled('education_levels')) {
+            $ids = array_values(array_filter(array_map('intval', explode(',', (string) $request->education_levels))));
+            if ($ids) {
+                $names = EducationLevel::whereIn('id', $ids)->pluck('name');
+                $query->where(function ($q) use ($ids, $names) {
+                    $q->whereIn('education_level_id', $ids)
+                      ->orWhere(fn ($q) => $q->whereNull('education_level_id')->whereIn('education', $names));
+                });
+            }
+        }
+
+        // 6b. Gender Filter
+        if (in_array($request->gender, ['male', 'female'], true)) {
+            $query->where('gender', $request->gender);
         }
 
         // 7. Experience Filter
@@ -573,10 +574,18 @@ class ApplicationController extends Controller
     {
         $validated = $request->validate([
             'status' => 'required|in:pending,interviewing,qualified,rejected',
+            'interview_at' => 'nullable|date',
         ]);
 
         $applicant = Applicant::findOrFail($id);
-        $applicant->update(['status' => $validated['status']]);
+        $changes = ['status' => $validated['status']];
+
+        // Jadwal hanya dikirim dari popup undangan interview.
+        if (!empty($validated['interview_at'])) {
+            $changes['interview_at'] = $validated['interview_at'];
+        }
+
+        $applicant->update($changes);
 
         // If rejected, delete KTP for security
         if ($validated['status'] === 'rejected' && $applicant->photo_ktp) {

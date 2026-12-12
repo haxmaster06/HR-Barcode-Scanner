@@ -16,6 +16,11 @@ Database `hr_recruit_db` berisi **data pelamar & campaign asli**. Tidak ada asum
 - `docker compose down -v` atau apapun yang menghapus volume `mysql_data`
 - `rm -rf` pada `backend/storage/` atau mount `/mnt/raw-backup/app_data_storage/hbm-hr-system` (berisi upload CV/dokumen pelamar)
 - `git reset --hard`, `git clean -fd`, force push ke `main`
+- `php artisan test` **di dalam container `hbm-hrsc-backend`**: `DB_CONNECTION=mysql` dari
+  docker-compose mengalahkan nilai sqlite di `phpunit.xml`, jadi test ber-`RefreshDatabase`
+  akan mengosongkan DB produksi. Jalankan test hanya di container sekali pakai tanpa jaringan
+  (`docker run --rm --network none -e DB_CONNECTION=sqlite -e DB_DATABASE=:memory: …`) dari
+  salinan backend yang punya dependensi dev (image produksi tidak berisi phpunit).
 
 Kalau sebuah task **kelihatannya butuh** salah satu di atas: **berhenti, jelaskan ke user kenapa, tawarkan alternatif non-destruktif, dan tunggu user bilang "ya"**. Jangan jalankan lalu minta maaf.
 

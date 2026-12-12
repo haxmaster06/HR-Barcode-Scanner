@@ -1,7 +1,11 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
-import Swal from 'sweetalert2';
+import { toast } from 'sonner';
+import Sheet from '@/components/ui/Sheet';
+import Button from '@/components/ui/Button';
+import SegmentedControl from '@/components/ui/SegmentedControl';
+import { useConfirm } from '@/components/ui/ConfirmProvider';
 import {
   DndContext,
   closestCenter,
@@ -86,14 +90,14 @@ function SortableQuestionItem({ question: q, index: idx, resourceScoringEnabled,
       <button
         {...attributes}
         {...listeners}
-        className="cursor-grab active:cursor-grabbing w-7 h-9 flex items-center justify-center text-outline-variant hover:text-primary transition-colors shrink-0 rounded-lg hover:bg-primary/5 touch-none"
+        className="cursor-grab active:cursor-grabbing w-7 h-9 flex items-center justify-center text-outline hover:text-primary transition-colors shrink-0 rounded-lg hover:bg-primary/5 touch-none"
         title="Seret untuk mengubah urutan"
       >
         <span className="material-symbols-outlined text-lg">drag_indicator</span>
       </button>
 
       {/* Number Badge */}
-      <div className="bg-surface-container rounded-xl w-9 h-9 flex items-center justify-center shrink-0 text-xs font-black text-primary border border-primary/5">
+      <div className="bg-primary/8 rounded-xl w-9 h-9 flex items-center justify-center shrink-0 type-meta font-black text-primary border border-primary/5">
         {idx + 1}
       </div>
 
@@ -110,7 +114,7 @@ function SortableQuestionItem({ question: q, index: idx, resourceScoringEnabled,
             </span>
           )}
         </div>
-        <p className="font-bold text-on-surface text-sm tracking-tight mb-1">{q.question}</p>
+        <p className="font-bold text-on-surface type-body tracking-tight mb-1">{q.question}</p>
         {q.media_path && (
           <div className="flex items-center gap-1.5 text-[9px] font-bold text-primary uppercase tracking-widest bg-primary/5 px-2 py-0.5 rounded-md inline-flex border border-primary/20 mb-1">
             <span className="material-symbols-outlined text-[10px]">image</span> Gambar Tersisip
@@ -132,8 +136,8 @@ function SortableQuestionItem({ question: q, index: idx, resourceScoringEnabled,
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Scored
               </span>
             ) : (
-              <span className="inline-flex items-center gap-1 text-[10px] bg-slate-100 text-slate-500 px-2 py-0.5 rounded font-black border border-slate-200">
-                <span className="w-1.5 h-1.5 rounded-full bg-slate-400"></span> No Score
+              <span className="inline-flex items-center gap-1 type-meta text-on-surface-variant px-2 py-0.5 rounded-full font-bold ring-1 ring-inset ring-outline-variant/50">
+                <span className="w-1.5 h-1.5 rounded-full bg-outline"></span> No Score
               </span>
             )}
           </div>
@@ -141,7 +145,7 @@ function SortableQuestionItem({ question: q, index: idx, resourceScoringEnabled,
         {q.scoring_rules && Object.keys(q.scoring_rules).length > 0 && q.is_scored && (
           <div className="text-right hidden sm:flex flex-col items-end">
             <span className="text-[8px] font-bold text-outline uppercase tracking-tight">Weighted</span>
-            <span className="text-xs font-black text-primary">{Object.keys(q.scoring_rules).length} Rules</span>
+            <span className="type-meta font-black text-primary">{Object.keys(q.scoring_rules).length} Rules</span>
           </div>
         )}
         <button onClick={() => q.id && onDelete(q.id)} className="opacity-0 group-hover:opacity-100 w-8 h-8 flex items-center justify-center text-error hover:bg-error/10 rounded-lg transition-all">
@@ -182,16 +186,13 @@ export default function QuestionBuilder({ resourceId, resourceType = 'campaign',
   const [templateList, setTemplateList] = useState<TemplateSummary[]>([]);
   const [templateSaving, setTemplateSaving] = useState(false);
   const [templateLoading, setTemplateLoading] = useState(false);
-  const [templateToast, setTemplateToast] = useState<string | null>(null);
+  const [applyMode, setApplyMode] = useState<'replace' | 'append'>('replace');
+  const confirm = useConfirm();
 
   useEffect(() => {
     fetchQuestions();
   }, [resourceId, resourceType]);
 
-  // Auto-dismiss template toast
-  useEffect(() => {
-    if (templateToast) { const t = setTimeout(() => setTemplateToast(null), 3000); return () => clearTimeout(t); }
-  }, [templateToast]);
 
   const fetchQuestions = async () => {
     setLoading(true);
@@ -245,12 +246,7 @@ export default function QuestionBuilder({ resourceId, resourceType = 'campaign',
 
   const handleSaveAsTemplate = async () => {
     if (!templateName.trim()) {
-      Swal.fire({
-        title: 'Nama Template Wajib Diisi!',
-        icon: 'warning',
-        confirmButtonText: 'OK',
-        confirmButtonColor: '#3085d6',
-      });
+      toast.error('Nama template wajib diisi.');
       return;
     }
     setTemplateSaving(true);
@@ -267,59 +263,22 @@ export default function QuestionBuilder({ resourceId, resourceType = 'campaign',
       });
       const json = await res.json();
       if (res.ok) {
-        setTemplateToast(json.message || 'Template berhasil disimpan!');
+        toast.success(json.message || 'Template disimpan.');
         setShowSaveTemplateModal(false);
         setTemplateName(''); setTemplateDesc('');
       } else {
-        Swal.fire('Gagal!', json.message || 'Gagal menyimpan template', 'error');
+        toast.error(json.message || 'Gagal menyimpan template');
       }
     } catch { 
-      Swal.fire('Gagal!', 'Gagal menyimpan template', 'error'); 
+      toast.error('Gagal menyimpan template'); 
     } finally { 
       setTemplateSaving(false); 
     }
   };
 
   const handleLoadTemplate = async (templateId: number, confirmDuplicates = false) => {
-    let mode: 'replace' | 'append' = 'replace';
-    
-    if (questions.length > 0 && !confirmDuplicates) {
-      const confirmMode = await Swal.fire({
-        title: 'Peringatan: Kuesioner Sudah Terisi!',
-        html: `<div class="text-left text-xs text-slate-600">` +
-          `<p class="mb-3 font-medium">Kampanye ini sudah memiliki pertanyaan kuesioner aktif.</p>` +
-          `<div class="bg-amber-50 border border-amber-200 text-amber-800 p-3 rounded-xl flex items-start gap-2 mb-4 font-bold">` +
-            `<span class="material-symbols-outlined text-amber-600 shrink-0 text-base">warning</span>` +
-            `<p>Mencampurkan 2 template kuesioner yang berbeda dapat merusak logika percabangan dan membingungkan pelamar.</p>` +
-          `</div>` +
-          `<p class="font-bold text-slate-700 mb-1">Pilih tindakan:</p>` +
-          `<ul class="list-disc pl-5 space-y-1 mb-2 font-medium">` +
-            `<li><b>Ganti Semua:</b> Menghapus seluruh kuesioner lama dan menggantinya dengan template baru (Direkomendasikan).</li>` +
-            `<li><b>Tambahkan di Akhir:</b> Menggabungkan template baru ke kuesioner yang sudah ada.</li>` +
-          `</ul>` +
-          `</div>`,
-        icon: 'warning',
-        showDenyButton: true,
-        showCancelButton: true,
-        confirmButtonColor: '#d33',
-        denyButtonColor: '#3085d6',
-        cancelButtonColor: '#aaa',
-        confirmButtonText: 'Ganti Semua (Reset)',
-        denyButtonText: 'Tambahkan di Akhir (Gabung)',
-        cancelButtonText: 'Batal',
-        allowOutsideClick: true,
-      });
-      
-      if (confirmMode.isConfirmed) {
-        mode = 'replace';
-      } else if (confirmMode.isDenied) {
-        mode = 'append';
-      } else {
-        return; // Batal (Cancel / ESC / Click outside), do nothing
-      }
-    } else {
-      mode = confirmDuplicates ? 'append' : 'replace';
-    }
+    // Mode dipilih di sheet "Muat template" (dulu lewat popup 3 tombol).
+    const mode: 'replace' | 'append' = confirmDuplicates ? 'append' : questions.length > 0 ? applyMode : 'replace';
 
     setTemplateSaving(true);
     try {
@@ -335,35 +294,32 @@ export default function QuestionBuilder({ resourceId, resourceType = 'campaign',
       });
       const json = await res.json();
       if (res.ok) {
-        setTemplateToast(json.message || 'Template berhasil diterapkan!');
+        toast.success(json.message || 'Template diterapkan.');
         setShowLoadTemplateModal(false);
         fetchQuestions();
       } else {
         if (res.status === 409 && json.type === 'duplicate_check') {
-          const confirmDup = await Swal.fire({
-            title: 'Pertanyaan Duplikat Terdeteksi!',
-            html: `<div class="text-left text-xs"><p class="mb-2 font-bold text-slate-700">Beberapa pertanyaan berikut sudah ada di kampanye ini:</p>` +
-              `<ul class="list-disc pl-5 mb-3 space-y-1 font-medium text-slate-600">` +
-              json.duplicates.map((d: string) => `<li>"${d}"</li>`).join('') +
-              `</ul><p class="font-bold text-slate-700">Apakah Anda yakin ingin tetap menggabungkannya?</p></div>`,
-            icon: 'warning',
-            showCancelButton: true,
-            confirmButtonColor: '#3085d6',
-            cancelButtonColor: '#d33',
-            confirmButtonText: 'Ya, Gabungkan',
-            cancelButtonText: 'Batal',
+          const ok = await confirm({
+            title: 'Ada pertanyaan yang sama',
+            message: (
+              <>
+                <p className="mb-2">Pertanyaan berikut sudah ada di kampanye ini:</p>
+                <ul className="mb-2 list-disc space-y-1 pl-5">{json.duplicates.map((d: string) => <li key={d}>{d}</li>)}</ul>
+                <p>Tetap gabungkan?</p>
+              </>
+            ),
+            confirmLabel: 'Ya, gabungkan',
           });
-          
-          if (confirmDup.isConfirmed) {
+          if (ok) {
             handleLoadTemplate(templateId, true);
             return;
           }
         } else {
-          Swal.fire('Gagal!', json.message || 'Gagal menerapkan template', 'error');
+          toast.error(json.message || 'Gagal menerapkan template');
         }
       }
     } catch { 
-      Swal.fire('Gagal!', 'Gagal menerapkan template', 'error'); 
+      toast.error('Gagal menerapkan template'); 
     } finally { 
       setTemplateSaving(false); 
     }
@@ -399,29 +355,19 @@ export default function QuestionBuilder({ resourceId, resourceType = 'campaign',
 
   const handleSaveQuestion = async () => {
     if (!newQuestion.question.trim()) {
-      Swal.fire({
-        title: 'Pertanyaan Wajib Diisi!',
-        icon: 'warning',
-        confirmButtonText: 'OK',
-        confirmButtonColor: '#3085d6',
-      });
+      toast.error('Teks pertanyaan wajib diisi.');
       return;
     }
     
     // Check if the question text already exists (case-insensitive, trimmed)
     const isDuplicate = questions.some(q => q.question.trim().toLowerCase() === newQuestion.question.trim().toLowerCase());
     if (isDuplicate) {
-      const confirmSave = await Swal.fire({
-        title: 'Pertanyaan Duplikat!',
-        text: `Pertanyaan "${newQuestion.question.trim()}" sudah ada dalam kuesioner ini. Apakah Anda yakin ingin tetap menambahkannya?`,
-        icon: 'question',
-        showCancelButton: true,
-        confirmButtonColor: '#3085d6',
-        cancelButtonColor: '#d33',
-        confirmButtonText: 'Ya, Tambahkan',
-        cancelButtonText: 'Batal',
+      const ok = await confirm({
+        title: 'Pertanyaan ini sudah ada',
+        message: `"${newQuestion.question.trim()}" sudah ada di kuesioner. Tetap tambahkan?`,
+        confirmLabel: 'Ya, tambahkan',
       });
-      if (!confirmSave.isConfirmed) return;
+      if (!ok) return;
     }
     
     const payload: any = { ...newQuestion, question: newQuestion.question.trim() };
@@ -438,13 +384,7 @@ export default function QuestionBuilder({ resourceId, resourceType = 'campaign',
       }
       
       if (!payload.options || payload.options.length === 0) {
-        Swal.fire({
-          title: 'Opsi Jawaban Dibutuhkan!',
-          text: 'Tipe pertanyaan ini membutuhkan minimal 1 opsi jawaban. Ketik opsi dan klik tombol "+" (atau tekan Enter).',
-          icon: 'warning',
-          confirmButtonText: 'OK',
-          confirmButtonColor: '#3085d6',
-        });
+        toast.error('Tipe ini butuh minimal 1 opsi jawaban — ketik opsi lalu tekan "+" atau Enter.');
         return;
       }
     }
@@ -520,27 +460,16 @@ export default function QuestionBuilder({ resourceId, resourceType = 'campaign',
           media_file: null
         });
       } else {
-        Swal.fire('Gagal!', json.message || 'Gagal menyimpan pertanyaan', 'error');
+        toast.error(json.message || 'Gagal menyimpan pertanyaan');
       }
     } catch (e) {
       console.error(e);
-      Swal.fire('Gagal!', 'Gagal menyimpan pertanyaan', 'error');
+      toast.error('Gagal menyimpan pertanyaan');
     }
   };
 
   const handleDelete = async (questionId: number) => {
-    const confirmDelete = await Swal.fire({
-      title: 'Hapus Pertanyaan?',
-      text: 'Seluruh cabang di bawahnya juga akan terhapus secara permanen.',
-      icon: 'warning',
-      showCancelButton: true,
-      confirmButtonColor: '#d33',
-      cancelButtonColor: '#3085d6',
-      confirmButtonText: 'Ya, Hapus',
-      cancelButtonText: 'Batal',
-    });
-    
-    if (!confirmDelete.isConfirmed) return;
+    if (!(await confirm({ title: 'Hapus pertanyaan?', message: 'Seluruh pertanyaan lanjutan di bawahnya ikut terhapus permanen.', confirmLabel: 'Hapus', tone: 'danger' }))) return;
     
     try {
       const url = resourceType === 'template'
@@ -557,37 +486,21 @@ export default function QuestionBuilder({ resourceId, resourceType = 'campaign',
       });
       if (res.ok) {
         setQuestions(questions.filter(q => q.id !== questionId));
-        Swal.fire({
-          title: 'Dihapus!',
-          text: 'Pertanyaan berhasil dihapus.',
-          icon: 'success',
-          toast: true,
-          position: 'top-end',
-          showConfirmButton: false,
-          timer: 3000,
-        });
+        toast.success('Pertanyaan dihapus.');
       }
     } catch(e) {
        console.error("Gagal menghapus:", e);
-       Swal.fire('Gagal!', 'Gagal menghapus pertanyaan.', 'error');
+       toast.error('Gagal menghapus pertanyaan.');
     }
   };
 
   const handleClearAllQuestions = async () => {
-    const confirmClear = await Swal.fire({
-      title: resourceType === 'template' ? 'Kosongkan Seluruh Template?' : 'Kosongkan Seluruh Pertanyaan?',
-      text: resourceType === 'template' 
-        ? 'Semua pertanyaan di template ini akan dihapus secara permanen. Tindakan ini tidak dapat dibatalkan.'
-        : 'Semua pertanyaan di kuesioner kampanye ini akan dihapus secara permanen. Tindakan ini tidak dapat dibatalkan.',
-      icon: 'warning',
-      showCancelButton: true,
-      confirmButtonColor: '#d33',
-      cancelButtonColor: '#3085d6',
-      confirmButtonText: 'Ya, Hapus Semua',
-      cancelButtonText: 'Batal',
-    });
-
-    if (!confirmClear.isConfirmed) return;
+    if (!(await confirm({
+      title: resourceType === 'template' ? 'Kosongkan seluruh template?' : 'Kosongkan seluruh pertanyaan?',
+      message: `Semua pertanyaan di ${resourceType === 'template' ? 'template' : 'kuesioner kampanye'} ini akan dihapus permanen.`,
+      confirmLabel: 'Hapus semua',
+      tone: 'danger',
+    }))) return;
 
     setLoading(true);
     try {
@@ -608,21 +521,13 @@ export default function QuestionBuilder({ resourceId, resourceType = 'campaign',
 
       if (res.ok) {
         setQuestions([]);
-        Swal.fire({
-          title: 'Berhasil!',
-          text: 'Seluruh kuesioner berhasil dikosongkan.',
-          icon: 'success',
-          toast: true,
-          position: 'top-end',
-          showConfirmButton: false,
-          timer: 3000,
-        });
+        toast.success('Kuesioner dikosongkan.');
       } else {
-        Swal.fire('Gagal!', json.message || 'Gagal mengosongkan kuesioner.', 'error');
+        toast.error(json.message || 'Gagal mengosongkan kuesioner.');
       }
     } catch (e) {
       console.error(e);
-      Swal.fire('Gagal!', 'Gagal mengosongkan kuesioner.', 'error');
+      toast.error('Gagal mengosongkan kuesioner.');
     } finally {
       setLoading(false);
     }
@@ -678,7 +583,7 @@ export default function QuestionBuilder({ resourceId, resourceType = 'campaign',
 
   if (loading) return (
     <div className="space-y-3">
-      {[1,2,3].map(i => <div key={i} className="animate-pulse h-16 bg-surface-container-low w-full rounded-xl"></div>)}
+      {[1,2,3].map(i => <div key={i} className="hbm-skeleton h-16 w-full rounded-xl"></div>)}
     </div>
   );
 
@@ -688,14 +593,14 @@ export default function QuestionBuilder({ resourceId, resourceType = 'campaign',
       <div className="flex items-center justify-between flex-wrap gap-2">
         <div>
           <h3 className="text-base font-bold font-headline text-on-surface">Arsitektur Pertanyaan</h3>
-          <p className="text-xs text-on-surface-variant">Kelola logika bercabang dan pembobotan nilai kandidat.</p>
+          <p className="type-meta text-on-surface-variant">Kelola logika bercabang dan pembobotan nilai kandidat.</p>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
           {/* Template Buttons */}
           {resourceType === 'campaign' && questions.length > 0 && (
             <button
               onClick={() => { setShowSaveTemplateModal(true); setTemplateName(''); setTemplateDesc(''); }}
-              className="flex items-center gap-1.5 bg-surface-container-lowest border border-primary/30 text-primary px-3 py-2 rounded-xl text-xs font-bold hover:bg-primary/5 transition-all"
+              className="flex items-center gap-1.5 bg-surface-container-lowest border border-primary/30 text-primary px-3 py-2 rounded-xl type-meta font-bold hover:bg-primary/5 transition-all"
             >
               <span className="material-symbols-outlined text-base">save</span>
               Simpan Template
@@ -704,7 +609,7 @@ export default function QuestionBuilder({ resourceId, resourceType = 'campaign',
           {questions.length > 0 && (
             <button
               onClick={handleClearAllQuestions}
-              className="flex items-center gap-1.5 bg-rose-50 border border-rose-200 text-rose-600 px-3 py-2 rounded-xl text-xs font-bold hover:bg-rose-100/50 transition-all shadow-sm"
+              className="flex items-center gap-1.5 bg-rose-50 border border-rose-200 text-rose-600 px-3 py-2 rounded-xl type-meta font-bold hover:bg-rose-100/50 transition-all shadow-sm"
             >
               <span className="material-symbols-outlined text-base">delete_sweep</span>
               {resourceType === 'template' ? 'Kosongkan Template' : 'Kosongkan Kuesioner'}
@@ -713,7 +618,7 @@ export default function QuestionBuilder({ resourceId, resourceType = 'campaign',
           {resourceType === 'campaign' && (
             <button
               onClick={() => { setShowLoadTemplateModal(true); fetchTemplateList(); }}
-              className="flex items-center gap-1.5 bg-surface-container-lowest border border-outline-variant/40 text-on-surface-variant px-3 py-2 rounded-xl text-xs font-bold hover:bg-surface-container-high transition-all"
+              className="flex items-center gap-1.5 bg-surface-container-lowest border border-outline-variant/40 text-on-surface-variant px-3 py-2 rounded-xl type-meta font-bold hover:border-primary/40 hover:text-primary transition-all"
             >
               <span className="material-symbols-outlined text-base">file_open</span>
               Muat Template
@@ -722,7 +627,7 @@ export default function QuestionBuilder({ resourceId, resourceType = 'campaign',
           {!showAddForm && (
             <button
               onClick={() => setShowAddForm(true)}
-              className="flex items-center gap-1.5 bg-primary text-on-primary px-4 py-2 rounded-xl text-xs font-bold hover:shadow-lg transition-all"
+              className="flex items-center gap-1.5 bg-primary text-on-primary px-4 py-2 rounded-xl type-meta font-bold hover:shadow-lg transition-all"
             >
               <span className="material-symbols-outlined text-base">add_circle</span>
               Tambah Pertanyaan
@@ -733,10 +638,10 @@ export default function QuestionBuilder({ resourceId, resourceType = 'campaign',
 
       {/* Add Form */}
       {showAddForm && (
-        <div className="bg-surface-container-lowest border border-primary/20 rounded-2xl p-5 shadow-sm animate-scale-up">
+        <div className="bg-white border border-primary/25 rounded-2xl p-5 shadow-float animate-scale-up">
           {/* Form Header */}
           <div className="flex items-center justify-between mb-5">
-            <h4 className="font-headline font-bold text-sm text-on-surface">Konfigurasi Pertanyaan Baru</h4>
+            <h4 className="font-headline font-bold type-body text-on-surface">Konfigurasi Pertanyaan Baru</h4>
             <span className="bg-primary/10 text-primary text-[8px] font-black uppercase tracking-widest px-2 py-0.5 rounded-full">New</span>
           </div>
           
@@ -812,7 +717,7 @@ export default function QuestionBuilder({ resourceId, resourceType = 'campaign',
                         checked={newQuestion.is_scored}
                         onChange={(e) => setNewQuestion({...newQuestion, is_scored: e.target.checked})}
                       />
-                      <span className="text-xs font-bold font-headline">{newQuestion.is_scored ? 'Aktif' : 'Non-aktif'}</span>
+                      <span className="type-meta font-bold font-headline">{newQuestion.is_scored ? 'Aktif' : 'Non-aktif'}</span>
                     </label>
                   </div>
                 )}
@@ -830,10 +735,10 @@ export default function QuestionBuilder({ resourceId, resourceType = 'campaign',
               </div>
 
               {/* Logic Branching */}
-              <div className="p-3 bg-surface-container-low rounded-xl border border-outline-variant/20">
+              <div className="p-3 rounded-xl border border-outline-variant/50">
                 <div className="flex items-center gap-1.5 mb-3">
                   <span className="material-symbols-outlined text-primary text-base">account_tree</span>
-                  <label className="text-xs font-bold text-on-surface">Logika Percabangan</label>
+                  <label className="type-meta font-bold text-on-surface">Logika Percabangan</label>
                   <span className="text-[9px] text-outline ml-auto">Opsional</span>
                 </div>
                 
@@ -843,7 +748,7 @@ export default function QuestionBuilder({ resourceId, resourceType = 'campaign',
                     <select 
                       value={newQuestion.parent_id || ''}
                       onChange={e => setNewQuestion({...newQuestion, parent_id: e.target.value ? parseInt(e.target.value) : null, logic_rules: e.target.value ? { trigger_value: '' } : null})}
-                      className="qb-input bg-surface-container-lowest text-xs"
+                      className="qb-input type-meta"
                     >
                       <option value="">Tanpa Kondisi (Akar Utama)</option>
                       {questions.filter(q => ['multiple_choice', 'dropdown', 'checkbox'].includes(q.type)).map(q => (
@@ -860,7 +765,7 @@ export default function QuestionBuilder({ resourceId, resourceType = 'campaign',
                       <div>
                         <p className="text-[9px] uppercase font-bold text-outline mb-1">Trigger Value:</p>
                         <select 
-                          className="qb-input bg-surface-container-lowest text-xs"
+                          className="qb-input type-meta"
                           value={newQuestion.logic_rules?.trigger_value || ''}
                           onChange={e => setNewQuestion({...newQuestion, logic_rules: { ...newQuestion.logic_rules, trigger_value: e.target.value }})}
                         >
@@ -882,9 +787,9 @@ export default function QuestionBuilder({ resourceId, resourceType = 'campaign',
             {/* Right Column: Options & Scoring */}
             <div>
               {['multiple_choice', 'dropdown', 'checkbox'].includes(newQuestion.type) ? (
-                <div className="bg-surface-container-lowest p-4 rounded-2xl border border-outline-variant/20 ring-1 ring-primary/5 h-full flex flex-col">
+                <div className="bg-white p-4 rounded-2xl border border-outline-variant/50 h-full flex flex-col">
                   <div className="flex items-center justify-between mb-3">
-                    <label className="text-xs font-bold text-on-surface">Opsi & Skor</label>
+                    <label className="type-meta font-bold text-on-surface">Opsi & Skor</label>
                     <span className="material-symbols-outlined text-primary text-base">analytics</span>
                   </div>
 
@@ -895,7 +800,7 @@ export default function QuestionBuilder({ resourceId, resourceType = 'campaign',
                       value={tempOption}
                       onChange={(e) => setTempOption(e.target.value)}
                       placeholder="Label Opsi..."
-                      className="flex-grow qb-input text-xs"
+                      className="flex-grow qb-input type-meta"
                       onKeyDown={e => e.key === 'Enter' && handleAddOption()}
                     />
                     {resourceScoringEnabled && newQuestion.is_scored && (
@@ -903,13 +808,13 @@ export default function QuestionBuilder({ resourceId, resourceType = 'campaign',
                         type="number"
                         value={tempScore}
                         onChange={(e) => setTempScore(parseInt(e.target.value))}
-                        className="w-14 qb-input text-xs text-center"
+                        className="w-14 qb-input type-meta text-center"
                         title="Skor"
                       />
                     )}
                     <button 
                       onClick={handleAddOption} 
-                      className="px-3 bg-primary text-on-primary rounded-lg font-bold text-xs hover:shadow-md shrink-0"
+                      className="px-3 bg-primary text-on-primary rounded-lg font-bold type-meta hover:shadow-md shrink-0"
                     >
                       +
                     </button>
@@ -921,7 +826,7 @@ export default function QuestionBuilder({ resourceId, resourceType = 'campaign',
                       <p className="text-[10px] text-on-surface-variant text-center py-4 italic">Belum ada opsi. Tambahkan di atas.</p>
                     )}
                     {newQuestion.options?.map((opt, i) => (
-                      <div key={i} className="flex items-center justify-between bg-surface-container-low px-3 py-2 rounded-lg border border-outline-variant/10 group">
+                      <div key={i} className="flex items-center justify-between px-3 py-2 rounded-lg border border-outline-variant/50 group">
                         <div className="flex items-center gap-2 min-w-0">
                           <span className="text-[11px] font-medium text-on-surface truncate">{opt}</span>
                           {resourceScoringEnabled && newQuestion.is_scored && (
@@ -929,16 +834,16 @@ export default function QuestionBuilder({ resourceId, resourceType = 'campaign',
                           )}
                         </div>
                         <button onClick={() => removeOption(opt)} className="opacity-0 group-hover:opacity-100 p-0.5 text-outline hover:text-error transition-all shrink-0">
-                          <span className="material-symbols-outlined text-sm">close</span>
+                          <span className="material-symbols-outlined type-body">close</span>
                         </button>
                       </div>
                     ))}
                   </div>
                 </div>
               ) : (
-                <div className="h-full flex flex-col items-center justify-center p-6 border-2 border-dashed border-outline-variant/20 rounded-2xl text-center bg-surface-container-low/10">
-                   <span className="material-symbols-outlined text-3xl text-outline-variant mb-2">input</span>
-                   <p className="text-xs text-on-surface-variant max-w-[180px]">Tipe ini tidak memerlukan konfigurasi opsi tambahan.</p>
+                <div className="h-full flex flex-col items-center justify-center p-6 border-2 border-dashed border-outline-variant/20 rounded-2xl text-center">
+                   <span className="material-symbols-outlined text-3xl text-outline mb-2">input</span>
+                   <p className="type-meta text-on-surface-variant max-w-[180px]">Tipe ini tidak memerlukan konfigurasi opsi tambahan.</p>
                 </div>
               )}
             </div>
@@ -948,13 +853,13 @@ export default function QuestionBuilder({ resourceId, resourceType = 'campaign',
           <div className="flex justify-end gap-2 mt-5 pt-4 border-t border-outline-variant/20">
             <button 
               onClick={() => setShowAddForm(false)}
-              className="px-5 py-2 rounded-xl text-xs font-bold text-on-surface-variant hover:bg-surface-container transition-colors"
+              className="px-5 py-2 rounded-xl type-meta font-bold text-on-surface-variant hover:bg-primary/5 transition-colors"
             >
               Batal
             </button>
             <button 
               onClick={handleSaveQuestion}
-              className="px-5 py-2 rounded-xl text-xs font-bold bg-primary text-on-primary hover:shadow-lg transition-all"
+              className="px-5 py-2 rounded-xl type-meta font-bold bg-primary text-on-primary hover:shadow-lg transition-all"
             >
               Simpan & Hubungkan
             </button>
@@ -966,7 +871,7 @@ export default function QuestionBuilder({ resourceId, resourceType = 'campaign',
       {duplicates.length > 0 && (
         <div className="bg-amber-50 border border-amber-200 text-amber-800 p-4 rounded-2xl flex items-start gap-3 animate-in fade-in slide-in-from-top-4 duration-300">
           <span className="material-symbols-outlined text-amber-600 shrink-0 mt-0.5">warning</span>
-          <div className="text-xs">
+          <div className="type-meta">
             <p className="font-extrabold uppercase tracking-wider mb-1">Peringatan: Pertanyaan Duplikat Terdeteksi</p>
             <p className="font-medium text-amber-700/95">Terdapat pertanyaan dengan teks yang sama di kuesioner ini. Harap tinjau ulang pertanyaan berikut untuk menghindari kebingungan pelamar:</p>
             <ul className="list-disc pl-5 mt-1.5 space-y-1 font-bold">
@@ -986,12 +891,12 @@ export default function QuestionBuilder({ resourceId, resourceType = 'campaign',
       {/* Questions List */}
       <div className="space-y-2">
         {questions.length === 0 && !showAddForm ? (
-          <div className="flex flex-col items-center justify-center py-14 bg-surface-container-low/10 rounded-2xl border-2 border-dashed border-outline-variant">
-            <div className="w-14 h-14 bg-surface-container rounded-full flex items-center justify-center mb-3">
+          <div className="flex flex-col items-center justify-center py-14 rounded-2xl border-2 border-dashed border-outline-variant/60">
+            <div className="w-14 h-14 bg-primary/8 text-primary rounded-full flex items-center justify-center mb-3">
               <span className="material-symbols-outlined text-2xl text-outline">quiz</span>
             </div>
-            <h4 className="font-headline font-bold text-sm text-on-surface">Mulai Bangun Kuesioner</h4>
-            <p className="text-on-surface-variant text-xs mt-1">Gunakan logika bercabang untuk menyaring kandidat terbaik.</p>
+            <h4 className="font-headline font-bold type-body text-on-surface">Mulai Bangun Kuesioner</h4>
+            <p className="text-on-surface-variant type-meta mt-1">Gunakan logika bercabang untuk menyaring kandidat terbaik.</p>
           </div>
         ) : (
           <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
@@ -1014,85 +919,89 @@ export default function QuestionBuilder({ resourceId, resourceType = 'campaign',
         )}
       </div>
 
-      {/* ===== SAVE AS TEMPLATE MODAL ===== */}
-      {showSaveTemplateModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm" onClick={() => setShowSaveTemplateModal(false)}>
-          <div className="bg-white rounded-2xl p-6 w-full max-w-md shadow-2xl mx-4" onClick={e => e.stopPropagation()}>
-            <h3 className="text-base font-bold text-slate-800 mb-1">Simpan Sebagai Template</h3>
-            <p className="text-xs text-slate-400 mb-4">Menyimpan {questions.length} pertanyaan dari kampanye ini sebagai template yang bisa digunakan ulang.</p>
-            <div className="space-y-3 mb-5">
-              <div>
-                <label className="block text-[10px] font-extrabold uppercase tracking-[0.12em] text-slate-400 mb-1">Nama Template</label>
-                <input type="text" value={templateName} onChange={e => setTemplateName(e.target.value)} placeholder="Contoh: Template QC Inspector"
-                  className="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-primary/15 focus:border-primary/30 transition-all" />
-              </div>
-              <div>
-                <label className="block text-[10px] font-extrabold uppercase tracking-[0.12em] text-slate-400 mb-1">Deskripsi (opsional)</label>
-                <input type="text" value={templateDesc} onChange={e => setTemplateDesc(e.target.value)} placeholder="Keterangan singkat"
-                  className="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-primary/15 focus:border-primary/30 transition-all" />
-              </div>
+      {/* ===== SIMPAN SEBAGAI TEMPLATE ===== */}
+      <Sheet
+        open={showSaveTemplateModal}
+        onClose={() => setShowSaveTemplateModal(false)}
+        title="Simpan sebagai template"
+        description={`${questions.length} pertanyaan dari kampanye ini disimpan agar bisa dipakai ulang.`}
+        footer={
+          <>
+            <Button variant="secondary" className="flex-1" onClick={() => setShowSaveTemplateModal(false)}>Batal</Button>
+            <Button icon="save" className="flex-1" loading={templateSaving} onClick={handleSaveAsTemplate}>Simpan</Button>
+          </>
+        }
+      >
+        <div className="space-y-4">
+          <div>
+            <label htmlFor="qb-tpl-name" className="field-label">Nama template</label>
+            <div className="field">
+              <span className="material-symbols-outlined field-icon">description</span>
+              <input id="qb-tpl-name" value={templateName} onChange={e => setTemplateName(e.target.value)} placeholder="mis. Template QC Inspector" className="field-input" />
             </div>
-            <div className="flex justify-end gap-2">
-              <button onClick={() => setShowSaveTemplateModal(false)} className="px-4 py-2 text-sm font-bold text-slate-500 hover:bg-slate-50 rounded-xl">Batal</button>
-              <button onClick={handleSaveAsTemplate} disabled={templateSaving}
-                className="px-5 py-2 bg-gradient-to-r from-primary to-primary-dim text-white rounded-xl text-sm font-bold shadow-md disabled:opacity-50 transition-all flex items-center gap-2">
-                {templateSaving ? <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"></span> : <span className="material-symbols-outlined text-sm">save</span>}
-                Simpan
-              </button>
+          </div>
+          <div>
+            <label htmlFor="qb-tpl-desc" className="field-label">Deskripsi <span className="font-normal text-outline">(opsional)</span></label>
+            <div className="field">
+              <span className="material-symbols-outlined field-icon">notes</span>
+              <input id="qb-tpl-desc" value={templateDesc} onChange={e => setTemplateDesc(e.target.value)} placeholder="Keterangan singkat" className="field-input" />
             </div>
           </div>
         </div>
-      )}
+      </Sheet>
 
-      {/* ===== LOAD TEMPLATE MODAL ===== */}
-      {showLoadTemplateModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm" onClick={() => setShowLoadTemplateModal(false)}>
-          <div className="bg-white rounded-2xl p-6 w-full max-w-md shadow-2xl mx-4 max-h-[70vh] flex flex-col" onClick={e => e.stopPropagation()}>
-            <h3 className="text-base font-bold text-slate-800 mb-1">Muat Template</h3>
-            <p className="text-xs text-slate-400 mb-4">Pilih template untuk diterapkan ke kampanye ini.</p>
-            <div className="flex-1 overflow-y-auto space-y-2 pr-1">
-              {templateLoading ? (
-                <div className="space-y-2">{[1,2,3].map(i => <div key={i} className="h-14 bg-slate-50 rounded-xl animate-pulse"></div>)}</div>
-              ) : templateList.length === 0 ? (
-                <div className="text-center py-8">
-                  <span className="material-symbols-outlined text-3xl text-slate-300 mb-2">description</span>
-                  <p className="text-xs text-slate-400">Belum ada template tersedia.</p>
-                </div>
-              ) : (
-                templateList.map(tpl => (
-                  <button key={tpl.id} onClick={() => handleLoadTemplate(tpl.id)} disabled={templateSaving}
-                    className="w-full text-left p-3.5 rounded-xl border border-slate-100 hover:border-primary/20 hover:bg-primary/5 transition-all group disabled:opacity-50">
-                    <div className="flex items-center justify-between">
-                      <div className="min-w-0">
-                        <p className="text-sm font-bold text-slate-700 group-hover:text-primary truncate">{tpl.name}</p>
-                        {tpl.description && <p className="text-[11px] text-slate-400 truncate mt-0.5">{tpl.description}</p>}
-                      </div>
-                      <span className="bg-primary/10 text-primary text-[10px] font-bold px-2 py-1 rounded-lg shrink-0 ml-2">{tpl.items_count} soal</span>
-                    </div>
-                  </button>
-                ))
-              )}
-            </div>
-            <div className="flex justify-end mt-4 pt-3 border-t border-slate-100">
-              <button onClick={() => setShowLoadTemplateModal(false)} className="px-4 py-2 text-sm font-bold text-slate-500 hover:bg-slate-50 rounded-xl">Tutup</button>
-            </div>
+      {/* ===== MUAT TEMPLATE ===== */}
+      <Sheet
+        open={showLoadTemplateModal}
+        onClose={() => setShowLoadTemplateModal(false)}
+        title="Muat template"
+        description="Pilih template untuk diterapkan ke kampanye ini."
+      >
+        {questions.length > 0 && (
+          <div className="mb-4 space-y-2 rounded-xl border border-amber-300/70 bg-amber-50 p-3">
+            <p className="flex items-start gap-2 type-meta font-semibold text-amber-800">
+              <span className="material-symbols-outlined text-[18px]">warning</span>
+              Kampanye ini sudah punya {questions.length} pertanyaan. Mencampur dua template bisa merusak logika pertanyaan lanjutan.
+            </p>
+            <SegmentedControl
+              ariaLabel="Cara menerapkan template"
+              value={applyMode}
+              onChange={setApplyMode}
+              options={[{ value: 'replace', label: 'Ganti semua' }, { value: 'append', label: 'Tambahkan di akhir' }]}
+            />
           </div>
-        </div>
-      )}
-
-      {/* Template Toast */}
-      {templateToast && (
-        <div className="fixed bottom-6 max-md:bottom-24 right-6 z-50 px-5 py-3 rounded-xl shadow-2xl text-sm font-bold bg-slate-800 text-white flex items-center gap-2 animate-in slide-in-from-bottom-4 duration-300">
-          <span className="material-symbols-outlined text-lg">check_circle</span>
-          {templateToast}
-        </div>
-      )}
+        )}
+        {templateLoading ? (
+          <div className="space-y-2">{[1, 2, 3].map(i => <div key={i} className="hbm-skeleton h-14 rounded-xl" />)}</div>
+        ) : templateList.length === 0 ? (
+          <p className="py-8 text-center type-body text-on-surface-variant">Belum ada template tersedia.</p>
+        ) : (
+          <ul className="divide-y divide-outline-variant/25">
+            {templateList.map(tpl => (
+              <li key={tpl.id}>
+                <button
+                  onClick={() => handleLoadTemplate(tpl.id)}
+                  disabled={templateSaving}
+                  className="group flex w-full items-center gap-3 py-3 text-left disabled:opacity-50"
+                >
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate type-heading text-on-surface group-hover:text-primary">{tpl.name}</span>
+                    {tpl.description && <span className="block truncate type-meta text-on-surface-variant">{tpl.description}</span>}
+                  </span>
+                  <span className="shrink-0 rounded-full px-2.5 py-0.5 type-meta font-bold text-primary ring-1 ring-inset ring-primary/25">{tpl.items_count} soal</span>
+                  <span className="material-symbols-outlined text-outline group-hover:text-primary">chevron_right</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Sheet>
 
       <style jsx>{`
         .qb-label {
           display: block;
-          font-size: 9px;
-          font-weight: 800;
+          font-size: var(--fs-overline);
+          font-weight: 700;
           text-transform: uppercase;
           letter-spacing: 0.08em;
           color: var(--color-on-surface-variant);
@@ -1104,9 +1013,10 @@ export default function QuestionBuilder({ resourceId, resourceType = 'campaign',
           background: var(--color-surface-container-lowest);
           border: 1px solid color-mix(in srgb, var(--color-outline-variant) 40%, transparent);
           color: var(--color-on-surface);
-          font-size: 12px;
-          border-radius: 10px;
-          padding: 8px 12px;
+          font-size: var(--fs-body);
+          border-radius: 12px;
+          padding: 10px 12px;
+          min-height: 44px;
           transition: all 0.2s;
           font-weight: 500;
         }
@@ -1117,7 +1027,6 @@ export default function QuestionBuilder({ resourceId, resourceType = 'campaign',
         }
         .qb-input::placeholder {
           color: var(--color-outline);
-          font-size: 11px;
         }
       `}</style>
     </div>

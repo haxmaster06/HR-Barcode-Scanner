@@ -1,6 +1,9 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
+import Sheet from '@/components/ui/Sheet';
+import Button from '@/components/ui/Button';
+import Select from '@/components/ui/Select';
 import DateSelect from '@/components/dashboard/DateSelect';
 import TimeSelect from '@/components/dashboard/TimeSelect';
 import {
@@ -78,11 +81,6 @@ export default function ApplicantMessageModal({
     setOverride(null);
   };
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
 
   const pickedDate = useMemo(() => parseDateInput(dateInput), [dateInput]);
 
@@ -146,45 +144,39 @@ export default function ApplicantMessageModal({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-sm p-0 sm:p-4"
-      onClick={onClose}
-    >
-      <div
-        className="w-full sm:max-w-5xl max-h-[92dvh] overflow-y-auto custom-scrollbar bg-surface-container-lowest rounded-t-3xl sm:rounded-2xl border border-outline-variant/20 shadow-2xl animate-scale-up"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Header */}
-        <div className="sticky top-0 z-10 flex items-start justify-between gap-3 px-5 py-4 bg-surface-container-lowest border-b border-outline-variant/20">
-          <div className="min-w-0">
-            <h2 className="text-base font-headline font-bold text-on-surface">
-              Kirim pesan &middot; {STATUS_LABELS[status]}
-            </h2>
-            <p className="text-[11px] text-on-surface-variant mt-0.5 truncate">
-              {applicant.name} &middot; {applicant.position_target || applicant.campaign?.title || 'Posisi tidak tercatat'}
-            </p>
-          </div>
-          <button
-            onClick={onClose}
-            className="w-11 h-11 sm:w-9 sm:h-9 shrink-0 rounded-xl bg-surface-container-low border border-outline-variant/25 flex items-center justify-center text-on-surface-variant hover:text-on-surface transition-colors"
-            aria-label="Tutup"
+    <Sheet
+      open
+      onClose={onClose}
+      size="xl"
+      title={`Kirim pesan · ${STATUS_LABELS[status]}`}
+      description={`${applicant.name} · ${applicant.position_target || applicant.campaign?.title || 'Posisi tidak tercatat'}`}
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose} disabled={submitting} className="flex-1 md:flex-none">Batal</Button>
+          <Button
+            icon={applicant.phone ? 'send' : 'check'}
+            loading={submitting}
+            disabled={needsDate}
+            onClick={handleSubmit}
+            className="flex-[2] md:ml-auto md:flex-none"
           >
-            <span className="material-symbols-outlined text-[18px]">close</span>
-          </button>
-        </div>
-
-        <div className="p-5 space-y-4">
+            {applicant.phone ? 'Ubah status & buka WhatsApp' : 'Ubah status'}
+          </Button>
+        </>
+      }
+    >
+        <div className="space-y-4">
           {status === 'rejected' && (
             <div className="flex items-start gap-2.5 p-3 rounded-xl bg-error/5 border border-error/20">
               <span className="material-symbols-outlined text-[18px] text-error mt-px">warning</span>
-              <p className="text-[11px] text-on-surface leading-relaxed">
+              <p className="type-meta text-on-surface">
                 Dokumen KTP <strong>{applicant.name}</strong> akan dihapus permanen dari sistem setelah status diubah ke Ditolak.
               </p>
             </div>
           )}
 
           {!template ? (
-            <p className="text-xs text-on-surface-variant px-4 py-5 rounded-xl border border-dashed border-outline-variant/40">
+            <p className="type-meta text-on-surface-variant px-4 py-5 rounded-xl border border-dashed border-outline-variant/40">
               Belum ada template pesan untuk status {STATUS_LABELS[status]}. Buat dulu di menu Template Pesan.
             </p>
           ) : (
@@ -193,22 +185,16 @@ export default function ApplicantMessageModal({
               <div className="space-y-3">
                 {available.length > 1 && (
                   <div>
-                    <label className="field-label" htmlFor="amm-tpl">Template</label>
-                    <select
-                      value={templateId ?? ''}
-                      id="amm-tpl"
-                      onChange={(e) => {
-                        const next = available.find((t) => t.id === Number(e.target.value));
+                    <span className="field-label">Template</span>
+                    <Select
+                      ariaLabel="Template"
+                      value={String(templateId ?? '')}
+                      onChange={(v) => {
+                        const next = available.find((t) => t.id === Number(v));
                         if (next) applyTemplate(next);
                       }}
-                      className="input-modern"
-                    >
-                      {available.map((t) => (
-                        <option key={t.id} value={t.id}>
-                          {t.name}{t.is_default ? ' (utama)' : ''}
-                        </option>
-                      ))}
-                    </select>
+                      options={available.map((t) => ({ value: String(t.id), label: `${t.name}${t.is_default ? ' (utama)' : ''}` }))}
+                    />
                   </div>
                 )}
 
@@ -222,7 +208,7 @@ export default function ApplicantMessageModal({
                         onChange={(v) => { setDateInput(v); setOverride(null); }}
                       />
                       {pickedDate && (
-                        <p className="text-[11px] mt-1.5 px-0.5 font-semibold text-primary">
+                        <p className="type-meta mt-1.5 px-0.5 font-semibold text-primary">
                           {formatHari(pickedDate)}, {formatTanggal(pickedDate)}
                         </p>
                       )}
@@ -240,17 +226,17 @@ export default function ApplicantMessageModal({
                 )}
 
                 {needsDate && (
-                  <div className="flex items-start gap-2.5 p-3 rounded-xl bg-amber-50 border border-amber-200">
-                    <span className="material-symbols-outlined text-[18px] text-amber-600 mt-px">event</span>
-                    <p className="text-[11px] text-on-surface leading-relaxed">
+                  <div className="flex items-start gap-2.5 p-3 rounded-xl bg-amber-50 border border-amber-300/70">
+                    <span className="material-symbols-outlined text-[18px] text-amber-800 mt-px">event</span>
+                    <p className="type-meta text-on-surface">
                       Pilih tanggal interview dulu sebelum mengirim.
                     </p>
                   </div>
                 )}
 
                 {customVars.length > 0 && (
-                  <div className="space-y-2.5 p-3 rounded-xl bg-surface-container-low border border-outline-variant/25">
-                    <p className="text-[10px] font-bold text-outline-variant uppercase tracking-widest">
+                  <div className="space-y-2.5 p-3 rounded-xl border border-outline-variant/50">
+                    <p className="type-overline text-on-surface-variant">
                       Isian template
                     </p>
                     {customVars.map((key) => (
@@ -275,16 +261,16 @@ export default function ApplicantMessageModal({
                 {!applicant.phone && (
                   <div className="flex items-start gap-2.5 p-3 rounded-xl bg-error/5 border border-error/20">
                     <span className="material-symbols-outlined text-[18px] text-error mt-px">phone_disabled</span>
-                    <p className="text-[11px] text-on-surface leading-relaxed">
+                    <p className="type-meta text-on-surface">
                       Pelamar ini tidak punya nomor telepon. Status tetap bisa diubah, tapi pesan tidak bisa dikirim.
                     </p>
                   </div>
                 )}
 
                 {unfilled.length > 0 && (
-                  <div className="flex items-start gap-2.5 p-3 rounded-xl bg-amber-50 border border-amber-200">
-                    <span className="material-symbols-outlined text-[18px] text-amber-600 mt-px">error</span>
-                    <p className="text-[11px] text-on-surface leading-relaxed">
+                  <div className="flex items-start gap-2.5 p-3 rounded-xl bg-amber-50 border border-amber-300/70">
+                    <span className="material-symbols-outlined text-[18px] text-amber-800 mt-px">error</span>
+                    <p className="type-meta text-on-surface">
                       Masih ada isian kosong: {unfilled.map((v) => `{${v}}`).join(', ')}. Pesan akan terkirim apa adanya.
                     </p>
                   </div>
@@ -294,13 +280,13 @@ export default function ApplicantMessageModal({
               {/* Pratinjau, bisa diedit langsung */}
               <div className="space-y-2">
                 <div className="flex items-center justify-between px-0.5">
-                  <p className="text-[10px] font-bold text-outline-variant uppercase tracking-widest">
+                  <p className="type-overline text-on-surface-variant">
                     Pesan yang dikirim
                   </p>
                   {override !== null && (
                     <button
                       onClick={() => setOverride(null)}
-                      className="text-[10px] font-bold text-primary hover:underline"
+                      className="type-meta font-bold text-primary underline-offset-2 hover:underline"
                     >
                       Pulihkan dari template
                     </button>
@@ -321,10 +307,10 @@ export default function ApplicantMessageModal({
                   onChange={(e) => setOverride(e.target.value)}
                   rows={12}
                   spellCheck={false}
-                  className="input-modern font-mono text-[11px] leading-relaxed"
+                  className="input-modern font-mono leading-relaxed"
                   aria-label="Sunting pesan sebelum dikirim"
                 />
-                <p className="text-[10px] text-on-surface-variant px-0.5">
+                <p className="type-meta text-on-surface-variant px-0.5">
                   Perubahan di sini hanya berlaku untuk pengiriman ini, template tersimpan tidak ikut berubah.
                 </p>
               </div>
@@ -332,38 +318,12 @@ export default function ApplicantMessageModal({
           )}
 
           {error && (
-            <div className="px-4 py-2.5 rounded-xl bg-error/10 text-error border border-error/20 text-[11px] font-bold flex items-center gap-2">
+            <div className="px-4 py-2.5 rounded-xl bg-error/10 text-error border border-error/20 type-meta font-bold flex items-center gap-2">
               <span className="material-symbols-outlined text-[16px]">error</span>
               {error}
             </div>
           )}
         </div>
-
-        {/* Aksi */}
-        <div className="sticky bottom-0 flex items-center justify-end gap-2 px-5 py-4 bg-surface-container-lowest border-t border-outline-variant/20">
-          <button
-            onClick={onClose}
-            disabled={submitting}
-            className="min-h-11 px-4 py-2.5 rounded-xl text-xs font-bold text-on-surface-variant bg-surface-container-low border border-outline-variant/30 hover:bg-surface-container-high transition-colors disabled:opacity-50"
-          >
-            Batal
-          </button>
-          <button
-            onClick={handleSubmit}
-            disabled={submitting || needsDate}
-            className="signature-texture-cta flex items-center justify-center gap-2 min-h-11 px-4 py-2.5 rounded-xl text-xs font-bold text-on-primary disabled:opacity-40 disabled:saturate-50 disabled:cursor-not-allowed"
-          >
-            <span className="material-symbols-outlined text-[18px]">
-              {submitting ? 'progress_activity' : applicant.phone ? 'send' : 'check'}
-            </span>
-            {submitting
-              ? 'Memproses…'
-              : applicant.phone
-                ? 'Ubah Status & Buka WhatsApp'
-                : 'Ubah Status'}
-          </button>
-        </div>
-      </div>
-    </div>
+    </Sheet>
   );
 }

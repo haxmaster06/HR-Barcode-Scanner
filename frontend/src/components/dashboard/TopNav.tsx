@@ -1,10 +1,14 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import echo, { getApplicantsChannel } from '@/lib/echo';
+import { Popover, PopoverButton, PopoverPanel } from '@headlessui/react';
+import { formatDistanceToNow } from 'date-fns';
+import { id as localeId } from 'date-fns/locale';
+import { getApplicantsChannel } from '@/lib/echo';
+import { useConfirm } from '@/components/ui/ConfirmProvider';
 
 interface Notification {
   id: string;
@@ -16,27 +20,21 @@ interface Notification {
   created_at: string;
 }
 
-interface TopNavProps {
-  onMenuClick?: () => void;
+interface ApiNotification {
+  id: number | string;
+  title: string;
+  message: string;
+  read_at: string | null;
+  data?: { applicant_id?: string | number };
+  created_at: string;
 }
 
-export default function TopNav({ onMenuClick }: TopNavProps) {
-  const [isNotifOpen, setIsNotifOpen] = useState(false);
+/** Bilah atas: logo + notifikasi. Menu, pengaturan & keluar ada di Sidebar (desktop) / "Lainnya" (HP). */
+export default function TopNav() {
+  const confirm = useConfirm();
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [isDeleting, setIsDeleting] = useState<string | null>(null);
-  const dropdownRef = useRef<HTMLDivElement>(null);
-
-  // Close dropdown when clicking outside
-  useEffect(() => {
-    function handleClickOutside(event: MouseEvent) {
-      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
-        setIsNotifOpen(false);
-      }
-    }
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
 
   // Fetch initial data & setup Echo
   useEffect(() => {
@@ -54,7 +52,7 @@ export default function TopNav({ onMenuClick }: TopNavProps) {
         const result = await response.json();
         
         if (result?.data) {
-          const mapped = result.data.map((notif: any) => ({
+          const mapped = result.data.map((notif: ApiNotification) => ({
             id: notif.id.toString(),
             title: notif.title,
             message: notif.message,
@@ -76,7 +74,7 @@ export default function TopNav({ onMenuClick }: TopNavProps) {
     const channel = getApplicantsChannel();
     if (!channel) return;
 
-    const handleApplicantApplied = (data: any) => {
+    const handleApplicantApplied = () => {
         fetchInitialNotifications();
     };
 
@@ -86,10 +84,6 @@ export default function TopNav({ onMenuClick }: TopNavProps) {
       channel.stopListening('.applicant.applied', handleApplicantApplied);
     };
   }, []);
-
-  const handleOpenNotifications = () => {
-    setIsNotifOpen(!isNotifOpen);
-  };
 
   const handleMarkAllAsRead = async (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -113,7 +107,7 @@ export default function TopNav({ onMenuClick }: TopNavProps) {
     e.stopPropagation();
     try {
       const token = localStorage.getItem('admin_token');
-      if (!window.confirm('Hapus semua notifikasi?')) return;
+      if (!(await confirm({ title: 'Hapus semua notifikasi?', message: 'Notifikasi yang dihapus tidak bisa dikembalikan.', confirmLabel: 'Hapus semua', tone: 'danger' }))) return;
       
       await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:7100'}/api/notifications/clear-all/all`, {
         method: 'DELETE',
@@ -158,13 +152,13 @@ export default function TopNav({ onMenuClick }: TopNavProps) {
 
   const router = useRouter();
 
-  const handleNotifClick = async (notif: Notification) => {
+  const handleNotifClick = async (notif: Notification, close: () => void) => {
     if (notif.applicant_id) {
       router.push(`/dashboard/applicants?id=${notif.applicant_id}`);
     } else {
       router.push('/dashboard/applicants');
     }
-    setIsNotifOpen(false);
+    close();
 
     if (notif.read) return;
 
@@ -190,121 +184,113 @@ export default function TopNav({ onMenuClick }: TopNavProps) {
     }
   };
 
+  const relativeTime = (iso: string) => {
+    const d = new Date(iso);
+    return isNaN(d.getTime()) ? '' : formatDistanceToNow(d, { addSuffix: true, locale: localeId });
+  };
+
   return (
-    <nav className="fixed top-0 w-full z-50 flex justify-between items-center px-6 h-16 glass-card border-b border-outline-variant/30 shadow-sm print:hidden">
-      <div className="flex items-center gap-4">
-        <button 
-          onClick={onMenuClick}
-          className="md:hidden p-2 text-on-surface-variant hover:bg-surface-container rounded-lg"
+    <nav className="fixed top-0 w-full z-50 flex justify-between items-center px-4 md:px-6 h-16 glass-card border-b border-outline-variant/25 print:hidden">
+      <Link href="/dashboard" className="flex items-center gap-3 group">
+        <Image
+          src="/logo-hbm-corp.png"
+          alt="HBM Corp Logo"
+          width={75}
+          height={30}
+          className="h-5 w-auto object-contain group-hover:scale-[1.02] transition-transform"
+          priority
+        />
+      </Link>
+
+      <Popover className="relative">
+        <PopoverButton
+          aria-label={`Notifikasi${unreadCount ? `, ${unreadCount} belum dibaca` : ''}`}
+          className="relative flex h-11 w-11 items-center justify-center rounded-xl text-on-surface-variant transition-colors hover:bg-primary/5 hover:text-primary focus:outline-none data-[open]:bg-primary/10 data-[open]:text-primary"
         >
-          <span className="material-symbols-outlined">menu</span>
-        </button>
-        <Link href="/dashboard" className="flex items-center gap-3 group">
-          <Image 
-            src="/logo-hbm-corp.png" 
-            alt="HBM Corp Logo" 
-            width={75} 
-            height={30} 
-            className="h-5 w-auto object-contain group-hover:scale-[1.02] transition-transform"
-            priority
-          />
-        </Link>
-      </div>
+          <span className="material-symbols-outlined">notifications</span>
+          {unreadCount > 0 && (
+            <span className="absolute top-1.5 right-1.5 flex items-center justify-center min-w-[18px] h-[18px] px-1 bg-error text-white text-[10px] font-black rounded-full ring-2 ring-white animate-in zoom-in">
+              {unreadCount > 99 ? '99+' : unreadCount}
+            </span>
+          )}
+        </PopoverButton>
 
-      <div className="flex items-center gap-4">
-        <div className="relative" ref={dropdownRef}>
-          <button 
-            onClick={handleOpenNotifications}
-            className={`p-2 transition-colors relative rounded-lg ${isNotifOpen ? 'bg-primary/5 text-primary' : 'text-outline hover:text-primary hover:bg-surface-container-high'}`}
-          >
-            <span className="material-symbols-outlined">notifications</span>
-            {unreadCount > 0 && (
-              <span className="absolute top-1 right-1 flex items-center justify-center min-w-[18px] h-[18px] px-1 bg-error text-white text-[9px] font-black rounded-full outline outline-2 outline-surface-container-lowest animate-in zoom-in">
-                {unreadCount > 99 ? '99+' : unreadCount}
-              </span>
-            )}
-          </button>
-
-          {isNotifOpen && (
-            <div className="absolute right-0 mt-2 w-[calc(100vw-2rem)] sm:w-96 bg-surface-container-lowest rounded-2xl shadow-xl border border-outline-variant/20 overflow-hidden transform origin-top-right transition-all animate-in fade-in zoom-in-95 duration-200">
-              <div className="p-4 border-b border-outline-variant/20 flex flex-col gap-3 bg-surface-container-low/50">
-                <div className="flex justify-between items-center">
-                  <h3 className="font-bold text-on-surface font-headline text-sm">Notifikasi</h3>
-                  <span className="text-[10px] uppercase font-bold tracking-wider text-primary bg-primary-container/30 px-2.5 py-1 rounded-full">{unreadCount} Belum Dibaca</span>
+        <PopoverPanel
+          anchor={{ to: 'bottom end', gap: 8, padding: 12 }}
+          transition
+          className="z-[55] w-[calc(100vw-1.5rem)] sm:w-96 rounded-2xl bg-white shadow-float-hover ring-1 ring-outline-variant/25 origin-top-right transition duration-200 ease-out data-[closed]:scale-95 data-[closed]:opacity-0 focus:outline-none"
+        >
+          {({ close }) => (
+            <>
+              <div className="flex items-center justify-between gap-3 border-b border-outline-variant/25 px-4 py-3">
+                <div>
+                  <h3 className="font-headline text-base font-extrabold text-on-surface">Notifikasi</h3>
+                  <p className="text-xs text-on-surface-variant">{unreadCount > 0 ? `${unreadCount} belum dibaca` : 'Semua sudah dibaca'}</p>
                 </div>
                 {notifications.length > 0 && (
-                  <div className="flex justify-between items-center bg-surface-container-lowest p-1 rounded-lg border border-outline-variant/10">
-                    <button onClick={handleMarkAllAsRead} className="px-3 py-1.5 text-[10px] uppercase font-bold text-on-surface-variant hover:text-primary hover:bg-primary/5 rounded-md transition-colors flex-1">
-                      Tandai Dibaca
-                    </button>
-                    <div className="w-[1px] h-3 bg-surface-container-high"></div>
-                    <button onClick={handleClearAll} className="px-3 py-1.5 text-[10px] uppercase font-bold text-error/70 hover:text-error hover:bg-error/5 rounded-md transition-colors flex-1">
-                      Hapus Semua
+                  <div className="flex items-center gap-1">
+                    {unreadCount > 0 && (
+                      <button onClick={handleMarkAllAsRead} className="min-h-9 rounded-lg px-2.5 text-xs font-bold text-primary hover:bg-primary/5 transition-colors">
+                        Tandai dibaca
+                      </button>
+                    )}
+                    <button onClick={handleClearAll} aria-label="Hapus semua notifikasi" className="flex h-9 w-9 items-center justify-center rounded-lg text-on-surface-variant hover:bg-error/8 hover:text-error transition-colors">
+                      <span className="material-symbols-outlined text-[20px]">delete_sweep</span>
                     </button>
                   </div>
                 )}
               </div>
-              <div className="max-h-[350px] overflow-y-auto">
+
+              <div className="max-h-[60dvh] sm:max-h-[360px] overflow-y-auto overscroll-contain">
                 {notifications.length === 0 ? (
-                  <div className="p-8 text-center flex flex-col items-center gap-2">
-                    <span className="material-symbols-outlined text-4xl text-outline-variant/50">notifications_off</span>
-                    <p className="text-on-surface-variant text-sm font-medium text-outline-variant">Belum ada notifikasi baru.</p>
+                  <div className="flex flex-col items-center gap-2 px-6 py-10 text-center">
+                    <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/8 text-primary">
+                      <span className="material-symbols-outlined">notifications_off</span>
+                    </span>
+                    <p className="text-sm font-semibold text-on-surface">Belum ada notifikasi</p>
+                    <p className="text-xs text-on-surface-variant">Lamaran baru akan muncul di sini secara realtime.</p>
                   </div>
                 ) : (
-                  <div className="flex flex-col">
+                  <ul className="divide-y divide-outline-variant/20">
                     {notifications.map((notif) => (
-                      <div 
-                        role="button" 
-                        tabIndex={0} 
-                        onClick={() => handleNotifClick(notif)} 
-                        key={notif.id} 
-                        className={`p-4 border-b border-outline-variant/10 hover:bg-surface-container-low transition-colors flex gap-3 group relative cursor-pointer ${!notif.read ? 'bg-primary/5' : ''}`}
-                      >
-                        <div className={`mt-1.5 w-2 h-2 rounded-full flex-shrink-0 transition-colors ${!notif.read ? 'bg-primary' : 'bg-transparent'}`}></div>
-                        <div className="flex-1 min-w-0 pr-8">
-                          <p className={`text-sm font-bold truncate ${!notif.read ? 'text-on-surface' : 'text-on-surface-variant'}`}>{notif.title}</p>
-                          <p className="text-xs text-on-surface-variant mt-1 leading-relaxed line-clamp-2">{notif.message}</p>
-                          <p className="text-[10px] text-outline-variant font-medium mt-2">{new Date(notif.created_at).toLocaleTimeString('id-id', { hour: '2-digit', minute: '2-digit' })}</p>
-                        </div>
-                        <button 
+                      <li key={notif.id} className="group relative">
+                        <button
+                          type="button"
+                          onClick={() => handleNotifClick(notif, close)}
+                          className={`flex w-full gap-3 px-4 py-3.5 pr-14 text-left transition-colors hover:bg-primary/[0.03] ${!notif.read ? 'bg-primary/[0.04]' : ''}`}
+                        >
+                          <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${!notif.read ? 'bg-primary' : 'bg-transparent'}`} />
+                          <span className="min-w-0 flex-1">
+                            <span className={`block truncate text-sm ${!notif.read ? 'font-bold text-on-surface' : 'font-semibold text-on-surface-variant'}`}>{notif.title}</span>
+                            <span className="mt-0.5 block text-xs leading-relaxed text-on-surface-variant line-clamp-2">{notif.message}</span>
+                            <span className="mt-1.5 block text-[11px] font-medium text-outline">{relativeTime(notif.created_at)}</span>
+                          </span>
+                        </button>
+                        <button
                           onClick={(e) => handleDeleteNotif(e, notif.id)}
                           disabled={isDeleting === notif.id}
-                          className="absolute right-4 top-1/2 -translate-y-1/2 p-2 bg-surface-container-lowest text-outline-variant hover:text-error hover:bg-error/10 rounded-full opacity-0 group-hover:opacity-100 transition-all shadow-sm border border-outline-variant/15"
-                          title="Hapus"
+                          className="absolute right-3 top-1/2 -translate-y-1/2 flex h-9 w-9 items-center justify-center rounded-full text-outline hover:text-error hover:bg-error/10 transition-all md:opacity-0 md:group-hover:opacity-100 focus:opacity-100"
+                          aria-label="Hapus notifikasi"
                         >
-                          <span className="material-symbols-outlined text-[16px]">delete</span>
+                          <span className="material-symbols-outlined text-[18px]">close</span>
                         </button>
-                      </div>
+                      </li>
                     ))}
-                  </div>
+                  </ul>
                 )}
               </div>
-              <div className="p-3 border-t border-outline-variant/20 text-center bg-surface-container-low">
-                <Link href="/dashboard/applicants" className="text-[11px] font-bold text-primary hover:text-primary/80 transition-colors uppercase tracking-widest flex items-center justify-center gap-1">
-                  Lihat Semua Pelamar <span className="material-symbols-outlined text-[14px]">arrow_forward</span>
-                </Link>
-              </div>
-            </div>
-          )}
-        </div>
 
-        <Link href="/dashboard/settings" className="p-2 text-outline hover:text-primary hover:bg-surface-container-high rounded-lg transition-colors">
-          <span className="material-symbols-outlined">settings</span>
-        </Link>
-        <button 
-          onClick={() => {
-            if (window.confirm('Yakin ingin keluar?')) {
-              localStorage.removeItem('admin_token');
-              localStorage.removeItem('admin_user');
-              window.location.href = '/login';
-            }
-          }}
-          className="p-2 text-error/70 hover:text-error hover:bg-error/10 rounded-lg transition-colors"
-          title="Keluar / Logout"
-        >
-          <span className="material-symbols-outlined">logout</span>
-        </button>
-      </div>
+              <Link
+                href="/dashboard/applicants"
+                onClick={() => close()}
+                className="flex min-h-12 items-center justify-center gap-1 border-t border-outline-variant/25 text-sm font-bold text-primary hover:bg-primary/[0.03] transition-colors rounded-b-2xl"
+              >
+                Lihat semua pelamar <span className="material-symbols-outlined text-[18px]">arrow_forward</span>
+              </Link>
+            </>
+          )}
+        </PopoverPanel>
+      </Popover>
     </nav>
   );
 }

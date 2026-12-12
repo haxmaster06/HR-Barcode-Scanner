@@ -2,193 +2,114 @@
 
 import { usePathname } from 'next/navigation';
 import Link from 'next/link';
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
+import { motion } from 'framer-motion';
+import clsx from 'clsx';
+import Sheet from '@/components/ui/Sheet';
+import { useConfirm } from '@/components/ui/ConfirmProvider';
+import { springSnappy } from '@/lib/motion';
+import { NAV_ITEMS, SETTINGS_ITEM, isNavActive, logout } from './nav';
 
-interface NavItem {
-  label: string;
-  href: string;
-  icon: string;
-}
+/** 4 menu tersering di bilah bawah; sisanya di sheet "Lainnya" (tetap di zona jempol). */
+const PRIMARY = NAV_ITEMS.slice(0, 4);
+const MORE = [...NAV_ITEMS.slice(4), SETTINGS_ITEM];
 
-interface MobileNavProps {
-  isDrawerOpen: boolean;
-  setIsDrawerOpen: (open: boolean) => void;
-}
-
-const navItems: NavItem[] = [
-  { label: 'Beranda', href: '/dashboard', icon: 'dashboard' },
-  { label: 'Kampanye', href: '/dashboard/campaigns', icon: 'campaign' },
-  { label: 'Pelamar', href: '/dashboard/applicants', icon: 'person_search' },
-  { label: 'Template', href: '/dashboard/templates', icon: 'description' },
-  { label: 'Master', href: '/dashboard/master-data', icon: 'database' },
-];
-
-export default function MobileNav({ isDrawerOpen, setIsDrawerOpen }: MobileNavProps) {
+export default function MobileNav() {
   const pathname = usePathname();
-  const [mounted, setMounted] = useState(false);
+  const confirm = useConfirm();
+  const [moreOpen, setMoreOpen] = useState(false);
+  const moreActive = MORE.some((i) => isNavActive(pathname, i.href));
+  const close = () => setMoreOpen(false);
 
-  useEffect(() => {
-    setMounted(true);
-  }, []);
+  const handleLogout = async () => {
+    if (await confirm({ title: 'Keluar dari dashboard?', message: 'Sesi admin di perangkat ini akan diakhiri.', confirmLabel: 'Keluar', tone: 'danger' })) logout();
+  };
 
-  if (!mounted) return null;
+  const tab = (active: boolean, icon: string, label: string) => (
+    <>
+      {active && (
+        <motion.span layoutId="mobile-nav-active" transition={springSnappy} className="absolute inset-x-1 inset-y-1 rounded-2xl bg-primary/10" />
+      )}
+      <motion.span
+        animate={{ y: active ? -1 : 0, scale: active ? 1.08 : 1 }}
+        transition={springSnappy}
+        className="material-symbols-outlined relative text-[24px]"
+        style={{ fontVariationSettings: active ? "'FILL' 1" : "'FILL' 0" }}
+      >
+        {icon}
+      </motion.span>
+      <span className="relative text-[11px] font-bold leading-none">{label}</span>
+    </>
+  );
 
   return (
     <>
-      {/* Bottom Navigation Bar (Mobile Only) */}
-      {/* z-30: harus di atas konten halaman, tapi DI BAWAH modal/bottom-sheet/bar
-          aksi (z-40..z-50) — kalau lebih tinggi, tombol-tombolnya tertimbun navbar. */}
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-surface-container-lowest border-t border-outline-variant/25 px-2 py-1.5 flex items-center justify-around shadow-[0_-4px_20px_-5px_rgba(0,0,0,0.05)]">
-        {navItems.map((item) => {
-          const isActive = pathname === item.href || (item.href !== '/dashboard' && pathname.startsWith(item.href));
+      {/* Bilah bawah melayang. z-30: di atas konten, di bawah modal/sheet (z-50+). */}
+      <nav
+        className="md:hidden fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-30 flex items-stretch rounded-3xl bg-white/95 backdrop-blur-md p-1.5 shadow-float-hover ring-1 ring-outline-variant/25"
+        aria-label="Navigasi utama"
+      >
+        {PRIMARY.map((item) => {
+          const active = isNavActive(pathname, item.href);
           return (
             <Link
               key={item.href}
               href={item.href}
-              className={`flex flex-col items-center gap-0.5 min-w-[64px] py-1 transition-all ${
-                isActive ? 'text-primary' : 'text-outline-variant'
-              }`}
+              aria-current={active ? 'page' : undefined}
+              className={clsx('relative flex min-h-14 flex-1 flex-col items-center justify-center gap-1 transition-colors', active ? 'text-primary' : 'text-on-surface-variant')}
             >
-              <div className={`relative px-4 py-1 rounded-full transition-all ${
-                isActive ? 'bg-primary/10' : ''
-              }`}>
-                <span className="material-symbols-outlined text-[22px]">
-                  {item.icon}
-                </span>
-                {isActive && (
-                  <span className="absolute -top-1 -right-1 w-1.5 h-1.5 bg-primary rounded-full animate-pulse" />
-                )}
-              </div>
-              <span className={`text-[10px] font-bold tracking-tight ${
-                isActive ? 'text-primary' : 'text-on-surface-variant'
-              }`}>
-                {item.label}
-              </span>
+              {tab(active, item.icon, item.label)}
             </Link>
           );
         })}
+        <button
+          type="button"
+          onClick={() => setMoreOpen(true)}
+          className={clsx('relative flex min-h-14 flex-1 flex-col items-center justify-center gap-1 transition-colors', moreActive ? 'text-primary' : 'text-on-surface-variant')}
+        >
+          {tab(moreActive, 'menu', 'Lainnya')}
+        </button>
       </nav>
 
-      {/* Drawer Overlay (Mobile Only) */}
-      <div 
-        className={`md:hidden fixed inset-0 z-[100] transition-all duration-300 ${
-          isDrawerOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
-        }`}
-      >
-        {/* Backdrop */}
-        <div 
-          className="absolute inset-0 bg-slate-900/60 backdrop-blur-sm"
-          onClick={() => setIsDrawerOpen(false)}
-        />
-        
-        {/* Drawer Content */}
-        <aside 
-          className={`absolute top-0 left-0 bottom-0 w-[280px] bg-surface-container-lowest shadow-2xl transition-transform duration-300 ease-out flex flex-col ${
-            isDrawerOpen ? 'translate-x-0' : '-translate-x-full'
-          }`}
+      <Sheet open={moreOpen} onClose={() => setMoreOpen(false)} title="Menu lainnya" size="sm">
+        <Link
+          href="/dashboard/campaigns?create=true"
+          onClick={close}
+          className="mb-4 flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-primary font-bold text-on-primary shadow-md shadow-primary/25 active:scale-[0.98] transition-transform"
         >
-          {/* Header */}
-          <div className="p-6 border-b border-outline-variant/15 flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <img src="/logo-hbm-bulat.png" alt="Logo" className="w-8 h-8" />
-              <div>
-                <h2 className="text-sm font-black text-on-surface tracking-tight">HBM RECRUIT</h2>
-                <p className="text-[10px] font-bold text-outline-variant uppercase tracking-widest">Admin Panel</p>
-              </div>
-            </div>
-            <button 
-              onClick={() => setIsDrawerOpen(false)}
-              className="w-8 h-8 rounded-full bg-surface-container-low flex items-center justify-center text-outline-variant hover:text-on-surface-variant active:scale-95 transition-all"
-            >
-              <span className="material-symbols-outlined text-lg">close</span>
-            </button>
-          </div>
+          <span className="material-symbols-outlined text-[20px]">add</span>
+          Buat Kampanye
+        </Link>
 
-          {/* Menu Items */}
-          <div className="flex-1 overflow-y-auto py-4 px-3 space-y-1">
-            {navItems.map((item) => {
-              const isActive = pathname === item.href || (item.href !== '/dashboard' && pathname.startsWith(item.href));
-              return (
+        <ul className="divide-y divide-outline-variant/25">
+          {MORE.map((item, i) => {
+            const active = isNavActive(pathname, item.href);
+            return (
+              <li key={item.href} className="hbm-reveal" style={{ animationDelay: `${i * 40}ms` }}>
                 <Link
-                  key={item.href}
                   href={item.href}
-                  onClick={() => setIsDrawerOpen(false)}
-                  className={`flex items-center gap-3 px-4 py-3 rounded-xl transition-all ${
-                    isActive 
-                      ? 'bg-primary/10 text-primary font-bold' 
-                      : 'text-on-surface-variant hover:bg-surface-container-low'
-                  }`}
+                  onClick={close}
+                  className={clsx('flex min-h-14 items-center gap-3 px-1', active ? 'text-primary font-bold' : 'text-on-surface')}
                 >
-                  <span className={`material-symbols-outlined text-[20px] ${isActive ? 'text-primary' : 'text-outline-variant'}`}>
-                    {item.icon}
+                  <span className={clsx('flex h-10 w-10 items-center justify-center rounded-xl', active ? 'bg-primary/10' : 'text-on-surface-variant')}>
+                    <span className="material-symbols-outlined text-[22px]">{item.icon}</span>
                   </span>
-                  <span className="text-sm">{item.label}</span>
-                  {isActive && <div className="ml-auto w-1.5 h-1.5 bg-primary rounded-full" />}
+                  <span className="flex-1 text-[15px]">{item.label}</span>
+                  <span className="material-symbols-outlined text-[20px] text-outline">chevron_right</span>
                 </Link>
-              );
-            })}
-            
-            <div className="pt-4 mt-4 border-t border-outline-variant/15">
-              <Link
-                href="/dashboard/message-templates"
-                onClick={() => setIsDrawerOpen(false)}
-                className={`flex items-center gap-3 px-4 py-3 rounded-xl mb-2 transition-all ${
-                  pathname.startsWith('/dashboard/message-templates')
-                    ? 'bg-primary/10 text-primary font-bold'
-                    : 'text-on-surface-variant hover:bg-surface-container-low'
-                }`}
-              >
-                <span className={`material-symbols-outlined text-[20px] ${pathname.startsWith('/dashboard/message-templates') ? 'text-primary' : 'text-outline-variant'}`}>forum</span>
-                <span className="text-sm">Template Pesan</span>
-                {pathname.startsWith('/dashboard/message-templates') && <div className="ml-auto w-1.5 h-1.5 bg-primary rounded-full" />}
-              </Link>
-              <Link
-                href="/dashboard/audit-logs"
-                onClick={() => setIsDrawerOpen(false)}
-                className={`flex items-center gap-3 px-4 py-3 rounded-xl mb-2 transition-all ${
-                  pathname.startsWith('/dashboard/audit-logs') 
-                    ? 'bg-primary/10 text-primary font-bold' 
-                    : 'text-on-surface-variant hover:bg-surface-container-low'
-                }`}
-              >
-                <span className={`material-symbols-outlined text-[20px] ${pathname.startsWith('/dashboard/audit-logs') ? 'text-primary' : 'text-outline-variant'}`}>monitor_heart</span>
-                <span className="text-sm">Audit Log</span>
-                {pathname.startsWith('/dashboard/audit-logs') && <div className="ml-auto w-1.5 h-1.5 bg-primary rounded-full" />}
-              </Link>
-              <Link
-                href="/dashboard/campaigns/?create=true"
-                onClick={() => setIsDrawerOpen(false)}
-                className="flex items-center gap-3 px-4 py-3 rounded-xl bg-gradient-to-r from-primary to-primary-dim text-white font-bold shadow-lg shadow-primary/10 mb-2"
-              >
-                <span className="material-symbols-outlined text-[20px]">add_circle</span>
-                <span className="text-sm">Buat Kampanye</span>
-              </Link>
-              <Link
-                href="/dashboard/settings"
-                onClick={() => setIsDrawerOpen(false)}
-                className="flex items-center gap-3 px-4 py-3 rounded-xl text-on-surface-variant hover:bg-surface-container-low"
-              >
-                <span className="material-symbols-outlined text-[20px] text-outline-variant">settings</span>
-                <span className="text-sm">Pengaturan</span>
-              </Link>
-            </div>
-          </div>
-
-          {/* Footer / Logout */}
-          <div className="p-4 border-t border-outline-variant/15">
-            <button 
-              onClick={() => {
-                // Logout logic here or redirect to logout
-                window.location.href = '/login';
-              }}
-              className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-rose-600 hover:bg-rose-50 transition-all font-bold"
-            >
-              <span className="material-symbols-outlined text-[20px]">logout</span>
-              <span className="text-sm">Keluar Sesi</span>
+              </li>
+            );
+          })}
+          <li>
+            <button type="button" onClick={handleLogout} className="flex min-h-14 w-full items-center gap-3 px-1 text-error font-semibold">
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl">
+                <span className="material-symbols-outlined text-[22px]">logout</span>
+              </span>
+              <span className="text-[15px]">Keluar</span>
             </button>
-          </div>
-        </aside>
-      </div>
+          </li>
+        </ul>
+      </Sheet>
     </>
   );
 }

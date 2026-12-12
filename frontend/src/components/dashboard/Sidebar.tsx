@@ -4,22 +4,34 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence, LayoutGroup } from 'framer-motion';
-
-const navItems = [
-  { icon: 'grid_view', label: 'Beranda', path: '/dashboard' },
-  { icon: 'qr_code_scanner', label: 'Kampanye', path: '/dashboard/campaigns' },
-  { icon: 'groups', label: 'Pelamar', path: '/dashboard/applicants' },
-  { icon: 'description', label: 'Template', path: '/dashboard/templates' },
-  { icon: 'forum', label: 'Template Pesan', path: '/dashboard/message-templates' },
-  { icon: 'database', label: 'Master Data', path: '/dashboard/master-data' },
-  { icon: 'monitor_heart', label: 'Audit Log', path: '/dashboard/audit-logs' },
-];
+import { useConfirm } from '@/components/ui/ConfirmProvider';
+import { NAV_ITEMS, SETTINGS_ITEM, isNavActive, logout } from './nav';
 
 const spring = { type: 'spring' as const, stiffness: 380, damping: 34 };
 const pillSpring = { type: 'spring' as const, stiffness: 500, damping: 38 };
 
+/** Label menu yang memudar saat sidebar diperkecil. */
+function Label({ hidden, children }: { hidden: boolean; children: React.ReactNode }) {
+  return (
+    <AnimatePresence initial={false}>
+      {!hidden && (
+        <motion.span
+          initial={{ opacity: 0, x: -6 }}
+          animate={{ opacity: 1, x: 0 }}
+          exit={{ opacity: 0, x: -6 }}
+          transition={{ duration: 0.16 }}
+          className="relative z-10 truncate whitespace-nowrap"
+        >
+          {children}
+        </motion.span>
+      )}
+    </AnimatePresence>
+  );
+}
+
 export default function Sidebar() {
   const pathname = usePathname();
+  const confirm = useConfirm();
   const [isMinimized, setIsMinimized] = useState(false);
 
   useEffect(() => {
@@ -34,35 +46,16 @@ export default function Sidebar() {
     });
   };
 
-  const handleLogout = () => {
-    localStorage.removeItem('admin_token');
-    localStorage.removeItem('admin_user');
-    localStorage.removeItem('token');
-    window.location.href = '/login';
+  const handleLogout = async () => {
+    if (await confirm({ title: 'Keluar dari dashboard?', message: 'Sesi admin di perangkat ini akan diakhiri.', confirmLabel: 'Keluar', tone: 'danger' })) logout();
   };
-
-  const Label = ({ children }: { children: React.ReactNode }) => (
-    <AnimatePresence initial={false}>
-      {!isMinimized && (
-        <motion.span
-          initial={{ opacity: 0, x: -6 }}
-          animate={{ opacity: 1, x: 0 }}
-          exit={{ opacity: 0, x: -6 }}
-          transition={{ duration: 0.16 }}
-          className="relative z-10 truncate whitespace-nowrap"
-        >
-          {children}
-        </motion.span>
-      )}
-    </AnimatePresence>
-  );
 
   return (
     <motion.aside
       initial={false}
       animate={{ width: isMinimized ? 76 : 256 }}
       transition={spring}
-      className="hidden md:flex flex-col h-[calc(100vh-64px)] sticky top-16 border-r border-outline-variant/20 bg-surface-container-lowest relative"
+      className="hidden md:flex flex-col h-[calc(100vh-64px)] sticky top-16 border-r border-outline-variant/25 bg-white relative"
     >
       {/* Toggle collapse */}
       <motion.button
@@ -93,10 +86,10 @@ export default function Sidebar() {
         </AnimatePresence>
 
         <LayoutGroup id="sidebar-nav">
-          {navItems.map((item) => {
-            const isActive = pathname === item.path;
+          {NAV_ITEMS.map((item) => {
+            const isActive = isNavActive(pathname, item.href);
             return (
-              <Link key={item.path} href={item.path} title={isMinimized ? item.label : undefined}>
+              <Link key={item.href} href={item.href} title={isMinimized ? item.label : undefined}>
                 <motion.div
                   whileHover={{ x: isActive ? 0 : 3 }}
                   whileTap={{ scale: 0.97 }}
@@ -126,7 +119,7 @@ export default function Sidebar() {
                   >
                     {item.icon}
                   </span>
-                  <Label>{item.label}</Label>
+                  <Label hidden={isMinimized}>{item.label}</Label>
                 </motion.div>
               </Link>
             );
@@ -143,27 +136,27 @@ export default function Sidebar() {
             }`}
           >
             <span className="material-symbols-outlined text-[20px]">add</span>
-            <Label>Buat Kampanye</Label>
+            <Label hidden={isMinimized}>Buat Kampanye</Label>
           </Link>
         </motion.div>
       </div>
 
       {/* Footer */}
       <div className="flex flex-col gap-1 border-t border-outline-variant/15 p-3">
-        <Link href="/dashboard/settings" title={isMinimized ? 'Pengaturan' : undefined}>
+        <Link href={SETTINGS_ITEM.href} title={isMinimized ? 'Pengaturan' : undefined}>
           <motion.div
             whileHover={{ x: 3 }}
             whileTap={{ scale: 0.97 }}
             className={`flex items-center gap-3 rounded-xl font-label text-sm font-medium ${
               isMinimized ? 'justify-center px-0 py-3' : 'px-3 py-2.5'
             } ${
-              pathname === '/dashboard/settings'
+              isNavActive(pathname, SETTINGS_ITEM.href)
                 ? 'bg-primary/10 text-primary font-semibold'
-                : 'text-on-surface-variant hover:bg-surface-container hover:text-on-surface'
+                : 'text-on-surface-variant hover:bg-primary/5 hover:text-on-surface'
             }`}
           >
             <span className="material-symbols-outlined text-[21px]">settings</span>
-            <Label>Pengaturan</Label>
+            <Label hidden={isMinimized}>Pengaturan</Label>
           </motion.div>
         </Link>
         <motion.button
@@ -176,7 +169,7 @@ export default function Sidebar() {
           }`}
         >
           <span className="material-symbols-outlined text-[21px]">logout</span>
-          <Label>Keluar</Label>
+          <Label hidden={isMinimized}>Keluar</Label>
         </motion.button>
       </div>
     </motion.aside>

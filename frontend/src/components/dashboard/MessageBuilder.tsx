@@ -1,7 +1,11 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
+import { toast } from 'sonner';
 import TimeSelect from '@/components/dashboard/TimeSelect';
+import Button from '@/components/ui/Button';
+import Select from '@/components/ui/Select';
+import { useConfirm } from '@/components/ui/ConfirmProvider';
 import {
   BUILTIN_VARS,
   MessageTemplateRecord,
@@ -46,16 +50,12 @@ export default function MessageBuilder({ template, onChanged, canDelete }: Messa
 
   const [saving, setSaving] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
+  const confirm = useConfirm();
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   // State di-init dari props sekali saja; halaman induk memberi key={template.id}
   // sehingga pindah template otomatis me-remount komponen ini dengan nilai baru.
-
-  useEffect(() => {
-    if (toast) { const t = setTimeout(() => setToast(null), 3000); return () => clearTimeout(t); }
-  }, [toast]);
 
   const customVars = useMemo(() => extractCustomVars(body), [body]);
 
@@ -100,7 +100,7 @@ export default function MessageBuilder({ template, onChanged, canDelete }: Messa
 
   const handleSave = async () => {
     if (!name.trim() || !body.trim()) {
-      setToast({ message: 'Nama template dan isi pesan tidak boleh kosong.', type: 'error' });
+      toast.error('Nama template dan isi pesan tidak boleh kosong.');
       return;
     }
     setSaving(true);
@@ -118,13 +118,13 @@ export default function MessageBuilder({ template, onChanged, canDelete }: Messa
       });
       const json = await res.json();
       if (res.ok && json.status === 'success') {
-        setToast({ message: 'Template berhasil disimpan.', type: 'success' });
+        toast.success('Template disimpan.');
         onChanged(template.id);
       } else {
-        setToast({ message: json.message || 'Gagal menyimpan template.', type: 'error' });
+        toast.error(json.message || 'Gagal menyimpan template.');
       }
     } catch {
-      setToast({ message: 'Koneksi gagal. Periksa jaringan Anda.', type: 'error' });
+      toast.error('Koneksi gagal. Periksa jaringan Anda.');
     } finally {
       setSaving(false);
     }
@@ -139,20 +139,20 @@ export default function MessageBuilder({ template, onChanged, canDelete }: Messa
       });
       const json = await res.json();
       if (res.ok && json.status === 'success') {
-        setToast({ message: 'Template diduplikat.', type: 'success' });
+        toast.success('Template diduplikat.');
         onChanged(json.data.id);
       } else {
-        setToast({ message: json.message || 'Gagal menduplikat template.', type: 'error' });
+        toast.error(json.message || 'Gagal menduplikat template.');
       }
     } catch {
-      setToast({ message: 'Koneksi gagal. Periksa jaringan Anda.', type: 'error' });
+      toast.error('Koneksi gagal. Periksa jaringan Anda.');
     } finally {
       setBusy(false);
     }
   };
 
   const handleDelete = async () => {
-    if (!window.confirm(`Hapus template "${template.name}"?`)) return;
+    if (!(await confirm({ title: `Hapus template "${template.name}"?`, message: 'Template ini tidak lagi muncul saat mengirim pesan ke kandidat.', confirmLabel: 'Hapus', tone: 'danger' }))) return;
     setBusy(true);
     try {
       const res = await fetch(`${API}/api/message-templates/${template.id}`, {
@@ -161,46 +161,35 @@ export default function MessageBuilder({ template, onChanged, canDelete }: Messa
       });
       const json = await res.json();
       if (res.ok && json.status === 'success') {
+        toast.success('Template dihapus.');
         onChanged();
       } else {
-        setToast({ message: json.message || 'Gagal menghapus template.', type: 'error' });
+        toast.error(json.message || 'Gagal menghapus template.');
       }
     } catch {
-      setToast({ message: 'Koneksi gagal. Periksa jaringan Anda.', type: 'error' });
+      toast.error('Koneksi gagal. Periksa jaringan Anda.');
     } finally {
       setBusy(false);
     }
   };
 
   return (
-    <div className="space-y-4">
-      {/* Aksi */}
-      <div className="flex flex-wrap items-center justify-end gap-2">
-        <button
-          onClick={handleDuplicate}
-          disabled={busy || saving}
-          className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold text-on-surface-variant bg-surface-container-low border border-outline-variant/30 hover:bg-surface-container-high transition-colors disabled:opacity-50"
-        >
-          <span className="material-symbols-outlined text-[16px]">content_copy</span>
-          Duplikat
-        </button>
-        <button
+    <div className="flex flex-col gap-4">
+      {/* Aksi — desktop di atas; di HP di urutan terakhir & menempel di atas bottom nav
+          selama editor terlihat, supaya Simpan selalu terjangkau. */}
+      <div className="flex flex-wrap items-center justify-end gap-2 max-md:order-last max-md:sticky max-md:bottom-[calc(max(0.75rem,env(safe-area-inset-bottom))+5.5rem)] max-md:z-20 max-md:rounded-2xl max-md:bg-white/95 max-md:p-2 max-md:shadow-float-hover max-md:backdrop-blur">
+        <Button variant="secondary" icon="content_copy" onClick={handleDuplicate} disabled={busy || saving}>Duplikat</Button>
+        <Button
+          variant="secondary"
+          icon="delete"
           onClick={handleDelete}
           disabled={busy || saving || !canDelete}
           title={canDelete ? '' : 'Template terakhir untuk status ini tidak bisa dihapus'}
-          className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold text-error bg-error/5 border border-error/20 hover:bg-error/10 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+          className="text-error hover:border-error/40 hover:text-error"
         >
-          <span className="material-symbols-outlined text-[16px]">delete</span>
           Hapus
-        </button>
-        <button
-          onClick={handleSave}
-          disabled={saving || busy}
-          className="signature-texture-cta flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold text-on-primary disabled:opacity-60"
-        >
-          <span className="material-symbols-outlined text-[16px]">{saving ? 'progress_activity' : 'save'}</span>
-          {saving ? 'Menyimpan…' : 'Simpan'}
-        </button>
+        </Button>
+        <Button icon="save" onClick={handleSave} loading={saving} disabled={busy} className="max-md:flex-1">Simpan</Button>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-[1.45fr_1fr] gap-5 items-start">
@@ -215,28 +204,24 @@ export default function MessageBuilder({ template, onChanged, canDelete }: Messa
                 id="mb-name"
                 onChange={(e) => setName(e.target.value)}
                 maxLength={200}
-                className="input-modern"
+                className="input-modern min-h-11"
                 placeholder="mis. Undangan Interview"
               />
             </div>
             <div>
-              <label className="field-label" htmlFor="mb-status">Dipakai untuk status</label>
-              <select
+              <span className="field-label">Dipakai untuk status</span>
+              <Select
+                ariaLabel="Dipakai untuk status"
                 value={status}
-                id="mb-status"
-                onChange={(e) => setStatus(e.target.value as ApplicantStatus)}
-                className="input-modern"
-              >
-                {(Object.keys(STATUS_LABELS) as ApplicantStatus[]).map((s) => (
-                  <option key={s} value={s}>{STATUS_LABELS[s]}</option>
-                ))}
-              </select>
+                onChange={(v) => setStatus(v as ApplicantStatus)}
+                options={(Object.keys(STATUS_LABELS) as ApplicantStatus[]).map((st) => ({ value: st, label: STATUS_LABELS[st] }))}
+              />
             </div>
           </div>
 
           {/* Chip variabel + tombol format */}
-          <div className="rounded-xl border border-outline-variant/25 bg-surface-container-low p-3 space-y-2.5">
-            <p className="text-[10px] font-bold text-outline-variant uppercase tracking-widest">
+          <div className="rounded-xl border border-outline-variant/50 p-3 space-y-2.5">
+            <p className="type-overline text-on-surface-variant">
               Klik untuk menyisipkan di posisi kursor
             </p>
             <div className="flex flex-wrap gap-1.5">
@@ -246,18 +231,18 @@ export default function MessageBuilder({ template, onChanged, canDelete }: Messa
                   type="button"
                   onClick={() => insertAtCursor(`{${v.key}}`)}
                   title={v.label}
-                  className="px-2.5 py-1 rounded-lg bg-primary-container text-on-primary-container text-[11px] font-bold font-mono border border-primary/15 hover:bg-primary/15 transition-colors"
+                  className="min-h-9 px-2.5 rounded-lg bg-primary/8 text-primary type-meta font-bold font-mono ring-1 ring-inset ring-primary/20 hover:bg-primary/15 active:scale-95 transition-all"
                 >
                   {`{${v.key}}`}
                 </button>
               ))}
             </div>
-            <div className="flex items-center gap-1.5 pt-1 border-t border-outline-variant/20">
+            <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-outline-variant/30">
               <button
                 type="button"
                 onClick={() => wrapSelection('*')}
                 title="Tebal — *teks*"
-                className="w-8 h-8 rounded-lg bg-surface-container-lowest border border-outline-variant/30 text-on-surface font-bold text-xs hover:bg-surface-container-high transition-colors"
+                className="w-10 h-10 rounded-lg bg-white border border-outline-variant/50 text-on-surface font-bold type-body hover:border-primary/50 hover:text-primary transition-colors"
               >
                 B
               </button>
@@ -265,11 +250,11 @@ export default function MessageBuilder({ template, onChanged, canDelete }: Messa
                 type="button"
                 onClick={() => wrapSelection('_')}
                 title="Miring — _teks_"
-                className="w-8 h-8 rounded-lg bg-surface-container-lowest border border-outline-variant/30 text-on-surface italic text-xs hover:bg-surface-container-high transition-colors"
+                className="w-10 h-10 rounded-lg bg-white border border-outline-variant/50 text-on-surface italic type-body hover:border-primary/50 hover:text-primary transition-colors"
               >
                 I
               </button>
-              <span className="text-[10px] text-on-surface-variant ml-1">
+              <span className="type-meta text-on-surface-variant ml-1">
                 WhatsApp hanya mengenal teks polos, *tebal*, dan _miring_.
               </span>
             </div>
@@ -284,15 +269,15 @@ export default function MessageBuilder({ template, onChanged, canDelete }: Messa
               onChange={(e) => setBody(e.target.value)}
               rows={24}
               spellCheck={false}
-              className="input-modern font-mono text-[12px] leading-relaxed min-h-[28rem]"
+              className="input-modern font-mono leading-relaxed min-h-[24rem] md:min-h-[28rem]"
               placeholder="Tulis pesan yang akan dikirim ke kandidat…"
             />
             <div className="flex items-center justify-between mt-1.5 px-0.5">
-              <span className={`text-[10px] font-semibold ${previewText.length > SAFE_LENGTH ? 'text-error' : 'text-on-surface-variant'}`}>
+              <span className={`type-meta font-semibold ${previewText.length > SAFE_LENGTH ? 'text-error' : 'text-on-surface-variant'}`}>
                 {previewText.length} karakter
               </span>
               {previewText.length > SAFE_LENGTH && (
-                <span className="text-[10px] font-semibold text-error">
+                <span className="type-meta font-semibold text-error">
                   Pesan sangat panjang — sebagian browser bisa memotong tautan WhatsApp.
                 </span>
               )}
@@ -302,7 +287,7 @@ export default function MessageBuilder({ template, onChanged, canDelete }: Messa
           {customVars.length > 0 && (
             <div className="flex items-start gap-2.5 p-3 rounded-xl bg-primary/5 border border-primary/15">
               <span className="material-symbols-outlined text-[18px] text-primary mt-px">info</span>
-              <p className="text-[11px] text-on-surface leading-relaxed">
+              <p className="type-meta text-on-surface">
                 Variabel tambahan terdeteksi:{' '}
                 {customVars.map((v) => (
                   <code key={v} className="font-mono font-bold text-primary">{`{${v}} `}</code>
@@ -319,20 +304,20 @@ export default function MessageBuilder({ template, onChanged, canDelete }: Messa
             <div className="sm:max-w-[50%]">
               <label className="field-label" htmlFor="mb-time">Jam default</label>
               <TimeSelect id="mb-time" value={defaultTime} onChange={setDefaultTime} aria-label="Jam default" />
-              <p className="text-[10px] text-on-surface-variant mt-1.5 px-0.5">
+              <p className="type-meta text-on-surface-variant mt-1.5 px-0.5">
                 Mengisi awal kotak Jam saat mengirim. Tanggal selalu dipilih manual per pelamar.
               </p>
             </div>
           )}
 
-          <label className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl bg-surface-container-low border border-outline-variant/25 cursor-pointer">
+          <label className="flex min-h-12 items-center gap-3 px-3.5 rounded-xl border border-outline-variant/50 cursor-pointer hover:border-primary/40">
             <input
               type="checkbox"
               checked={isDefault}
               onChange={(e) => setIsDefault(e.target.checked)}
               className="w-4 h-4 accent-primary"
             />
-            <span className="text-xs font-semibold text-on-surface">
+            <span className="type-body font-semibold text-on-surface">
               Jadikan template utama untuk status {STATUS_LABELS[status]}
             </span>
           </label>
@@ -340,13 +325,13 @@ export default function MessageBuilder({ template, onChanged, canDelete }: Messa
 
         {/* === Kolom kanan: preview === */}
         <div className="space-y-2 lg:sticky lg:top-4">
-          <p className="text-[10px] font-bold text-outline-variant uppercase tracking-widest px-0.5">
+          <p className="type-overline text-on-surface-variant px-0.5">
             Pratinjau di WhatsApp
           </p>
           <div className="rounded-2xl p-4 bg-[#efeae2] border border-outline-variant/25 min-h-[320px]">
             <div className="relative max-w-[92%] ml-auto rounded-xl rounded-tr-sm bg-[#d9fdd3] px-3 py-2 shadow-sm">
               <div
-                className="text-[13px] leading-[1.45] text-[#111b21] whitespace-pre-wrap break-words"
+                className="type-meta leading-[1.45] text-[#111b21] whitespace-pre-wrap break-words"
                 dangerouslySetInnerHTML={{ __html: waMarkupToHtml(previewText) }}
               />
               <div className="flex items-center justify-end gap-1 mt-1">
@@ -357,24 +342,12 @@ export default function MessageBuilder({ template, onChanged, canDelete }: Messa
               </div>
             </div>
           </div>
-          <p className="text-[10px] text-on-surface-variant px-0.5 leading-relaxed">
+          <p className="type-meta text-on-surface-variant px-0.5">
             Contoh memakai data pelamar fiktif dan jadwal default template ini.
           </p>
         </div>
       </div>
 
-      {toast && (
-        <div className={`px-4 py-2.5 rounded-xl text-[11px] font-bold flex items-center gap-2 ${
-          toast.type === 'success'
-            ? 'bg-success/10 text-success border border-success/20'
-            : 'bg-error/10 text-error border border-error/20'
-        }`}>
-          <span className="material-symbols-outlined text-[16px]">
-            {toast.type === 'success' ? 'check_circle' : 'error'}
-          </span>
-          {toast.message}
-        </div>
-      )}
     </div>
   );
 }

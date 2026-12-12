@@ -1,6 +1,8 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { toast } from 'sonner';
+import { useConfirm } from '@/components/ui/ConfirmProvider';
 
 interface Session {
   id: number;
@@ -10,6 +12,7 @@ interface Session {
 }
 
 export default function SecurityAccessTab() {
+  const confirm = useConfirm();
   const [sessions, setSessions] = useState<Session[]>([]);
   const [isLoadingSessions, setIsLoadingSessions] = useState(true);
   
@@ -85,7 +88,7 @@ export default function SecurityAccessTab() {
   };
 
   const handleRevokeSession = async (id: number) => {
-    if (!confirm('Yakin ingin mengakhiri sesi ini? Perangkat tersebut akan langsung logout.')) return;
+    if (!(await confirm({ title: 'Akhiri sesi ini?', message: 'Perangkat tersebut akan langsung keluar dari dashboard.', confirmLabel: 'Akhiri sesi', tone: 'danger' }))) return;
 
     try {
       const token = localStorage.getItem('admin_token');
@@ -99,9 +102,12 @@ export default function SecurityAccessTab() {
       
       if (response.ok) {
         setSessions(sessions.filter(s => s.id !== id));
+        toast.success('Sesi diakhiri.');
+      } else {
+        toast.error('Gagal mengakhiri sesi.');
       }
     } catch (error) {
-      alert('Gagal menghapus sesi.');
+      toast.error('Gagal mengakhiri sesi.');
     }
   };
 
@@ -119,8 +125,8 @@ export default function SecurityAccessTab() {
   return (
     <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-500 max-w-4xl">
       {/* Change Password Card */}
-      <div className="bg-surface-container-lowest p-8 rounded-2xl border border-outline-variant/20 shadow-sm">
-        <h2 className="text-lg font-headline font-bold text-on-surface mb-6 flex items-center gap-2">
+      <div className="bg-white p-5 md:p-6 rounded-2xl shadow-float">
+        <h2 className="type-title text-on-surface mb-6 flex items-center gap-2">
           <span className="material-symbols-outlined text-primary">lock_reset</span>
           Keamanan & Katasandi
         </h2>
@@ -128,39 +134,39 @@ export default function SecurityAccessTab() {
         <form onSubmit={handlePasswordChange} className="space-y-5">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div className="md:col-span-2">
-              <label className="block text-[10px] font-black text-outline uppercase tracking-widest mb-2">Katasandi Saat Ini</label>
+              <label className="field-label">Katasandi Saat Ini</label>
               <div className="relative">
                 <input 
                   type="password" 
                   required
                   value={passwordForm.current_password}
                   onChange={e => setPasswordForm({...passwordForm, current_password: e.target.value})}
-                  className="w-full border border-outline-variant/40 rounded-xl px-4 py-2.5 text-sm font-medium text-on-surface bg-surface-container-lowest focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all"
+                  className="input-modern min-h-11"
                   placeholder="••••••••"
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-[10px] font-black text-outline uppercase tracking-widest mb-2">Katasandi Baru</label>
+              <label className="field-label">Katasandi Baru</label>
               <input 
                 type="password" 
                 required
                 value={passwordForm.new_password}
                 onChange={e => setPasswordForm({...passwordForm, new_password: e.target.value})}
-                className="w-full border border-outline-variant/40 rounded-xl px-4 py-2.5 text-sm font-medium text-on-surface bg-surface-container-lowest focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all"
+                className="input-modern min-h-11"
                 placeholder="Min. 6 karakter"
               />
             </div>
 
             <div>
-              <label className="block text-[10px] font-black text-outline uppercase tracking-widest mb-2">Konfirmasi Katasandi Baru</label>
+              <label className="field-label">Konfirmasi Katasandi Baru</label>
               <input 
                 type="password" 
                 required
                 value={passwordForm.new_password_confirmation}
                 onChange={e => setPasswordForm({...passwordForm, new_password_confirmation: e.target.value})}
-                className="w-full border border-outline-variant/40 rounded-xl px-4 py-2.5 text-sm font-medium text-on-surface bg-surface-container-lowest focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all"
+                className="input-modern min-h-11"
                 placeholder="Ulangi katasandi baru"
               />
             </div>
@@ -169,7 +175,7 @@ export default function SecurityAccessTab() {
           {passwordMessage && (
             <div className={`p-4 rounded-xl flex items-center gap-3 animate-in fade-in zoom-in slide-in-from-top-4 duration-300 ${passwordMessage.type === 'success' ? 'bg-emerald-50 text-emerald-700 border border-emerald-100' : 'bg-rose-50 text-rose-700 border border-rose-100'}`}>
               <span className="material-symbols-outlined text-[20px]">{passwordMessage.type === 'success' ? 'check_circle' : 'error'}</span>
-              <p className="text-xs font-bold">{passwordMessage.text}</p>
+              <p className="type-meta font-bold">{passwordMessage.text}</p>
             </div>
           )}
 
@@ -177,19 +183,19 @@ export default function SecurityAccessTab() {
             <button 
               type="submit"
               disabled={isChangingPassword}
-              className="signature-texture-cta px-8 py-3 rounded-xl font-bold text-sm shadow-lg hover:scale-[1.01] active:scale-95 transition-all flex items-center gap-2 disabled:opacity-50"
+              className="signature-texture-cta px-8 py-3 rounded-xl font-bold type-body shadow-lg hover:scale-[1.01] active:scale-95 transition-all flex items-center gap-2 disabled:opacity-50"
             >
               {isChangingPassword ? 'Memproses...' : 'Ubah Katasandi'}
-              {!isChangingPassword && <span className="material-symbols-outlined text-sm">key</span>}
+              {!isChangingPassword && <span className="material-symbols-outlined type-body">key</span>}
             </button>
           </div>
         </form>
       </div>
 
       {/* Sesi Aktif Card */}
-      <div className="bg-surface-container-lowest p-8 rounded-2xl border border-outline-variant/20 shadow-sm overflow-hidden">
+      <div className="bg-white p-5 md:p-6 rounded-2xl shadow-float overflow-hidden">
         <div className="flex justify-between items-center mb-6">
-          <h2 className="text-lg font-headline font-bold text-on-surface flex items-center gap-2">
+          <h2 className="type-title text-on-surface flex items-center gap-2">
             <span className="material-symbols-outlined text-primary">devices</span>
             Sesi & Perangkat Aktif
           </h2>
@@ -206,25 +212,25 @@ export default function SecurityAccessTab() {
           {isLoadingSessions ? (
             <div className="py-12 flex flex-col items-center justify-center opacity-40">
               <div className="w-8 h-8 rounded-full border-2 border-primary border-t-transparent animate-spin mb-3"></div>
-              <p className="text-xs font-bold uppercase tracking-widest text-outline">Memuat Data Sesi...</p>
+              <p className="type-meta font-bold uppercase tracking-widest text-outline">Memuat Data Sesi...</p>
             </div>
           ) : sessions.length === 0 ? (
-            <div className="py-12 text-center text-outline-variant italic text-sm">Tidak ada sesi aktif ditemukan.</div>
+            <div className="py-12 text-center text-outline italic type-body">Tidak ada sesi aktif ditemukan.</div>
           ) : (
             <div className="divide-y divide-outline-variant/10 border border-outline-variant/20 rounded-2xl overflow-hidden">
               {sessions.map((session) => (
-                <div key={session.id} className="p-5 flex items-center justify-between hover:bg-surface-container-lowest/50 transition-colors bg-white/40">
+                <div key={session.id} className="p-5 flex items-center justify-between hover:bg-primary/[0.03] transition-colors">
                   <div className="flex items-center gap-4">
-                    <div className="w-12 h-12 rounded-2xl bg-surface-container flex items-center justify-center border border-outline-variant/20 text-on-surface-variant">
+                    <div className="w-12 h-12 rounded-2xl bg-primary/8 flex items-center justify-center text-primary">
                       <span className="material-symbols-outlined">
                         {session.name.toLowerCase().includes('mobile') ? 'smartphone' : 'laptop_mac'}
                       </span>
                     </div>
                     <div>
                       <div className="flex items-center gap-2">
-                        <p className="text-sm font-bold text-on-surface">{session.name || 'Sesi Tidak Dikenal'}</p>
+                        <p className="type-body font-bold text-on-surface">{session.name || 'Sesi Tidak Dikenal'}</p>
                         {session.last_used_at && new Date(session.last_used_at).getTime() > Date.now() - 5000 && (
-                          <span className="px-1.5 py-0.5 rounded-full bg-emerald-50 text-emerald-600 text-[9px] font-black uppercase tracking-tighter border border-emerald-100 animate-pulse">Aktif</span>
+                          <span className="px-1.5 py-0.5 rounded-full text-success ring-1 ring-inset ring-success/30 type-meta font-bold">Aktif</span>
                         )}
                       </div>
                       <p className="text-[11px] text-on-surface-variant font-medium mt-0.5 flex items-center gap-1.5">

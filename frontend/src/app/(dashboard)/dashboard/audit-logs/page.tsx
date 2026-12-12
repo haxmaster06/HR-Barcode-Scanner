@@ -1,20 +1,69 @@
 'use client';
 
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect } from 'react';
 import { format } from 'date-fns';
 import { id } from 'date-fns/locale';
+import { AnimatePresence, motion } from 'framer-motion';
+import { toast } from 'sonner';
 import SessionTimeline from '@/components/dashboard/SessionTimeline';
 import echo from '@/lib/echo';
+import { springSoft } from '@/lib/motion';
+import Button from '@/components/ui/Button';
+import Select from '@/components/ui/Select';
+import SegmentedControl from '@/components/ui/SegmentedControl';
+import CountUp from '@/components/ui/CountUp';
+import EmptyState from '@/components/ui/EmptyState';
+import Skeleton from '@/components/ui/Skeleton';
+import { useConfirm } from '@/components/ui/ConfirmProvider';
+
+interface AuditLog {
+  id: number;
+  created_at: string;
+  event_type: string;
+  ip_address?: string;
+  device_type?: string;
+  session_id: string;
+  campaign?: { title: string };
+}
+
+interface HeatPoint { date: string; hour: number; count: number }
+
+interface AuditStats {
+  total_views: number;
+  total_started: number;
+  total_submitted: number;
+  conversion_rate: number;
+  traffic_heatmap?: HeatPoint[];
+}
+
+/** Label & warna semantik event: info=primary, proses=amber, berhasil=hijau, gagal=merah. */
+const EVENTS: Record<string, { label: string; className: string; icon: string }> = {
+  qr_scan: { label: 'Scan QR', className: 'bg-primary/8 text-primary ring-primary/20', icon: 'qr_code_scanner' },
+  campaign_view: { label: 'Dilihat', className: 'bg-primary/8 text-primary ring-primary/20', icon: 'visibility' },
+  form_start: { label: 'Mulai isi form', className: 'bg-amber-50 text-amber-800 ring-amber-300/60', icon: 'edit_note' },
+  submission_success: { label: 'Berhasil kirim', className: 'bg-success/8 text-success ring-success/25', icon: 'check_circle' },
+  submission_failed: { label: 'Gagal kirim', className: 'bg-error/8 text-error ring-error/20', icon: 'error' },
+  file_upload_error: { label: 'Upload gagal', className: 'bg-error/8 text-error ring-error/20', icon: 'cloud_off' },
+};
+
+const API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:7100';
+const headers = () => ({ Authorization: `Bearer ${localStorage.getItem('token')}`, Accept: 'application/json' });
+
+function EventPill({ type }: { type: string }) {
+  const e = EVENTS[type] ?? { label: type.replace(/_/g, ' '), className: 'bg-white text-on-surface-variant ring-outline-variant/50', icon: 'bolt' };
+  return (
+    <span className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-bold ring-1 ring-inset ${e.className}`}>
+      <span className="material-symbols-outlined text-[14px]">{e.icon}</span>
+      {e.label}
+    </span>
+  );
+}
 
 export default function AuditLogsPage() {
-  const [logs, setLogs] = useState<any[]>([]);
-  const [stats, setStats] = useState<any>({
-    total_views: 0,
-    total_started: 0,
-    total_submitted: 0,
-    conversion_rate: 0
-  });
-  
+  const confirm = useConfirm();
+  const [logs, setLogs] = useState<AuditLog[]>([]);
+  const [stats, setStats] = useState<AuditStats>({ total_views: 0, total_started: 0, total_submitted: 0, conversion_rate: 0 });
+
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
@@ -24,31 +73,19 @@ export default function AuditLogsPage() {
   const [campaignId, setCampaignId] = useState('');
   const [eventType, setEventType] = useState('');
   const [dateRange, setDateRange] = useState('7'); // days
-  const [campaignsList, setCampaignsList] = useState<any[]>([]);
+  const [campaignsList, setCampaignsList] = useState<{ id: number; title: string }[]>([]);
 
-  // Modal Session
   const [selectedSessionId, setSelectedSessionId] = useState('');
-
-  // Bulk Delete Selection
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
 
   const fetchStats = async () => {
     try {
-      const url = new URL(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:7100'}/api/audit-logs/stats`);
+      const url = new URL(`${API}/api/audit-logs/stats`);
       if (campaignId) url.searchParams.append('campaign_id', campaignId);
       url.searchParams.append('days', dateRange);
-
-      const token = localStorage.getItem('token');
-      const res = await fetch(url.toString(), {
-        headers: {
-          'Authorization': `Bearer ${token}`,
-          'Accept': 'application/json'
-        }
-      });
+      const res = await fetch(url.toString(), { headers: headers() });
       const data = await res.json();
-      if (data.status === 'success') {
-        setStats(data.data);
-      }
+      if (data.status === 'success') setStats(data.data);
     } catch (err) {
       console.error('Failed to fetch stats', err);
     }
@@ -57,18 +94,11 @@ export default function AuditLogsPage() {
   const fetchLogs = async (showLoading = true) => {
     if (showLoading) setLoading(true);
     try {
-      const url = new URL(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:7100'}/api/audit-logs`);
+      const url = new URL(`${API}/api/audit-logs`);
       url.searchParams.append('page', page.toString());
       if (campaignId) url.searchParams.append('campaign_id', campaignId);
       if (eventType) url.searchParams.append('event_type', eventType);
-      
-      const token = localStorage.getItem('token');
-      const res = await fetch(url.toString(), {
-        headers: {
-          'Authorization': `Bearer ${token}`,
-          'Accept': 'application/json'
-        }
-      });
+      const res = await fetch(url.toString(), { headers: headers() });
       const resData = await res.json();
       if (resData.status === 'success') {
         const paginator = resData.data;
@@ -83,42 +113,25 @@ export default function AuditLogsPage() {
     }
   };
 
-  const fetchCampaigns = async () => {
-    try {
-      const token = localStorage.getItem('token');
-      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:7100'}/api/campaigns`, {
-        headers: {
-          'Authorization': `Bearer ${token}`,
-          'Accept': 'application/json'
-        }
-      });
-      const data = await res.json();
-      if (data.status === 'success') {
-        setCampaignsList(data.data);
-      }
-    } catch (err) {
-      console.error('Failed to fetch campaigns', err);
-    }
-  };
-
   useEffect(() => {
-    fetchCampaigns();
+    fetch(`${API}/api/campaigns`, { headers: headers() })
+      .then((res) => res.json())
+      .then((data) => { if (data.status === 'success') setCampaignsList(data.data); })
+      .catch((err) => console.error('Failed to fetch campaigns', err));
   }, []);
 
   useEffect(() => {
     fetchStats();
-    fetchLogs(true); // Initial fetch with loading state
+    fetchLogs(true);
 
     // Real-time WebSockets via Laravel Echo
     if (echo) {
       const channel = echo.channel('audit-logs');
       const handleAuditLogCreated = () => {
-        // Refetch silently when a new log arrives
         fetchStats();
         fetchLogs(false);
       };
       channel.listen('AuditLogCreated', handleAuditLogCreated);
-
       return () => {
         channel.stopListening('AuditLogCreated', handleAuditLogCreated);
         echo?.leaveChannel('audit-logs');
@@ -128,184 +141,157 @@ export default function AuditLogsPage() {
   }, [page, campaignId, eventType, dateRange]);
 
   const handleDeleteSingle = async (logId: number) => {
-    if (!window.confirm('Yakin ingin menghapus audit log ini?')) return;
+    if (!(await confirm({ title: 'Hapus log ini?', message: 'Catatan aktivitas ini akan dihapus permanen.', confirmLabel: 'Hapus', tone: 'danger' }))) return;
     try {
-      const token = localStorage.getItem('token');
-      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:7100'}/api/audit-logs/${logId}`, {
-        method: 'DELETE',
-        headers: {
-          'Authorization': `Bearer ${token}`,
-          'Accept': 'application/json'
-        }
-      });
+      const res = await fetch(`${API}/api/audit-logs/${logId}`, { method: 'DELETE', headers: headers() });
       if (res.ok) {
-        // Remove from selection if present
-        setSelectedIds(prev => prev.filter(id => id !== logId));
+        setSelectedIds((prev) => prev.filter((x) => x !== logId));
         fetchStats();
         fetchLogs(false);
+        toast.success('Log dihapus.');
+      } else {
+        toast.error('Gagal menghapus log.');
       }
     } catch (err) {
       console.error('Delete failed', err);
+      toast.error('Koneksi gagal.');
     }
   };
 
   const handleBulkDelete = async () => {
     if (selectedIds.length === 0) return;
-    if (!window.confirm(`Yakin ingin menghapus ${selectedIds.length} audit log?`)) return;
-    
+    if (!(await confirm({ title: `Hapus ${selectedIds.length} log?`, message: 'Catatan aktivitas terpilih akan dihapus permanen.', confirmLabel: 'Hapus', tone: 'danger' }))) return;
     try {
-      const token = localStorage.getItem('token');
-      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:7100'}/api/audit-logs/bulk-delete`, {
+      const res = await fetch(`${API}/api/audit-logs/bulk-delete`, {
         method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${token}`,
-          'Accept': 'application/json',
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({ ids: selectedIds })
+        headers: { ...headers(), 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ids: selectedIds }),
       });
       if (res.ok) {
+        toast.success(`${selectedIds.length} log dihapus.`);
         setSelectedIds([]);
         fetchStats();
         fetchLogs(false);
+      } else {
+        toast.error('Gagal menghapus log.');
       }
     } catch (err) {
       console.error('Bulk delete failed', err);
+      toast.error('Koneksi gagal.');
     }
   };
 
-  const handleSelectAll = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.checked) {
-      setSelectedIds(logs.map(log => log.id));
-    } else {
-      setSelectedIds([]);
-    }
-  };
+  const toggleOne = (logId: number) =>
+    setSelectedIds((prev) => (prev.includes(logId) ? prev.filter((x) => x !== logId) : [...prev, logId]));
+  const allChecked = logs.length > 0 && selectedIds.length === logs.length;
 
-  const handleSelectOne = (e: React.ChangeEvent<HTMLInputElement>, logId: number) => {
-    if (e.target.checked) {
-      setSelectedIds(prev => [...prev, logId]);
-    } else {
-      setSelectedIds(prev => prev.filter(id => id !== logId));
-    }
-  };
+  // Funnel: tiap tahap relatif terhadap tahap pertama; selisih antar tahap = yang berhenti.
+  const funnel = [
+    { label: 'Dilihat / scan QR', value: stats.total_views, icon: 'visibility' },
+    { label: 'Mulai isi form', value: stats.total_started, icon: 'edit_note' },
+    { label: 'Berhasil kirim', value: stats.total_submitted, icon: 'how_to_reg' },
+  ];
+  const top = Math.max(stats.total_views, 1);
 
-  const handlePageChange = (newPage: number) => {
-    if (newPage >= 1 && newPage <= totalPages) {
-      setPage(newPage);
-    }
-  };
-
-  const renderEventBadge = (type: string) => {
-    const config: Record<string, string> = {
-      qr_scan: 'bg-purple-100 text-purple-700',
-      campaign_view: 'bg-blue-100 text-blue-700',
-      form_start: 'bg-amber-100 text-amber-700',
-      submission_success: 'bg-emerald-100 text-emerald-700',
-      submission_failed: 'bg-red-100 text-red-700',
-      file_upload_error: 'bg-orange-100 text-orange-700',
-    };
-    const c = config[type] || 'bg-surface-container text-on-surface';
-    return (
-      <span className={`px-2.5 py-1 rounded-md text-[11px] font-bold uppercase tracking-wider ${c}`}>
-        {type.replace('_', ' ')}
-      </span>
-    );
-  };
+  const heat = (() => {
+    const points = stats.traffic_heatmap ?? [];
+    if (points.length === 0) return null;
+    const dates = Array.from(new Set(points.map((d) => d.date))).sort();
+    const maxCount = Math.max(...points.map((d) => d.count), 1);
+    return { dates, maxCount, get: (date: string, h: number) => points.find((d) => d.date === date && d.hour === h)?.count ?? 0 };
+  })();
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+    <div className="space-y-5 md:space-y-6">
+      <header className="flex flex-wrap items-end justify-between gap-4 hbm-reveal">
         <div>
-          <h1 className="text-2xl font-extrabold text-on-surface tracking-tight flex items-center gap-2">
-            <span className="material-symbols-outlined text-primary">monitor_heart</span>
-            Audit Log & Analisis
-          </h1>
-          <p className="text-sm text-on-surface-variant mt-1">Pantau perjalanan pelamar dan performa rekrutmen secara real-time.</p>
+          <h1 className="font-headline text-3xl font-extrabold tracking-tight text-on-surface">Audit Log</h1>
+          <p className="mt-1 text-sm text-on-surface-variant">Jejak kandidat dari scan QR sampai lamaran terkirim — realtime.</p>
         </div>
-        
-        {selectedIds.length > 0 && (
-          <button
-            onClick={handleBulkDelete}
-            className="px-4 py-2 bg-rose-50 text-rose-600 hover:bg-rose-100 rounded-xl font-bold text-sm transition-colors border border-rose-200 flex items-center gap-2"
-          >
-            <span className="material-symbols-outlined text-lg">delete</span>
-            Hapus {selectedIds.length} Terpilih
-          </button>
-        )}
-      </div>
+        <SegmentedControl
+          ariaLabel="Rentang waktu"
+          value={dateRange}
+          onChange={(v) => { setDateRange(v); setPage(1); }}
+          options={[{ value: '1', label: 'Hari ini' }, { value: '7', label: '7 hari' }, { value: '30', label: '30 hari' }]}
+          className="w-full shadow-float sm:w-72"
+        />
+      </header>
 
-      {/* Stats Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {[
-          { label: 'QR Scan & Views', value: stats.total_views.toLocaleString(), icon: 'qr_code_scanner', color: 'text-blue-600', bg: 'bg-blue-100' },
-          { label: 'Mulai Form', value: stats.total_started.toLocaleString(), icon: 'edit_document', color: 'text-amber-600', bg: 'bg-amber-100' },
-          { label: 'Submit Berhasil', value: stats.total_submitted.toLocaleString(), icon: 'how_to_reg', color: 'text-emerald-600', bg: 'bg-emerald-100' },
-          { label: 'Conversion Rate', value: `${stats.conversion_rate}%`, icon: 'trending_up', color: 'text-primary', bg: 'bg-primary/15' },
-        ].map((stat, i) => (
-          <div key={i} className="bg-surface-container-lowest rounded-2xl border border-outline-variant/15 p-5 shadow-sm flex items-center gap-4 hover:shadow-md transition-shadow">
-            <div className={`w-12 h-12 rounded-xl flex items-center justify-center ${stat.bg}`}>
-              <span className={`material-symbols-outlined ${stat.color}`}>{stat.icon}</span>
-            </div>
-            <div>
-              <p className="text-xs font-bold text-outline-variant uppercase tracking-wider">{stat.label}</p>
-              <h3 className="text-2xl font-black text-on-surface">{stat.value}</h3>
-            </div>
-          </div>
-        ))}
-      </div>
+      {/* Funnel konversi — satu visual, bukan 4 kartu kembar */}
+      <motion.section
+        initial={{ opacity: 0, y: 18 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
+        className="grid gap-6 rounded-2xl bg-white p-5 shadow-float md:grid-cols-[minmax(0,1fr)_13rem] md:p-6"
+      >
+        <ol className="space-y-4">
+          {funnel.map((f, i) => {
+            const prev = i > 0 ? funnel[i - 1].value : null;
+            const drop = prev ? Math.round(((prev - f.value) / Math.max(prev, 1)) * 100) : null;
+            return (
+              <li key={f.label}>
+                <div className="mb-1.5 flex items-baseline justify-between gap-3">
+                  <span className="flex items-center gap-2 text-sm font-semibold text-on-surface">
+                    <span className="material-symbols-outlined text-[18px] text-primary">{f.icon}</span>
+                    {f.label}
+                  </span>
+                  <span className="flex items-baseline gap-2">
+                    {drop !== null && drop > 0 && <span className="text-xs font-semibold text-error">−{drop}%</span>}
+                    <span className="font-headline text-xl font-extrabold tabular-nums text-on-surface"><CountUp value={f.value} /></span>
+                  </span>
+                </div>
+                <div className="h-3 overflow-hidden rounded-full bg-primary/8">
+                  <motion.div
+                    className="h-full origin-left rounded-full bg-primary"
+                    style={{ opacity: 1 - i * 0.22 }}
+                    initial={{ scaleX: 0 }}
+                    animate={{ scaleX: f.value / top }}
+                    transition={{ duration: 0.9, delay: 0.2 + i * 0.15, ease: [0.16, 1, 0.3, 1] }}
+                  />
+                </div>
+              </li>
+            );
+          })}
+        </ol>
+        <div className="flex flex-col justify-center rounded-2xl bg-primary px-5 py-5 text-on-primary shadow-lg shadow-primary/25">
+          <p className="text-sm font-semibold opacity-85">Tingkat konversi</p>
+          <p className="mt-1 font-headline text-5xl font-extrabold leading-none"><CountUp value={stats.conversion_rate} suffix="%" /></p>
+          <p className="mt-2 text-xs opacity-80">pengunjung yang akhirnya mengirim lamaran</p>
+        </div>
+      </motion.section>
 
-      {/* Heatmap Section */}
-      {(() => {
-        const heatmapData = (() => {
-          if (!stats.traffic_heatmap || stats.traffic_heatmap.length === 0) return null;
-          const hours = Array.from({length: 24}, (_, i) => i);
-          const dates = Array.from(new Set(stats.traffic_heatmap.map((d: any) => d.date))).sort() as string[];
-          if (dates.length === 0) return null;
-          const maxCount = Math.max(...stats.traffic_heatmap.map((d: any) => d.count), 1);
-          return { hours, dates, data: stats.traffic_heatmap, maxCount };
-        })();
-
-        if (!heatmapData) return null;
-
-        return (
-          <div className="bg-surface-container-lowest rounded-2xl border border-outline-variant/15 shadow-sm p-6 overflow-x-auto">
-            <h3 className="text-sm font-bold text-on-surface mb-4 flex items-center gap-2">
-              <span className="material-symbols-outlined text-primary">bar_chart</span>
-              Traffic Heatmap (Jam vs Tanggal)
-            </h3>
-            <div className="flex gap-2 min-w-max">
-              {/* Y-axis Labels */}
-              <div className="flex flex-col gap-1 pr-2 border-r border-outline-variant/15">
-                <div className="h-6"></div>
-                {heatmapData.hours.map(h => (
-                  <div key={h} className="h-6 flex items-center justify-end text-[10px] font-bold text-outline-variant w-12">
+      {/* Heatmap trafik */}
+      {heat && (
+        <section className="rounded-2xl bg-white p-5 shadow-float md:p-6">
+          <h2 className="font-headline text-lg font-extrabold text-on-surface">Jam ramai</h2>
+          <p className="mb-4 text-sm text-on-surface-variant">Semakin pekat, semakin banyak aktivitas kandidat pada jam itu.</p>
+          <div className="-mx-5 overflow-x-auto px-5 md:-mx-6 md:px-6">
+            <div className="flex min-w-max gap-2">
+              <div className="flex flex-col gap-1 pr-2">
+                <div className="h-6" />
+                {Array.from({ length: 24 }, (_, h) => (
+                  <div key={h} className="flex h-6 w-11 items-center justify-end text-[11px] font-semibold tabular-nums text-outline">
                     {h.toString().padStart(2, '0')}:00
                   </div>
                 ))}
               </div>
-              
-              {/* Heatmap Grid */}
-              <div className="flex gap-1 flex-1">
-                {heatmapData.dates.map((date: string) => (
-                  <div key={date} className="flex flex-col gap-1 flex-1 min-w-[40px] max-w-[60px]">
-                    <div className="h-6 flex items-center justify-center text-[10px] font-bold text-outline-variant whitespace-nowrap px-1">
+              <div className="flex flex-1 gap-1">
+                {heat.dates.map((date) => (
+                  <div key={date} className="flex min-w-10 max-w-16 flex-1 flex-col gap-1">
+                    <div className="flex h-6 items-center justify-center whitespace-nowrap px-1 text-[11px] font-semibold text-on-surface-variant">
                       {format(new Date(date), 'dd MMM', { locale: id })}
                     </div>
-                    {heatmapData.hours.map(h => {
-                      const point = heatmapData.data.find((d: any) => d.date === date && d.hour === h);
-                      const count = point ? point.count : 0;
-                      const intensity = count === 0 ? 0 : Math.max(0.15, count / heatmapData.maxCount);
-                      
+                    {Array.from({ length: 24 }, (_, h) => {
+                      const count = heat.get(date, h);
                       return (
-                        <div 
-                          key={`${date}-${h}`} 
-                          className="h-6 w-full rounded-sm bg-primary transition-all hover:ring-2 hover:ring-primary/50 cursor-help relative group"
-                          style={{ opacity: count === 0 ? 0.03 : intensity }}
+                        <div
+                          key={h}
+                          className="group relative h-6 w-full cursor-help rounded-[5px] bg-primary transition-transform hover:scale-110 hover:ring-2 hover:ring-primary/40"
+                          style={{ opacity: count === 0 ? 0.05 : Math.max(0.18, count / heat.maxCount) }}
                         >
-                          <div className="opacity-0 group-hover:opacity-100 absolute bottom-full mb-1 left-1/2 -translate-x-1/2 bg-slate-800 text-white text-[10px] py-1 px-2 rounded whitespace-nowrap z-10 pointer-events-none transition-opacity">
-                            {count} aktivitas pada {h.toString().padStart(2, '0')}:00
-                          </div>
+                          <span className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-1 -translate-x-1/2 whitespace-nowrap rounded-lg bg-inverse-surface px-2 py-1 text-[11px] text-inverse-on-surface opacity-0 transition-opacity group-hover:opacity-100">
+                            {count} aktivitas · {h.toString().padStart(2, '0')}:00
+                          </span>
                         </div>
                       );
                     })}
@@ -314,192 +300,139 @@ export default function AuditLogsPage() {
               </div>
             </div>
           </div>
-        );
-      })()}
+        </section>
+      )}
 
-      {/* Filters & Table */}
-      <div className="bg-surface-container-lowest rounded-2xl border border-outline-variant/15 shadow-sm overflow-hidden flex flex-col">
-        {/* Filters */}
-        <div className="p-4 border-b border-outline-variant/15 bg-surface-container-low/50 flex flex-wrap gap-4 items-center">
-          <div className="flex-1 min-w-[200px]">
-            <select
-              value={campaignId}
-              onChange={(e) => { setCampaignId(e.target.value); setPage(1); }}
-              className="w-full bg-surface-container-lowest border border-outline-variant/25 rounded-lg px-4 py-2.5 text-sm font-medium focus:ring-2 focus:ring-primary focus:border-primary outline-none"
-            >
-              <option value="">Semua Kampanye</option>
-              {campaignsList.map(c => (
-                <option key={c.id} value={c.id}>{c.title}</option>
-              ))}
-            </select>
-          </div>
-          
-          <div className="flex-1 min-w-[150px]">
-            <select
-              value={eventType}
-              onChange={(e) => { setEventType(e.target.value); setPage(1); }}
-              className="w-full bg-surface-container-lowest border border-outline-variant/25 rounded-lg px-4 py-2.5 text-sm font-medium focus:ring-2 focus:ring-primary focus:border-primary outline-none"
-            >
-              <option value="">Semua Event</option>
-              <option value="qr_scan">QR Scan</option>
-              <option value="campaign_view">View</option>
-              <option value="form_start">Form Start</option>
-              <option value="submission_success">Success</option>
-              <option value="submission_failed">Failed</option>
-            </select>
-          </div>
-
-          <div className="flex-1 min-w-[150px]">
-            <select
-              value={dateRange}
-              onChange={(e) => { setDateRange(e.target.value); setPage(1); }}
-              className="w-full bg-surface-container-lowest border border-outline-variant/25 rounded-lg px-4 py-2.5 text-sm font-medium focus:ring-2 focus:ring-primary focus:border-primary outline-none"
-            >
-              <option value="1">Hari Ini</option>
-              <option value="7">7 Hari Terakhir</option>
-              <option value="30">30 Hari Terakhir</option>
-            </select>
-          </div>
+      {/* Filter + daftar */}
+      <section className="rounded-2xl bg-white shadow-float">
+        <div className="grid gap-3 border-b border-outline-variant/30 p-4 sm:grid-cols-2">
+          <Select
+            ariaLabel="Kampanye"
+            value={campaignId}
+            onChange={(v) => { setCampaignId(v); setPage(1); }}
+            options={[{ value: '', label: 'Semua kampanye' }, ...campaignsList.map((c) => ({ value: String(c.id), label: c.title }))]}
+          />
+          <Select
+            ariaLabel="Jenis event"
+            value={eventType}
+            onChange={(v) => { setEventType(v); setPage(1); }}
+            options={[{ value: '', label: 'Semua event' }, ...Object.entries(EVENTS).filter(([k]) => k !== 'file_upload_error').map(([value, e]) => ({ value, label: e.label }))]}
+          />
         </div>
 
-        {/* Table */}
-        <div className="overflow-x-auto min-h-[300px]">
-          <table className="w-full text-left border-collapse">
-            <thead>
-              <tr className="bg-surface-container-low border-b border-outline-variant/15">
-                <th className="py-4 px-6 w-12">
-                  <input
-                    type="checkbox"
-                    className="w-4 h-4 rounded text-primary border-outline-variant/40 focus:ring-primary"
-                    onChange={handleSelectAll}
-                    checked={logs.length > 0 && selectedIds.length === logs.length}
-                  />
-                </th>
-                <th className="py-4 px-6 text-[11px] font-black uppercase tracking-widest text-outline-variant">Waktu</th>
-                <th className="py-4 px-6 text-[11px] font-black uppercase tracking-widest text-outline-variant">Kampanye</th>
-                <th className="py-4 px-6 text-[11px] font-black uppercase tracking-widest text-outline-variant">Event</th>
-                <th className="py-4 px-6 text-[11px] font-black uppercase tracking-widest text-outline-variant">IP & Device</th>
-                <th className="py-4 px-6 text-[11px] font-black uppercase tracking-widest text-outline-variant">Session</th>
-                <th className="py-4 px-6 text-[11px] font-black uppercase tracking-widest text-outline-variant text-right">Aksi</th>
-              </tr>
-            </thead>
-            <tbody>
-              {loading ? (
-                <tr>
-                  <td colSpan={6} className="py-12 text-center">
-                    <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto"></div>
-                  </td>
-                </tr>
-              ) : logs.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="py-12 text-center text-on-surface-variant">
-                    <span className="material-symbols-outlined text-4xl mb-2 opacity-50">search_off</span>
-                    <p>Tidak ada data log yang ditemukan.</p>
-                  </td>
-                </tr>
-              ) : (
-                logs.map((log) => (
-                  <tr key={log.id} className={`border-b border-slate-50 hover:bg-surface-container-low/50 transition-colors ${selectedIds.includes(log.id) ? 'bg-primary/10/30' : ''}`}>
-                    <td className="py-4 px-6">
-                      <input
-                        type="checkbox"
-                        className="w-4 h-4 rounded text-primary border-outline-variant/40 focus:ring-primary"
-                        checked={selectedIds.includes(log.id)}
-                        onChange={(e) => handleSelectOne(e, log.id)}
-                      />
-                    </td>
-                    <td className="py-4 px-6">
-                      <div className="text-sm font-bold text-on-surface">
-                        {format(new Date(log.created_at), 'dd MMM yyyy', { locale: id })}
-                      </div>
-                      <div className="text-xs text-on-surface-variant">
-                        {format(new Date(log.created_at), 'HH:mm:ss', { locale: id })}
-                      </div>
-                    </td>
-                    <td className="py-4 px-6">
-                      <div className="text-sm font-medium text-on-surface">
-                        {log.campaign?.title || '-'}
-                      </div>
-                    </td>
-                    <td className="py-4 px-6">
-                      {renderEventBadge(log.event_type)}
-                    </td>
-                    <td className="py-4 px-6">
-                      <div className="text-xs font-mono text-on-surface-variant">{log.ip_address}</div>
-                      <div className="text-xs text-outline-variant capitalize flex items-center gap-1 mt-1">
-                        <span className="material-symbols-outlined text-[14px]">
-                          {log.device_type === 'mobile' ? 'smartphone' : 'computer'}
-                        </span>
-                        {log.device_type}
-                      </div>
-                    </td>
-                    <td className="py-4 px-6">
-                      <div className="text-[10px] font-mono bg-surface-container text-on-surface-variant px-2 py-1 rounded inline-block truncate max-w-[100px]">
-                        {log.session_id}
-                      </div>
-                    </td>
-                    <td className="py-4 px-6 text-right">
-                      <div className="flex items-center justify-end gap-2">
-                        <button
-                          onClick={() => setSelectedSessionId(log.session_id)}
-                          className="p-2 text-primary bg-primary/10 hover:bg-primary/15 rounded-lg transition-colors inline-flex items-center"
-                          title="Lihat Timeline Sesi"
-                        >
-                          <span className="material-symbols-outlined text-[18px]">timeline</span>
-                        </button>
-                        <button
-                          onClick={() => handleDeleteSingle(log.id)}
-                          className="p-2 text-rose-500 bg-rose-50 hover:bg-rose-100 rounded-lg transition-colors inline-flex items-center"
-                          title="Hapus Log"
-                        >
-                          <span className="material-symbols-outlined text-[18px]">delete</span>
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
+        {/* Header kolom (desktop) */}
+        <div className="hidden grid-cols-[3rem_9rem_minmax(0,1fr)_10rem_11rem_6.5rem] items-center gap-3 border-b border-outline-variant/30 px-2 py-2.5 text-[11px] font-bold uppercase tracking-wider text-on-surface-variant md:grid">
+          <label className="flex h-11 w-11 cursor-pointer items-center justify-center">
+            <input type="checkbox" className="h-4 w-4 rounded accent-primary" checked={allChecked} onChange={() => setSelectedIds(allChecked ? [] : logs.map((l) => l.id))} aria-label="Pilih semua" />
+          </label>
+          <span>Waktu</span>
+          <span>Kampanye</span>
+          <span>Event</span>
+          <span>Perangkat</span>
+          <span className="text-right">Aksi</span>
         </div>
 
-        {/* Pagination */}
+        {loading ? (
+          <div className="space-y-3 p-4">
+            {Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-12" />)}
+          </div>
+        ) : logs.length === 0 ? (
+          <EmptyState icon="manage_search" title="Belum ada aktivitas" description="Coba ubah kampanye, jenis event, atau rentang waktu." />
+        ) : (
+          <ul className="divide-y divide-outline-variant/20 p-1.5 md:p-0">
+            {logs.map((log, i) => {
+              const checked = selectedIds.includes(log.id);
+              const d = new Date(log.created_at);
+              return (
+                <motion.li
+                  key={log.id}
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: Math.min(i, 12) * 0.025 }}
+                  className={`flex items-center gap-3 px-1 py-2.5 md:grid md:grid-cols-[3rem_9rem_minmax(0,1fr)_10rem_11rem_6.5rem] md:px-2 ${checked ? 'bg-error/[0.04]' : ''}`}
+                >
+                  <label className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center">
+                    <input type="checkbox" className="h-4 w-4 rounded accent-primary" checked={checked} onChange={() => toggleOne(log.id)} aria-label="Pilih log" />
+                  </label>
+
+                  {/* HP: blok ringkas; desktop: kolom */}
+                  <div className="min-w-0 flex-1 md:contents">
+                    <div className="hidden md:block">
+                      <p className="text-sm font-bold text-on-surface">{format(d, 'dd MMM yyyy', { locale: id })}</p>
+                      <p className="text-xs tabular-nums text-on-surface-variant">{format(d, 'HH:mm:ss')}</p>
+                    </div>
+                    <p className="truncate text-[15px] font-semibold text-on-surface md:text-sm">{log.campaign?.title || '—'}</p>
+                    <div className="mt-1 flex flex-wrap items-center gap-2 md:mt-0">
+                      <EventPill type={log.event_type} />
+                      <span className="text-xs text-outline md:hidden">{format(d, 'dd MMM, HH:mm', { locale: id })}</span>
+                    </div>
+                    <p className="mt-1 flex items-center gap-1 truncate text-xs text-on-surface-variant md:mt-0">
+                      <span className="material-symbols-outlined text-[16px]">{log.device_type === 'mobile' ? 'smartphone' : 'computer'}</span>
+                      <span className="capitalize">{log.device_type || '-'}</span>
+                      <span className="truncate font-mono text-outline">· {log.ip_address}</span>
+                    </p>
+                  </div>
+
+                  <div className="flex shrink-0 items-center justify-end gap-1">
+                    <button
+                      onClick={() => setSelectedSessionId(log.session_id)}
+                      className="flex h-11 w-11 items-center justify-center rounded-xl text-primary transition-colors hover:bg-primary/8"
+                      title="Lihat perjalanan sesi"
+                      aria-label="Lihat perjalanan sesi"
+                    >
+                      <span className="material-symbols-outlined text-[20px]">timeline</span>
+                    </button>
+                    <button
+                      onClick={() => handleDeleteSingle(log.id)}
+                      className="flex h-11 w-11 items-center justify-center rounded-xl text-on-surface-variant transition-colors hover:bg-error/8 hover:text-error"
+                      title="Hapus log"
+                      aria-label="Hapus log"
+                    >
+                      <span className="material-symbols-outlined text-[20px]">delete</span>
+                    </button>
+                  </div>
+                </motion.li>
+              );
+            })}
+          </ul>
+        )}
+
         {!loading && totalItems > 0 && (
-          <div className="p-4 border-t border-outline-variant/15 flex items-center justify-between bg-surface-container-low/50">
-            <span className="text-sm text-on-surface-variant">
-              Menampilkan <span className="font-bold text-on-surface">{(page - 1) * 15 + 1}</span> - <span className="font-bold text-on-surface">{Math.min(page * 15, totalItems)}</span> dari <span className="font-bold text-on-surface">{totalItems}</span> log
-            </span>
-            
-            <div className="flex gap-1">
-              <button
-                onClick={() => handlePageChange(page - 1)}
-                disabled={page === 1}
-                className="w-8 h-8 flex items-center justify-center rounded-lg border border-outline-variant/25 text-on-surface-variant hover:bg-surface-container disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-              >
-                <span className="material-symbols-outlined text-[18px]">chevron_left</span>
+          <div className="flex items-center justify-between gap-3 border-t border-outline-variant/30 px-4 py-3">
+            <p className="text-xs text-on-surface-variant">
+              <span className="font-bold tabular-nums text-on-surface">{(page - 1) * 15 + 1}–{Math.min(page * 15, totalItems)}</span> dari <span className="font-bold tabular-nums text-on-surface">{totalItems}</span>
+            </p>
+            <div className="flex items-center gap-1">
+              <button onClick={() => setPage(page - 1)} disabled={page === 1} className="flex h-11 w-11 items-center justify-center rounded-xl text-on-surface-variant hover:bg-primary/5 hover:text-primary disabled:opacity-30" aria-label="Halaman sebelumnya">
+                <span className="material-symbols-outlined">chevron_left</span>
               </button>
-              
-              <div className="px-4 h-8 flex items-center justify-center text-sm font-bold text-on-surface">
-                {page} / {totalPages}
-              </div>
-
-              <button
-                onClick={() => handlePageChange(page + 1)}
-                disabled={page === totalPages}
-                className="w-8 h-8 flex items-center justify-center rounded-lg border border-outline-variant/25 text-on-surface-variant hover:bg-surface-container disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-              >
-                <span className="material-symbols-outlined text-[18px]">chevron_right</span>
+              <span className="px-2 text-sm font-semibold tabular-nums">{page} / {totalPages}</span>
+              <button onClick={() => setPage(page + 1)} disabled={page === totalPages} className="flex h-11 w-11 items-center justify-center rounded-xl text-on-surface-variant hover:bg-primary/5 hover:text-primary disabled:opacity-30" aria-label="Halaman berikutnya">
+                <span className="material-symbols-outlined">chevron_right</span>
               </button>
             </div>
           </div>
         )}
-      </div>
+      </section>
 
-      <SessionTimeline 
-        isOpen={!!selectedSessionId} 
-        sessionId={selectedSessionId} 
-        onClose={() => setSelectedSessionId('')} 
-      />
+      {/* Aksi massal melayang */}
+      <AnimatePresence>
+        {selectedIds.length > 0 && (
+          <motion.div
+            className="fixed inset-x-3 bottom-[calc(max(0.75rem,env(safe-area-inset-bottom))+5.5rem)] z-40 flex items-center gap-3 rounded-2xl bg-inverse-surface px-4 py-3 text-inverse-on-surface shadow-float-hover md:inset-x-auto md:bottom-6 md:right-8 md:min-w-[24rem]"
+            initial={{ y: 80, opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            exit={{ y: 80, opacity: 0 }}
+            transition={springSoft}
+          >
+            <span className="text-sm font-bold tabular-nums">{selectedIds.length} dipilih</span>
+            <button onClick={() => setSelectedIds([])} className="min-h-9 px-2 text-sm font-semibold text-inverse-on-surface/70 underline underline-offset-2">Batal</button>
+            <Button variant="danger" size="sm" icon="delete_sweep" onClick={handleBulkDelete} className="ml-auto">Hapus</Button>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <SessionTimeline isOpen={!!selectedSessionId} sessionId={selectedSessionId} onClose={() => setSelectedSessionId('')} />
     </div>
   );
 }

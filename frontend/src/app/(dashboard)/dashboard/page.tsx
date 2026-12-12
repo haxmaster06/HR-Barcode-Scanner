@@ -2,11 +2,26 @@
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
+import { motion } from 'framer-motion';
 import echo from '@/lib/echo';
 import {
-  AreaChart, Area, BarChart, Bar, PieChart, Pie, Cell,
+  AreaChart, Area, BarChart, Bar,
   XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend
 } from 'recharts';
+import CountUp from '@/components/ui/CountUp';
+import SegmentedControl from '@/components/ui/SegmentedControl';
+import StatusPill from '@/components/ui/StatusPill';
+import Skeleton from '@/components/ui/Skeleton';
+import EmptyState from '@/components/ui/EmptyState';
+
+interface Placement {
+  id: number;
+  title: string;
+  department?: string;
+  location?: string;
+  applicants_count: number;
+  priority?: string;
+}
 
 interface DashboardData {
   stats: {
@@ -22,38 +37,75 @@ interface DashboardData {
   status_pipeline: { [key: string]: number };
   recent_applicants: { id: number; name: string; role: string; status: string; time_ago: string; initials: string }[];
   device_breakdown: { [key: string]: number };
-  priority_placements: any[];
+  priority_placements: Placement[];
 }
 
 // Warna dipakai hanya untuk MAKNA (status/kategori), selaras design system brand.
-const STATUS_COLORS: Record<string, string> = { Pending: '#005ac2', Interviewing: '#eda100', Qualified: '#1b6d2f', Rejected: '#ba1a1a' };
+const PIPELINE: { key: string; label: string; color: string }[] = [
+  { key: 'Pending', label: 'Baru', color: '#005ac2' },
+  { key: 'Interviewing', label: 'Interview', color: '#eda100' },
+  { key: 'Qualified', label: 'Diterima', color: '#1b6d2f' },
+  { key: 'Rejected', label: 'Ditolak', color: '#ba1a1a' },
+];
 const DEVICE_COLORS: Record<string, string> = { Mobile: '#2a78d6', Desktop: '#1baf7a', Tablet: '#4a3aa7', Unknown: '#94a3b8' };
+const DEVICE_LABELS: Record<string, string> = { Mobile: 'Ponsel', Desktop: 'Komputer', Tablet: 'Tablet', Unknown: 'Lainnya' };
 const SERIES_PRIMARY = '#005ac2';
 const SERIES_QUALIFIED = '#1baf7a';
-
-const STATUS_CHIP: Record<string, string> = {
-  pending: 'bg-primary/10 text-primary',
-  interviewing: 'bg-amber-500/10 text-amber-600',
-  qualified: 'bg-success/10 text-success',
-  rejected: 'bg-error/10 text-error',
+const PRIORITY: Record<string, { label: string; className: string }> = {
+  high: { label: 'Prioritas tinggi', className: 'text-error ring-error/25' },
+  medium: { label: 'Sedang', className: 'text-amber-800 ring-amber-300/70' },
+  low: { label: 'Rendah', className: 'text-on-surface-variant ring-outline-variant/50' },
 };
 
-const CustomTooltip = ({ active, payload, label }: any) => {
-  if (active && payload && payload.length) {
-    return (
-      <div className="bg-inverse-surface text-inverse-on-surface px-4 py-2.5 rounded-xl shadow-2xl text-xs">
-        <p className="font-bold mb-1">{label}</p>
-        {payload.map((entry: any, i: number) => (
-          <p key={i} className="font-medium flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full" style={{ backgroundColor: entry.color }} />
-            {entry.name}: <span className="font-bold">{entry.value}</span>
-          </p>
-        ))}
+interface TooltipEntry { color?: string; name?: string; value?: number }
+const ChartTooltip = ({ active, payload, label }: { active?: boolean; payload?: TooltipEntry[]; label?: string }) => {
+  if (!active || !payload?.length) return null;
+  return (
+    <div className="rounded-xl bg-inverse-surface px-4 py-2.5 text-xs text-inverse-on-surface shadow-2xl">
+      <p className="mb-1 font-bold">{label}</p>
+      {payload.map((entry, i) => (
+        <p key={i} className="flex items-center gap-2 font-medium">
+          <span className="h-2 w-2 rounded-full" style={{ backgroundColor: entry.color }} />
+          {entry.name}: <span className="font-bold">{entry.value}</span>
+        </p>
+      ))}
+    </div>
+  );
+};
+
+const greeting = () => {
+  const h = new Date().getHours();
+  return h < 11 ? 'Selamat pagi' : h < 15 ? 'Selamat siang' : h < 19 ? 'Selamat sore' : 'Selamat malam';
+};
+
+const trendTone = (t: string) =>
+  t.trim().startsWith('-') ? 'bg-error/10 text-error' : /^\+?\d/.test(t.trim()) && !/^\+?0%?$/.test(t.trim()) ? 'bg-success/10 text-success' : 'bg-primary/8 text-on-surface-variant';
+
+/** Kartu melayang dengan masuk bertahap. */
+function Panel({ className = '', delay = 0, children }: { className?: string; delay?: number; children: React.ReactNode }) {
+  return (
+    <motion.section
+      initial={{ opacity: 0, y: 18 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.55, delay, ease: [0.22, 1, 0.36, 1] }}
+      className={`rounded-2xl bg-white p-5 shadow-float md:p-6 ${className}`}
+    >
+      {children}
+    </motion.section>
+  );
+}
+
+function PanelHead({ title, subtitle, action }: { title: string; subtitle?: string; action?: React.ReactNode }) {
+  return (
+    <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
+      <div>
+        <h2 className="font-headline text-lg font-extrabold text-on-surface">{title}</h2>
+        {subtitle && <p className="mt-0.5 text-sm text-on-surface-variant">{subtitle}</p>}
       </div>
-    );
-  }
-  return null;
-};
+      {action}
+    </div>
+  );
+}
 
 export default function BerandaPage() {
   const [data, setData] = useState<DashboardData | null>(null);
@@ -66,15 +118,10 @@ export default function BerandaPage() {
       try {
         const token = localStorage.getItem('token');
         const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:7100'}/api/dashboard`, {
-          headers: {
-            'Accept': 'application/json',
-            'Authorization': `Bearer ${token}`
-          }
+          headers: { Accept: 'application/json', Authorization: `Bearer ${token}` },
         });
         const result = await response.json();
-        if (result.status === 'success') {
-          setData(result.data);
-        }
+        if (result.status === 'success') setData(result.data);
       } catch (error) {
         console.error('Gagal mengambil data dashboard:', error);
       } finally {
@@ -86,340 +133,294 @@ export default function BerandaPage() {
 
     if (echo) {
       const channel = echo.channel('applicants');
-      const handleApplicantApplied = () => fetchDashboard(false);
-      const handleApplicantSubmitted = () => fetchDashboard(false);
-
-      channel.listen('.applicant.applied', handleApplicantApplied);
-      channel.listen('ApplicantSubmitted', handleApplicantSubmitted);
-
+      const refresh = () => fetchDashboard(false);
+      channel.listen('.applicant.applied', refresh);
+      channel.listen('ApplicantSubmitted', refresh);
       return () => {
-        channel.stopListening('.applicant.applied', handleApplicantApplied);
-        channel.stopListening('ApplicantSubmitted', handleApplicantSubmitted);
+        channel.stopListening('.applicant.applied', refresh);
+        channel.stopListening('ApplicantSubmitted', refresh);
       };
     }
   }, []);
 
   if (loading) {
     return (
-      <div className="space-y-8 animate-pulse">
-        <div>
-          <div className="h-9 bg-surface-container-high rounded-lg w-72 mb-2"></div>
-          <div className="h-4 bg-surface-container rounded-lg w-96"></div>
+      <div className="space-y-6">
+        <Skeleton className="h-9 w-64" />
+        <div className="grid gap-4 lg:grid-cols-5">
+          <Skeleton className="h-52 lg:col-span-3" />
+          <Skeleton className="h-52 lg:col-span-2" />
         </div>
-        <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
-          {[...Array(6)].map((_, i) => (
-            <div key={i} className="bg-surface-container-lowest rounded-2xl p-5 h-32 border border-outline-variant/10"></div>
-          ))}
-        </div>
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <div className="lg:col-span-2 bg-surface-container-lowest rounded-2xl h-80 border border-outline-variant/10"></div>
-          <div className="bg-surface-container-lowest rounded-2xl h-80 border border-outline-variant/10"></div>
-        </div>
+        <Skeleton className="h-20" />
+        <Skeleton className="h-80" />
       </div>
     );
   }
 
-  const statusData = Object.entries(data?.status_pipeline || {}).map(([name, value]) => ({ name, value }));
-  const totalStatus = statusData.reduce((sum, d) => sum + d.value, 0);
-
+  const stats = data?.stats;
+  const pipeline = PIPELINE.map((p) => ({ ...p, value: data?.status_pipeline?.[p.key] ?? 0 }));
+  const pipelineTotal = pipeline.reduce((sum, p) => sum + p.value, 0);
   const deviceData = Object.entries(data?.device_breakdown || {}).map(([name, value]) => ({ name, value }));
   const totalDevices = deviceData.reduce((sum, d) => sum + d.value, 0);
+  const trend = stats?.total_applicants.trend || '+0%';
 
-  const trendTone = (t: string) =>
-    t.trim().startsWith('-') ? 'bg-error/10 text-error'
-      : /^\+?\d/.test(t.trim()) ? 'bg-success/10 text-success'
-        : 'bg-surface-container-high text-on-surface-variant';
-
-  const stats = [
-    { title: 'Total Pelamar', value: data?.stats.total_applicants.value || 0, trend: data?.stats.total_applicants.trend || '+0%', icon: 'group', accent: 'text-primary', tint: 'bg-primary/10' },
-    { title: 'Terkualifikasi', value: data?.stats.qualified_candidates.value || 0, trend: `${data?.stats.qualified_candidates.match_rate || 0}% Match`, icon: 'verified', accent: 'text-success', tint: 'bg-success/10' },
-    { title: 'Ditolak', value: data?.stats.rejected.value || 0, trend: data?.stats.rejected.trend || '+0%', icon: 'person_off', accent: 'text-error', tint: 'bg-error/10' },
-    { title: 'Kampanye Aktif', value: data?.stats.active_campaigns.value || 0, trend: 'Berjalan', icon: 'campaign', accent: 'text-primary', tint: 'bg-primary/10' },
-    { title: 'Rata-rata Skor', value: data?.stats?.avg_score?.value || 0, trend: 'Keseluruhan', icon: 'analytics', accent: 'text-primary', tint: 'bg-primary/10' },
-    { title: 'Skor Tertinggi', value: data?.stats?.high_score?.value || 0, trend: 'Top', icon: 'military_tech', accent: 'text-tertiary', tint: 'bg-tertiary/10' },
+  const metrics = [
+    { label: 'Kampanye aktif', value: stats?.active_campaigns.value || 0, href: '/dashboard/campaigns' },
+    { label: 'Rata-rata skor', value: stats?.avg_score?.value || 0 },
+    { label: 'Skor tertinggi', value: stats?.high_score?.value || 0 },
+    { label: 'Tingkat lolos', value: stats?.qualified_candidates.match_rate || 0, suffix: '%' },
   ];
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-5 md:space-y-6">
       {/* Header */}
-      <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 hbm-reveal">
-        <div>
-          <div className="flex items-center gap-2 mb-1.5">
-            <span className="relative flex h-2 w-2">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-success/60"></span>
-              <span className="relative inline-flex rounded-full h-2 w-2 bg-success"></span>
-            </span>
-            <span className="text-[11px] font-bold uppercase tracking-[0.15em] text-on-surface-variant">Live · Realtime</span>
-          </div>
-          <h1 className="text-2xl sm:text-3xl font-headline font-extrabold text-on-surface tracking-tight">
-            Ringkasan Performa
-          </h1>
-          <p className="text-on-surface-variant text-sm mt-1">
-            Aktivitas terbaru pada kampanye rekrutmen Anda.
-          </p>
-        </div>
+      <header className="hbm-reveal">
+        <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-on-surface-variant">
+          <span className="relative flex h-2 w-2">
+            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-success/60" />
+            <span className="relative inline-flex h-2 w-2 rounded-full bg-success" />
+          </span>
+          Realtime
+        </p>
+        <h1 className="mt-1 font-headline text-3xl font-extrabold tracking-tight text-on-surface" suppressHydrationWarning>
+          {greeting()} 👋
+        </h1>
+        <p className="mt-1 text-sm text-on-surface-variant">Ini ringkasan rekrutmen Anda hari ini.</p>
       </header>
 
-      {/* Stats Grid */}
-      <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
-        {stats.map((stat, i) => (
-          <div
-            key={stat.title}
-            style={{ animationDelay: `${i * 60}ms` }}
-            className="group bg-surface-container-lowest rounded-2xl p-5 border border-outline-variant/12 hover:border-primary/25 hover:shadow-lg hover:shadow-primary/5 hover:-translate-y-0.5 transition-all duration-300 hbm-reveal"
-          >
-            <div className="flex items-start justify-between mb-4">
-              <div className={`w-11 h-11 rounded-xl ${stat.tint} flex items-center justify-center`}>
-                <span className={`material-symbols-outlined text-xl ${stat.accent}`}>{stat.icon}</span>
-              </div>
-              <span className={`text-[10px] font-bold px-2 py-1 rounded-lg ${trendTone(stat.trend)}`}>
-                {stat.trend}
-              </span>
-            </div>
-            <p className="text-[11px] font-semibold text-on-surface-variant uppercase tracking-wider mb-1">{stat.title}</p>
-            <p className="text-3xl font-extrabold text-on-surface font-headline tabular-nums">{stat.value.toLocaleString()}</p>
-          </div>
-        ))}
-      </div>
-
-      {/* Charts Row */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Trend Chart */}
-        <div className="lg:col-span-2 bg-surface-container-lowest rounded-2xl p-6 border border-outline-variant/12">
-          <div className="flex items-center justify-between mb-6 gap-3">
+      {/* Bento: hero KPI (lebar) + pipeline (sempit) — ukuran & isi berbeda, bukan kartu kembar */}
+      <div className="grid gap-4 md:gap-5 lg:grid-cols-5">
+        <Panel className="relative flex flex-col overflow-hidden lg:col-span-3">
+          <div className="flex items-start justify-between gap-3">
             <div>
-              <h4 className="font-headline font-bold text-lg text-on-surface">Tren Pelamar</h4>
-              <p className="text-xs text-on-surface-variant mt-0.5">Volume pendaftaran kandidat</p>
+              <p className="text-sm font-semibold text-on-surface-variant">Total pelamar</p>
+              <p className="mt-1 font-headline text-6xl font-extrabold leading-none tracking-tight text-on-surface">
+                <CountUp value={stats?.total_applicants.value || 0} />
+              </p>
             </div>
-            <div className="flex bg-surface-container rounded-xl p-1 gap-1 shrink-0">
-              {(['daily', 'monthly'] as const).map((mode) => (
-                <button
-                  key={mode}
-                  onClick={() => setChartMode(mode)}
-                  className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all duration-200 ${chartMode === mode ? 'bg-surface-container-lowest text-on-surface shadow-sm' : 'text-on-surface-variant hover:text-on-surface'}`}
-                >
-                  {mode === 'daily' ? '30 Hari' : '6 Bulan'}
-                </button>
-              ))}
-            </div>
+            <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${trendTone(trend)}`} title="Dibanding periode sebelumnya">
+              {trend}
+            </span>
           </div>
-          <div className="h-72">
+          <div className="-mx-5 -mb-5 mt-4 h-24 flex-1 md:-mx-6 md:-mb-6 lg:min-h-24">
             <ResponsiveContainer width="100%" height="100%">
-              {chartMode === 'monthly' ? (
-                <BarChart data={data?.monthly_summary || []} barGap={6}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#c3c6cf" strokeOpacity={0.4} vertical={false} />
-                  <XAxis dataKey="month" tick={{ fontSize: 11, fill: '#43474e' }} axisLine={false} tickLine={false} />
-                  <YAxis tick={{ fontSize: 11, fill: '#43474e' }} axisLine={false} tickLine={false} width={35} allowDecimals={false} />
-                  <Tooltip cursor={{ fill: '#005ac2', fillOpacity: 0.05 }} content={<CustomTooltip />} />
-                  <Legend wrapperStyle={{ fontSize: '12px', fontWeight: 600 }} iconType="circle" iconSize={8} />
-                  <Bar dataKey="count" name="Total Pelamar" fill={SERIES_PRIMARY} radius={[4, 4, 0, 0]} maxBarSize={36} animationDuration={700} />
-                  <Bar dataKey="qualified" name="Terkualifikasi" fill={SERIES_QUALIFIED} radius={[4, 4, 0, 0]} maxBarSize={36} animationDuration={700} />
-                </BarChart>
-              ) : (
-                <AreaChart data={data?.velocity || []}>
-                  <defs>
-                    <linearGradient id="colorCount" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor={SERIES_PRIMARY} stopOpacity={0.28} />
-                      <stop offset="95%" stopColor={SERIES_PRIMARY} stopOpacity={0} />
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#c3c6cf" strokeOpacity={0.4} vertical={false} />
-                  <XAxis dataKey="day" tick={{ fontSize: 10, fill: '#43474e' }} axisLine={false} tickLine={false} interval={2} />
-                  <YAxis tick={{ fontSize: 11, fill: '#43474e' }} axisLine={false} tickLine={false} width={30} allowDecimals={false} />
-                  <Tooltip content={<CustomTooltip />} />
-                  <Area
-                    type="monotone"
-                    dataKey="count"
-                    name="Pelamar"
-                    stroke={SERIES_PRIMARY}
-                    strokeWidth={2.5}
-                    fill="url(#colorCount)"
-                    dot={{ r: 3, fill: SERIES_PRIMARY, strokeWidth: 0 }}
-                    activeDot={{ r: 6, fill: SERIES_PRIMARY, stroke: '#fff', strokeWidth: 3 }}
-                    animationDuration={700}
-                  />
-                </AreaChart>
-              )}
+              <AreaChart data={data?.velocity || []} margin={{ top: 4, right: 0, bottom: 0, left: 0 }}>
+                <defs>
+                  <linearGradient id="spark" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor={SERIES_PRIMARY} stopOpacity={0.25} />
+                    <stop offset="100%" stopColor={SERIES_PRIMARY} stopOpacity={0} />
+                  </linearGradient>
+                </defs>
+                <Tooltip content={<ChartTooltip />} cursor={{ stroke: SERIES_PRIMARY, strokeOpacity: 0.3 }} />
+                <Area type="monotone" dataKey="count" name="Pelamar" stroke={SERIES_PRIMARY} strokeWidth={2.5} fill="url(#spark)" animationDuration={1200} />
+              </AreaChart>
             </ResponsiveContainer>
           </div>
-        </div>
+          <p className="pointer-events-none absolute bottom-3 right-5 text-[11px] font-semibold text-outline md:right-6">30 hari terakhir</p>
+        </Panel>
 
-        {/* Status Pipeline Donut */}
-        <div className="bg-surface-container-lowest rounded-2xl p-6 border border-outline-variant/12">
-          <h4 className="font-headline font-bold text-lg text-on-surface mb-1">Pipeline Status</h4>
-          <p className="text-xs text-on-surface-variant mb-4">Distribusi pelamar saat ini</p>
-          <div className="h-[240px] relative">
-            <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-              <span className="text-3xl font-extrabold text-on-surface font-headline tabular-nums">{totalStatus}</span>
-              <span className="text-[10px] font-semibold text-on-surface-variant uppercase tracking-wider">Total</span>
-            </div>
-            <ResponsiveContainer width="100%" height="100%">
-              <PieChart margin={{ top: 4, right: 4, bottom: 4, left: 4 }}>
-                <Pie data={statusData} cx="50%" cy="50%" innerRadius="60%" outerRadius="90%" paddingAngle={3} dataKey="value" strokeWidth={0} animationDuration={700}>
-                  {statusData.map((entry, index) => (
-                    <Cell key={`cell-${index}`} fill={STATUS_COLORS[entry.name] || '#94a3b8'} />
-                  ))}
-                </Pie>
-                <Tooltip
-                  content={({ active, payload }) => {
-                    if (active && payload && payload.length) {
-                      const d = payload[0];
-                      const pct = totalStatus > 0 ? Math.round(((d.value as number) / totalStatus) * 100) : 0;
-                      return (
-                        <div className="bg-inverse-surface text-inverse-on-surface px-4 py-2.5 rounded-xl shadow-2xl text-xs">
-                          <p className="font-bold">{d.name}</p>
-                          <p className="opacity-80">{d.value} pelamar ({pct}%)</p>
-                        </div>
-                      );
-                    }
-                    return null;
-                  }}
+        <Panel className="lg:col-span-2" delay={0.08}>
+          <PanelHead title="Pipeline" subtitle={`${pipelineTotal.toLocaleString('id-ID')} pelamar dalam proses`} />
+          {/* Satu batang bertumpuk: proporsi tiap status terlihat sekilas */}
+          <div className="flex h-3 gap-0.5 overflow-hidden rounded-full bg-primary/8">
+            {pipeline.map((p, i) =>
+              p.value > 0 ? (
+                <motion.div
+                  key={p.key}
+                  className="h-full origin-left"
+                  style={{ width: `${(p.value / Math.max(pipelineTotal, 1)) * 100}%`, backgroundColor: p.color }}
+                  initial={{ scaleX: 0 }}
+                  animate={{ scaleX: 1 }}
+                  transition={{ duration: 0.8, delay: 0.25 + i * 0.12, ease: [0.16, 1, 0.3, 1] }}
+                  title={`${p.label}: ${p.value}`}
                 />
-              </PieChart>
-            </ResponsiveContainer>
-          </div>
-          <div className="space-y-2.5 mt-2">
-            {statusData.map((item) => (
-              <div key={item.name} className="flex items-center justify-between text-xs">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: STATUS_COLORS[item.name] || '#94a3b8' }}></div>
-                  <span className="text-on-surface-variant font-medium">{item.name}</span>
-                </div>
-                <span className="font-bold text-on-surface tabular-nums">{item.value}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
-
-      {/* Bottom Row */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Priority Placements */}
-        <div className="lg:col-span-2 bg-surface-container-lowest rounded-2xl p-6 border border-outline-variant/12">
-          <div className="flex justify-between items-center mb-6">
-            <div>
-              <h4 className="font-headline font-bold text-lg text-on-surface">Kampanye Aktif</h4>
-              <p className="text-xs text-on-surface-variant mt-0.5">Lowongan yang sedang berjalan</p>
-            </div>
-            <Link href="/dashboard/campaigns" className="text-primary text-xs font-bold hover:text-primary-dim transition-colors flex items-center gap-1 shrink-0">
-              Lihat Semua <span className="material-symbols-outlined text-sm">arrow_forward</span>
-            </Link>
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {(data?.priority_placements || []).map((job) => (
-              <Link
-                href={`/dashboard/applicants?campaign=${encodeURIComponent(job.title)}`}
-                key={job.id}
-                className="p-4 rounded-xl border border-outline-variant/12 hover:border-primary/25 hover:shadow-md hover:shadow-primary/5 hover:-translate-y-0.5 transition-all duration-300 group block bg-surface-container-lowest"
-              >
-                <div className="flex items-center gap-3 mb-3">
-                  <div className="w-10 h-10 bg-primary/8 rounded-lg flex items-center justify-center group-hover:bg-primary/15 transition-colors">
-                    <span className="material-symbols-outlined text-primary text-lg">work</span>
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-bold text-on-surface truncate group-hover:text-primary transition-colors">{job.title}</p>
-                    <p className="text-[11px] text-on-surface-variant truncate">{job.department || '-'} • {job.location || '-'}</p>
-                  </div>
-                </div>
-                <div className="flex justify-between items-center">
-                  <div className="text-xs text-on-surface-variant">
-                    <span className="font-bold text-primary tabular-nums">{job.applicants_count}</span> Pelamar
-                  </div>
-                  <span className={`text-[10px] font-bold px-2.5 py-1 rounded-lg uppercase ${
-                    job.priority === 'high' ? 'bg-error/10 text-error'
-                      : job.priority === 'medium' ? 'bg-amber-500/10 text-amber-600'
-                        : 'bg-surface-container-high text-on-surface-variant'
-                  }`}>
-                    {job.priority || 'normal'}
-                  </span>
-                </div>
-              </Link>
-            ))}
-            {(!data?.priority_placements || data.priority_placements.length === 0) && (
-              <div className="col-span-2 py-12 text-center bg-surface-container-low rounded-xl border border-dashed border-outline-variant/25">
-                <span className="material-symbols-outlined text-4xl text-outline-variant/40 mb-2 block">campaign</span>
-                <p className="text-on-surface-variant text-sm font-medium">Belum ada kampanye aktif.</p>
-                <Link href="/dashboard/campaigns?create=true" className="text-primary text-xs font-bold mt-2 inline-block hover:underline">Buat Kampanye Baru</Link>
-              </div>
+              ) : null,
             )}
           </div>
-        </div>
-
-        {/* Recent Applicants */}
-        <div className="bg-surface-container-lowest rounded-2xl p-6 border border-outline-variant/12">
-          <div className="flex items-center justify-between mb-5">
-            <div>
-              <h4 className="font-headline font-bold text-lg text-on-surface">Pelamar Terbaru</h4>
-              <p className="text-xs text-on-surface-variant mt-0.5">Baru saja mendaftar</p>
-            </div>
-            <Link href="/dashboard/applicants" className="text-primary text-xs font-bold hover:text-primary-dim transition-colors shrink-0">
-              Semua
-            </Link>
-          </div>
-          <div className="space-y-1.5">
-            {(data?.recent_applicants || []).map((talent) => (
-              <Link
-                href={`/dashboard/applicants?focus=${talent.id}#applicant-detail-pane`}
-                key={talent.id}
-                className="flex items-center gap-3.5 p-2.5 rounded-xl hover:bg-surface-container transition-colors group block"
-              >
-                <div className="w-10 h-10 rounded-xl bg-primary/8 flex items-center justify-center text-primary font-bold text-[11px] shrink-0">
-                  {talent.initials}
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-bold text-on-surface truncate group-hover:text-primary transition-colors">{talent.name}</p>
-                  <p className="text-[11px] text-on-surface-variant truncate">{talent.role}</p>
-                </div>
-                <div className="flex flex-col items-end gap-1 shrink-0">
-                  <span className="text-[10px] text-on-surface-variant">{talent.time_ago}</span>
-                  <span className={`text-[9px] font-bold px-2 py-0.5 rounded uppercase ${STATUS_CHIP[talent.status] || 'bg-surface-container-high text-on-surface-variant'}`}>
-                    {talent.status}
-                  </span>
-                </div>
-              </Link>
+          <ul className="mt-4 divide-y divide-outline-variant/25">
+            {pipeline.map((p) => (
+              <li key={p.key} className="flex items-center gap-3 py-2.5">
+                <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: p.color }} />
+                <span className="flex-1 text-sm text-on-surface-variant">{p.label}</span>
+                <span className="font-headline text-base font-extrabold tabular-nums text-on-surface">{p.value.toLocaleString('id-ID')}</span>
+                <span className="w-10 text-right text-xs tabular-nums text-outline">{pipelineTotal ? Math.round((p.value / pipelineTotal) * 100) : 0}%</span>
+              </li>
             ))}
-            {(!data?.recent_applicants || data.recent_applicants.length === 0) && (
-              <div className="py-8 text-center">
-                <span className="material-symbols-outlined text-3xl text-outline-variant/40 block mb-2">person_search</span>
-                <p className="text-xs text-on-surface-variant">Belum ada pelamar baru.</p>
-              </div>
-            )}
-          </div>
-        </div>
+          </ul>
+        </Panel>
       </div>
 
-      {/* Device Breakdown */}
-      <div className="bg-surface-container-lowest rounded-2xl p-6 border border-outline-variant/12">
-        <h4 className="font-headline font-bold text-lg text-on-surface mb-1">Sumber Perangkat</h4>
-        <p className="text-xs text-on-surface-variant mb-5">Perangkat yang digunakan pelamar untuk mengakses form pendaftaran</p>
+      {/* Strip metrik — satu wadah dengan pemisah, dibaca sebaris */}
+      <motion.dl
+        initial={{ opacity: 0, y: 18 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.55, delay: 0.14, ease: [0.22, 1, 0.36, 1] }}
+        className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl bg-outline-variant/30 shadow-float md:grid-cols-4"
+      >
+        {metrics.map((m) => {
+          const body = (
+            <>
+              <dt className="text-xs font-semibold text-on-surface-variant">{m.label}</dt>
+              <dd className="mt-1 font-headline text-2xl font-extrabold text-on-surface">
+                <CountUp value={m.value} suffix={m.suffix} />
+              </dd>
+            </>
+          );
+          return m.href ? (
+            <Link key={m.label} href={m.href} className="group bg-white px-5 py-4 transition-colors hover:bg-primary/[0.03]">
+              {body}
+            </Link>
+          ) : (
+            <div key={m.label} className="bg-white px-5 py-4">{body}</div>
+          );
+        })}
+      </motion.dl>
 
+      {/* Tren */}
+      <Panel delay={0.2}>
+        <PanelHead
+          title="Tren pelamar"
+          subtitle={chartMode === 'monthly' ? 'Pelamar & yang diterima per bulan' : 'Pendaftar harian, 30 hari terakhir'}
+          action={
+            <SegmentedControl
+              ariaLabel="Rentang grafik"
+              value={chartMode}
+              onChange={setChartMode}
+              options={[{ value: 'monthly', label: '6 bulan' }, { value: 'daily', label: '30 hari' }]}
+              className="w-44 shrink-0"
+            />
+          }
+        />
+        <div className="h-64 md:h-72">
+          <ResponsiveContainer width="100%" height="100%">
+            {chartMode === 'monthly' ? (
+              <BarChart data={data?.monthly_summary || []} barGap={6}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#c3c6cf" strokeOpacity={0.4} vertical={false} />
+                <XAxis dataKey="month" tick={{ fontSize: 12, fill: '#43474e' }} axisLine={false} tickLine={false} />
+                <YAxis tick={{ fontSize: 12, fill: '#43474e' }} axisLine={false} tickLine={false} width={32} allowDecimals={false} />
+                <Tooltip cursor={{ fill: '#005ac2', fillOpacity: 0.05 }} content={<ChartTooltip />} />
+                <Legend wrapperStyle={{ fontSize: '12px', fontWeight: 600 }} iconType="circle" iconSize={8} />
+                <Bar dataKey="count" name="Pelamar" fill={SERIES_PRIMARY} radius={[6, 6, 0, 0]} maxBarSize={36} animationDuration={800} />
+                <Bar dataKey="qualified" name="Diterima" fill={SERIES_QUALIFIED} radius={[6, 6, 0, 0]} maxBarSize={36} animationDuration={800} />
+              </BarChart>
+            ) : (
+              <AreaChart data={data?.velocity || []}>
+                <defs>
+                  <linearGradient id="colorCount" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor={SERIES_PRIMARY} stopOpacity={0.28} />
+                    <stop offset="95%" stopColor={SERIES_PRIMARY} stopOpacity={0} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid strokeDasharray="3 3" stroke="#c3c6cf" strokeOpacity={0.4} vertical={false} />
+                <XAxis dataKey="day" tick={{ fontSize: 11, fill: '#43474e' }} axisLine={false} tickLine={false} interval="preserveStartEnd" minTickGap={16} />
+                <YAxis tick={{ fontSize: 12, fill: '#43474e' }} axisLine={false} tickLine={false} width={30} allowDecimals={false} />
+                <Tooltip content={<ChartTooltip />} />
+                <Area type="monotone" dataKey="count" name="Pelamar" stroke={SERIES_PRIMARY} strokeWidth={2.5} fill="url(#colorCount)" dot={false} activeDot={{ r: 6, fill: SERIES_PRIMARY, stroke: '#fff', strokeWidth: 3 }} animationDuration={800} />
+              </AreaChart>
+            )}
+          </ResponsiveContainer>
+        </div>
+      </Panel>
+
+      {/* Pelamar terbaru (lebih sering dibuka) + kampanye aktif */}
+      <div className="grid gap-4 md:gap-5 lg:grid-cols-5">
+        <Panel className="lg:col-span-3" delay={0.26}>
+          <PanelHead
+            title="Pelamar terbaru"
+            subtitle="Baru saja mendaftar"
+            action={<Link href="/dashboard/applicants" className="flex min-h-11 shrink-0 items-center gap-1 text-sm font-bold text-primary hover:text-primary-dim">Semua <span className="material-symbols-outlined text-[18px]">arrow_forward</span></Link>}
+          />
+          {(data?.recent_applicants || []).length > 0 ? (
+            <ul className="-mx-2 divide-y divide-outline-variant/20">
+              {data!.recent_applicants.map((t, i) => (
+                <motion.li key={t.id} initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.3 + i * 0.05 }}>
+                  <Link href={`/dashboard/applicants?focus=${t.id}`} className="group flex items-center gap-3 rounded-xl px-2 py-3 transition-colors hover:bg-primary/[0.03]">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-sm font-extrabold text-primary">{t.initials}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[15px] font-bold text-on-surface group-hover:text-primary md:text-base">{t.name}</span>
+                      <span className="block truncate text-[13px] text-on-surface-variant md:text-sm">{t.role} · {t.time_ago}</span>
+                    </span>
+                    <StatusPill status={t.status} />
+                  </Link>
+                </motion.li>
+              ))}
+            </ul>
+          ) : (
+            <EmptyState icon="person_search" title="Belum ada pelamar" description="Bagikan QR kampanye untuk mulai menerima lamaran." />
+          )}
+        </Panel>
+
+        <Panel className="lg:col-span-2" delay={0.32}>
+          <PanelHead
+            title="Kampanye aktif"
+            action={<Link href="/dashboard/campaigns" className="flex min-h-11 shrink-0 items-center gap-1 text-sm font-bold text-primary hover:text-primary-dim">Kelola <span className="material-symbols-outlined text-[18px]">arrow_forward</span></Link>}
+          />
+          {(data?.priority_placements || []).length > 0 ? (
+            <ul className="-mx-2 divide-y divide-outline-variant/20">
+              {data!.priority_placements.map((job) => {
+                const prio = PRIORITY[job.priority || ''];
+                return (
+                  <li key={job.id}>
+                    <Link href={`/dashboard/applicants?campaign=${encodeURIComponent(job.title)}`} className="group flex items-center gap-3 rounded-xl px-2 py-3 transition-colors hover:bg-primary/[0.03]">
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-[15px] font-bold text-on-surface group-hover:text-primary md:text-base">{job.title}</span>
+                        <span className="mt-0.5 flex items-center gap-2 truncate text-[13px] text-on-surface-variant md:text-sm">
+                          {[job.department, job.location].filter(Boolean).join(' · ') || '-'}
+                          {prio && <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ring-1 ring-inset ${prio.className}`}>{prio.label}</span>}
+                        </span>
+                      </span>
+                      <span className="text-right">
+                        <span className="block font-headline text-xl font-extrabold tabular-nums text-on-surface">{job.applicants_count}</span>
+                        <span className="block text-[11px] text-outline">pelamar</span>
+                      </span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+            <EmptyState
+              icon="qr_code_scanner"
+              title="Belum ada kampanye aktif"
+              action={<Link href="/dashboard/campaigns?create=true" className="text-sm font-bold text-primary hover:underline">Buat kampanye</Link>}
+            />
+          )}
+        </Panel>
+      </div>
+
+      {/* Sumber perangkat */}
+      <Panel delay={0.38}>
+        <PanelHead title="Perangkat pelamar" subtitle="Dari mana kandidat membuka form pendaftaran" />
         {totalDevices > 0 ? (
-          <div>
-            <div className="flex h-3 w-full rounded-full overflow-hidden mb-4 bg-surface-container gap-0.5">
-              {deviceData.map((item) => (
-                <div
+          <>
+            <div className="mb-4 flex h-3 w-full gap-0.5 overflow-hidden rounded-full bg-primary/8">
+              {deviceData.map((item, i) => (
+                <motion.div
                   key={item.name}
+                  className="h-full origin-left"
                   style={{ width: `${(item.value / totalDevices) * 100}%`, backgroundColor: DEVICE_COLORS[item.name] || '#94a3b8' }}
-                  className="h-full transition-all duration-700"
-                  title={`${item.name}: ${item.value}`}
-                ></div>
+                  initial={{ scaleX: 0 }}
+                  animate={{ scaleX: 1 }}
+                  transition={{ duration: 0.8, delay: 0.45 + i * 0.1, ease: [0.16, 1, 0.3, 1] }}
+                  title={`${DEVICE_LABELS[item.name] ?? item.name}: ${item.value}`}
+                />
               ))}
             </div>
             <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
               {deviceData.map((item) => (
                 <div key={item.name} className="flex items-center gap-2">
-                  <div className="w-3 h-3 rounded" style={{ backgroundColor: DEVICE_COLORS[item.name] || '#94a3b8' }}></div>
-                  <span className="text-on-surface-variant font-medium">{item.name}</span>
-                  <span className="text-on-surface font-bold ml-1 tabular-nums">{item.value}</span>
-                  <span className="text-on-surface-variant text-xs ml-0.5">({Math.round((item.value / totalDevices) * 100)}%)</span>
+                  <span className="h-3 w-3 rounded" style={{ backgroundColor: DEVICE_COLORS[item.name] || '#94a3b8' }} />
+                  <span className="text-on-surface-variant">{DEVICE_LABELS[item.name] ?? item.name}</span>
+                  <span className="font-bold tabular-nums text-on-surface">{item.value}</span>
+                  <span className="text-xs text-outline">({Math.round((item.value / totalDevices) * 100)}%)</span>
                 </div>
               ))}
             </div>
-          </div>
+          </>
         ) : (
-          <div className="py-6 text-center text-on-surface-variant text-sm">Belum ada data analitik perangkat.</div>
+          <p className="py-4 text-center text-sm text-on-surface-variant">Belum ada data perangkat.</p>
         )}
-      </div>
+      </Panel>
     </div>
   );
 }

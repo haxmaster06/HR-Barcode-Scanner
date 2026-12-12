@@ -15,11 +15,11 @@ interface Props {
   /** Area aksi menempel di bawah (tombol simpan/batal). */
   footer?: ReactNode;
   /** Lebar modal di desktop. */
-  size?: 'sm' | 'md' | 'lg' | 'xl';
+  size?: 'sm' | 'md' | 'lg' | 'xl' | '2xl';
   children: ReactNode;
 }
 
-const WIDTHS = { sm: 'md:max-w-sm', md: 'md:max-w-lg', lg: 'md:max-w-2xl', xl: 'md:max-w-4xl' };
+const WIDTHS = { sm: 'md:max-w-sm', md: 'md:max-w-lg', lg: 'md:max-w-2xl', xl: 'md:max-w-4xl', '2xl': 'md:max-w-6xl' };
 
 function useIsDesktop() {
   const [desktop, setDesktop] = useState(false);

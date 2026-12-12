@@ -1,5 +1,6 @@
 'use client';
 
+import { toast } from 'sonner';
 import React, { useState, useEffect, useRef } from 'react';
 
 interface Option {
@@ -207,7 +208,7 @@ export default function SmartAutocomplete({
         fetchOptions(); // Refresh list
       } else {
         const error = await response.json();
-        alert(error.message || 'Gagal menambahkan data master.');
+        toast.error(error.message || 'Gagal menambahkan data master.');
       }
     } catch (err) {
       console.error('Create error:', err);
@@ -218,14 +219,14 @@ export default function SmartAutocomplete({
 
   return (
     <div className="relative" ref={wrapperRef}>
-      <label className="block text-[10px] font-bold uppercase tracking-widest text-outline-variant mb-2 ml-1">{label}</label>
+      <label className="field-label">{label}</label>
       <div className="relative">
         <input
           required={required}
           type="text"
           placeholder={placeholder}
           autoComplete="off"
-          className="input-modern pr-10"
+          className="input-modern min-h-11 pr-10"
           value={searchTerm}
           onChange={(e) => {
             const val = e.target.value;
@@ -252,7 +253,7 @@ export default function SmartAutocomplete({
       </div>
 
       {isOpen && (searchTerm.length > 0 || options.length > 0) && (
-        <div className="absolute z-50 w-full mt-2 bg-surface-container-lowest border border-outline-variant/20 rounded-2xl shadow-2xl overflow-hidden max-h-64 overflow-y-auto animate-in fade-in zoom-in-95 duration-200">
+        <div className="absolute z-50 w-full mt-2 bg-white ring-1 ring-outline-variant/30 rounded-2xl shadow-float-hover overflow-hidden max-h-64 overflow-y-auto animate-in fade-in zoom-in-95 duration-200">
           <div className="p-1.5 space-y-0.5">
             {filteredOptions.length > 0 ? (
               filteredOptions.map((opt) => (
@@ -292,7 +293,7 @@ export default function SmartAutocomplete({
                     <input 
                       type="text" 
                       placeholder="e.g. Technical, Soft Skills, Design"
-                      className="w-full bg-surface-container-lowest border-none rounded-lg px-3 py-2 text-xs focus:ring-1 focus:ring-primary font-medium"
+                      className="input-modern text-xs"
                       value={skillCategory}
                       onChange={(e) => setSkillCategory(e.target.value)}
                       onKeyDown={(e) => e.key === 'Enter' && handleCreateNew()}

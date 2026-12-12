@@ -1,13 +1,22 @@
 'use client';
 
-import { useState, useEffect, Suspense } from 'react';
+import { useState, useEffect, useRef, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
-import Swal from 'sweetalert2';
-import QuestionBuilder from '@/components/dashboard/QuestionBuilder';
-import CampaignCreateModal from '@/components/dashboard/CampaignCreateModal';
-import CampaignEditModal from '@/components/dashboard/CampaignEditModal';
+import { Switch } from '@headlessui/react';
+import { AnimatePresence, motion } from 'framer-motion';
+import { toast } from 'sonner';
 import { QRCodeCanvas } from 'qrcode.react';
+import clsx from 'clsx';
+import QuestionBuilder from '@/components/dashboard/QuestionBuilder';
+import CampaignFormSheet from '@/components/dashboard/CampaignFormSheet';
+import Button from '@/components/ui/Button';
+import Sheet from '@/components/ui/Sheet';
+import SegmentedControl from '@/components/ui/SegmentedControl';
+import EmptyState from '@/components/ui/EmptyState';
+import Skeleton from '@/components/ui/Skeleton';
+import { useConfirm } from '@/components/ui/ConfirmProvider';
+import { springSnappy, springSoft } from '@/lib/motion';
 
 interface Campaign {
   id: number;
@@ -30,49 +39,174 @@ interface Campaign {
   is_scoring_enabled?: boolean;
 }
 
+const API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:7100';
+const PAGE_SIZE = 10;
+
+const PRIORITY: Record<string, { label: string; className: string }> = {
+  high: { label: 'Tinggi', className: 'text-error ring-error/25' },
+  medium: { label: 'Sedang', className: 'text-amber-800 ring-amber-300/70' },
+  low: { label: 'Rendah', className: 'text-on-surface-variant ring-outline-variant/50' },
+};
+const STATUS: Record<string, { label: string; dot: string }> = {
+  active: { label: 'Aktif', dot: 'bg-success' },
+  paused: { label: 'Ditangguhkan', dot: 'bg-amber-500' },
+  closed: { label: 'Ditutup', dot: 'bg-error' },
+};
+
+const applyUrl = (token: string) => `${process.env.NEXT_PUBLIC_APPLICANT_URL || (typeof window !== 'undefined' ? window.location.origin : '')}/${token}`;
+const fmtDate = (d?: string, withTime = false) =>
+  d ? new Date(d).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', ...(withTime ? { hour: '2-digit', minute: '2-digit' } : {}) }) : '';
+
+async function copyText(text: string) {
+  if (navigator.clipboard?.writeText) return navigator.clipboard.writeText(text);
+  // Fallback untuk koneksi non-HTTPS
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  document.body.appendChild(ta);
+  ta.select();
+  document.execCommand('copy');
+  document.body.removeChild(ta);
+}
+
+/** Panel detail: QR (aksi utama), tautan, fakta penting, lalu aksi kelola. */
+function CampaignDetail({ c, onToggleScoring, onBuilder, onEdit, onDelete }: {
+  c: Campaign;
+  onToggleScoring: () => void;
+  onBuilder: () => void;
+  onEdit: () => void;
+  onDelete: () => void;
+}) {
+  const qrRef = useRef<HTMLCanvasElement>(null);
+  const expired = c.barcode_expiry_type === 'limited' && c.expires_at && new Date(c.expires_at) < new Date();
+  const closed = c.closed_at && new Date(c.closed_at) < new Date();
+  const status = STATUS[c.status] ?? { label: c.status, dot: 'bg-outline' };
+
+  const downloadQr = () => {
+    const canvas = qrRef.current;
+    if (!canvas) return;
+    const a = document.createElement('a');
+    a.href = canvas.toDataURL('image/png');
+    a.download = `QR-${c.token}.png`;
+    a.click();
+    toast.success('QR diunduh.');
+  };
+
+  const facts = [
+    { label: 'Pelamar', value: String(c.applicants_count || 0), href: `/dashboard/applicants?campaign=${encodeURIComponent(c.title)}` },
+    { label: 'Status', value: status.label, dot: status.dot },
+    { label: 'Masa berlaku QR', value: c.barcode_expiry_type === 'limited' ? (c.expires_at ? (expired ? 'Sudah kedaluwarsa' : `s.d. ${fmtDate(c.expires_at, true)}`) : 'Tidak diatur') : 'Selamanya', warn: !!expired },
+    { label: 'Batas lamaran', value: c.closed_at ? fmtDate(c.closed_at) : 'Tanpa batas', warn: !!closed },
+    ...(c.min_education?.name ? [{ label: 'Pendidikan min.', value: c.min_education.name }] : []),
+  ];
+
+  return (
+    <article className="overflow-hidden rounded-2xl bg-white shadow-float">
+      <div className="p-5 text-center">
+        <motion.div
+          key={c.token}
+          initial={{ scale: 0.85, rotate: -4, opacity: 0 }}
+          animate={{ scale: 1, rotate: 0, opacity: 1 }}
+          transition={{ type: 'spring', stiffness: 260, damping: 18 }}
+          className="mx-auto aspect-square w-full max-w-[13.5rem] rounded-2xl p-3 ring-1 ring-outline-variant/40"
+        >
+          <QRCodeCanvas
+            ref={qrRef}
+            value={`${applyUrl(c.token)}?ref=qr`}
+            size={240}
+            bgColor="#ffffff"
+            fgColor="#1e293b"
+            level="H"
+            includeMargin
+            style={{ width: '100%', height: '100%' }}
+            imageSettings={{ src: '/logo-hbm-bulat.png', height: 50, width: 50, excavate: false }}
+          />
+        </motion.div>
+        <h2 className="mt-4 font-headline text-xl font-extrabold text-on-surface">{c.title}</h2>
+        <p className="text-sm text-on-surface-variant">{[c.department, c.location].filter(Boolean).join(' · ')}</p>
+        <div className="mt-4 grid grid-cols-2 gap-2">
+          <Button icon="download" onClick={downloadQr}>Unduh QR</Button>
+          <Button
+            variant="secondary"
+            icon="link"
+            onClick={() => copyText(applyUrl(c.token)).then(() => toast.success('Tautan lamaran disalin.'), () => toast.error('Gagal menyalin tautan.'))}
+          >
+            Salin tautan
+          </Button>
+        </div>
+        <p className="mt-2 truncate text-xs text-outline" title={applyUrl(c.token)}>{applyUrl(c.token).replace(/^https?:\/\//, '')}</p>
+      </div>
+
+      <dl className="divide-y divide-outline-variant/20 border-t border-outline-variant/30 px-5">
+        {facts.map((f) => (
+          <div key={f.label} className="flex items-center justify-between gap-3 py-2.5">
+            <dt className="text-sm text-on-surface-variant">{f.label}</dt>
+            <dd className={clsx('flex items-center gap-1.5 text-right text-sm font-semibold', 'warn' in f && f.warn ? 'text-error' : 'text-on-surface')}>
+              {'dot' in f && f.dot && <span className={`h-2 w-2 rounded-full ${f.dot}`} />}
+              {'href' in f && f.href ? <Link href={f.href} className="text-primary hover:underline">{f.value} →</Link> : f.value}
+            </dd>
+          </div>
+        ))}
+        <div className="flex items-center justify-between gap-3 py-2.5">
+          <dt className="text-sm text-on-surface-variant">Penilaian otomatis</dt>
+          <dd>
+            <Switch
+              checked={c.is_scoring_enabled !== false}
+              onChange={onToggleScoring}
+              className="group relative inline-flex h-7 w-12 items-center rounded-full bg-outline-variant transition-colors data-[checked]:bg-primary"
+            >
+              <span className="sr-only">Penilaian otomatis</span>
+              <span className="inline-block h-5 w-5 translate-x-1 rounded-full bg-white shadow transition-transform group-data-[checked]:translate-x-6" />
+            </Switch>
+          </dd>
+        </div>
+      </dl>
+
+      <footer className="flex gap-2 border-t border-outline-variant/30 p-4">
+        <Button variant="secondary" icon="quiz" className="min-w-0 flex-1 px-3" onClick={onBuilder}>Kuesioner</Button>
+        <Button variant="secondary" icon="edit" className="min-w-0 flex-1 px-3" onClick={onEdit}>Edit</Button>
+        <Button variant="secondary" className="w-11 shrink-0 px-0 text-error hover:border-error/40 hover:text-error" onClick={onDelete} aria-label="Hapus kampanye" title="Hapus kampanye">
+          <span className="material-symbols-outlined text-[20px]">delete</span>
+        </Button>
+      </footer>
+    </article>
+  );
+}
+
 function CampaignList() {
+  const confirm = useConfirm();
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [selectedCampaign, setSelectedCampaign] = useState<Campaign | null>(null);
   const [loading, setLoading] = useState(true);
   const [isBuilderOpen, setIsBuilderOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
-  const [copyToast, setCopyToast] = useState(false);
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const [isDeletingBulk, setIsDeletingBulk] = useState(false);
-  
-  // Pagination State
   const [currentPage, setCurrentPage] = useState(1);
-  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
-  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
-  const itemsPerPage = 7; // keep it 7 or 8 so less scrolling
+  const [formMode, setFormMode] = useState<'create' | 'edit' | null>(null);
+  const [mobileDetailOpen, setMobileDetailOpen] = useState(false);
 
   const fetchCampaigns = async () => {
     try {
-      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:7100'}/api/campaigns`, {
-        headers: { 'Accept': 'application/json' }
-      });
+      const response = await fetch(`${API}/api/campaigns`, { headers: { Accept: 'application/json' } });
       const result = await response.json();
       if (result.status === 'success') {
         setCampaigns(result.data);
-        if (result.data.length > 0 && !selectedCampaign) {
-          setSelectedCampaign(result.data[0]);
-        }
+        setSelectedCampaign((prev) => (prev ? result.data.find((c: Campaign) => c.id === prev.id) ?? prev : result.data[0] ?? null));
       }
     } catch (error) {
       console.error('Gagal mengambil data kampanye:', error);
+      toast.error('Gagal memuat kampanye.');
     } finally {
       setLoading(false);
     }
   };
 
-  // Handle ?create=true query param
+  // Handle ?create=true (dari tombol "Buat Kampanye" di menu)
   const searchParams = useSearchParams();
-  
   useEffect(() => {
     if (searchParams.get('create') === 'true') {
-      setIsCreateModalOpen(true);
-      // Remove query param natively to guarantee URL update and prevent auto-open on refresh
+      setFormMode('create');
       window.history.replaceState(null, '', window.location.pathname);
     }
   }, [searchParams]);
@@ -81,665 +215,327 @@ function CampaignList() {
     fetchCampaigns();
   }, []);
 
-  // Copy toast auto-dismiss
-  useEffect(() => {
-    if (copyToast) {
-      const t = setTimeout(() => setCopyToast(false), 2000);
-      return () => clearTimeout(t);
-    }
-  }, [copyToast]);
-  
-  // Reset pagination when filter changes
-  useEffect(() => {
-    setCurrentPage(1);
-  }, [searchQuery, statusFilter]);
-
-  // Prevent background scroll when builder modal is open
-  useEffect(() => {
-    if (isBuilderOpen) {
-      document.body.style.overflow = 'hidden';
-    } else {
-      document.body.style.overflow = 'auto';
-    }
-    return () => {
-      document.body.style.overflow = 'auto';
-    };
-  }, [isBuilderOpen]);
-
   const handleDelete = async (id: number) => {
-    const result = await Swal.fire({
-      title: 'Hapus Kampanye?',
-      text: 'Semua data pelamar dan kuesioner yang terkait juga akan terhapus secara permanen.',
-      icon: 'warning',
-      showCancelButton: true,
-      confirmButtonColor: '#e11d48',
-      cancelButtonColor: '#64748b',
-      confirmButtonText: 'Ya, Hapus!',
-      cancelButtonText: 'Batal'
+    const ok = await confirm({
+      title: 'Hapus kampanye?',
+      message: 'Semua data pelamar dan kuesioner yang terkait juga akan terhapus permanen.',
+      confirmLabel: 'Hapus',
+      tone: 'danger',
     });
-
-    if (!result.isConfirmed) return;
-
+    if (!ok) return;
     try {
-      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:7100'}/api/campaigns/${id}`, {
-        method: 'DELETE',
-        headers: { 'Accept': 'application/json' }
-      });
+      const response = await fetch(`${API}/api/campaigns/${id}`, { method: 'DELETE', headers: { Accept: 'application/json' } });
       if (response.ok) {
-        setCampaigns(prev => prev.filter(c => c.id !== id));
-        setSelectedIds(prev => prev.filter(item => item !== id));
+        setCampaigns((prev) => prev.filter((c) => c.id !== id));
+        setSelectedIds((prev) => prev.filter((item) => item !== id));
         if (selectedCampaign?.id === id) {
           setSelectedCampaign(null);
+          setMobileDetailOpen(false);
         }
-        Swal.fire('Terhapus!', 'Kampanye berhasil dihapus.', 'success');
+        toast.success('Kampanye dihapus.');
+      } else {
+        toast.error('Gagal menghapus kampanye.');
       }
     } catch (error) {
       console.error('Gagal menghapus kampanye:', error);
-      Swal.fire('Gagal!', 'Terjadi kesalahan saat menghapus kampanye.', 'error');
+      toast.error('Koneksi gagal.');
     }
   };
 
   const handleBulkDelete = async () => {
     if (selectedIds.length === 0) return;
-
-    const result = await Swal.fire({
-      title: `Hapus ${selectedIds.length} Kampanye?`,
-      text: 'Data yang dipilih akan terhapus permanen beserta seluruh data terkait di dalamnya.',
-      icon: 'warning',
-      showCancelButton: true,
-      confirmButtonColor: '#e11d48',
-      cancelButtonColor: '#64748b',
-      confirmButtonText: `Ya, Hapus ${selectedIds.length} Data!`,
-      cancelButtonText: 'Batal'
+    const count = selectedIds.length;
+    const ok = await confirm({
+      title: `Hapus ${count} kampanye?`,
+      message: 'Kampanye terpilih beserta seluruh pelamar & kuesionernya akan terhapus permanen.',
+      confirmLabel: `Hapus ${count} kampanye`,
+      tone: 'danger',
     });
-
-    if (!result.isConfirmed) return;
-
+    if (!ok) return;
     setIsDeletingBulk(true);
     try {
-      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:7100'}/api/campaigns-bulk-delete`, {
+      const response = await fetch(`${API}/api/campaigns-bulk-delete`, {
         method: 'POST',
-        headers: { 
-          'Accept': 'application/json',
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({ ids: selectedIds })
+        headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ids: selectedIds }),
       });
-
-      if (response.ok) {
-        setCampaigns(prev => prev.filter(c => !selectedIds.includes(c.id)));
-        if (selectedCampaign && selectedIds.includes(selectedCampaign.id)) {
-          setSelectedCampaign(null);
-        }
-        setSelectedIds([]);
-        Swal.fire('Terhapus!', `${selectedIds.length} kampanye berhasil dihapus.`, 'success');
-      } else {
-        throw new Error('Gagal menghapus data massal');
-      }
+      if (!response.ok) throw new Error('Gagal menghapus data massal');
+      setCampaigns((prev) => prev.filter((c) => !selectedIds.includes(c.id)));
+      if (selectedCampaign && selectedIds.includes(selectedCampaign.id)) setSelectedCampaign(null);
+      setSelectedIds([]);
+      toast.success(`${count} kampanye dihapus.`);
     } catch (error) {
       console.error('Bulk delete error:', error);
-      Swal.fire('Gagal!', 'Terjadi kesalahan saat menghapus data massal.', 'error');
+      toast.error('Gagal menghapus kampanye terpilih.');
     } finally {
       setIsDeletingBulk(false);
     }
   };
 
-  const toggleSelectAll = () => {
-    if (selectedIds.length === filteredCampaigns.length) {
-      setSelectedIds([]);
-    } else {
-      setSelectedIds(filteredCampaigns.map(c => c.id));
-    }
-  };
-
-  const toggleSelection = (e: React.MouseEvent, id: number) => {
-    e.stopPropagation();
-    setSelectedIds(prev => 
-      prev.includes(id) ? prev.filter(item => item !== id) : [...prev, id]
-    );
-  };
-
-  const handleEditCampaign = (campaign: Campaign) => {
-    setSelectedCampaign(campaign);
-    setIsEditModalOpen(true);
-  };
-
-  const handleEditSuccess = (updatedData: any) => {
-    const updatedCampaign = { ...selectedCampaign, ...updatedData } as Campaign;
-    setCampaigns(prev => prev.map(c => c.id === updatedCampaign.id ? updatedCampaign : c));
-    setSelectedCampaign(updatedCampaign);
-  };
-
   const handleToggleScoring = async (campaign: Campaign) => {
-    const newValue = !campaign.is_scoring_enabled;
+    const newValue = !(campaign.is_scoring_enabled !== false);
     try {
-      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:7100'}/api/campaigns/${campaign.id}`, {
+      const response = await fetch(`${API}/api/campaigns/${campaign.id}`, {
         method: 'PUT',
-        headers: { 'Accept': 'application/json', 'Content-Type': 'application/json' },
-        body: JSON.stringify({ is_scoring_enabled: newValue })
+        headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ is_scoring_enabled: newValue }),
       });
       const result = await response.json();
       if (result.status === 'success') {
-        const updatedCampaign = { ...campaign, is_scoring_enabled: newValue };
-        setCampaigns(prev => prev.map(c => c.id === campaign.id ? updatedCampaign : c));
-        if (selectedCampaign?.id === campaign.id) {
-          setSelectedCampaign(updatedCampaign);
-        }
-        Swal.fire({
-          title: newValue ? 'Scoring Diaktifkan' : 'Scoring Dinonaktifkan',
-          text: newValue ? 'Sistem akan menghitung skor untuk pelamar baru.' : 'Sistem tidak akan menghitung skor untuk kampanye ini.',
-          icon: 'success',
-          toast: true,
-          position: 'top-end',
-          showConfirmButton: false,
-          timer: 3000
-        });
+        const updated = { ...campaign, is_scoring_enabled: newValue };
+        setCampaigns((prev) => prev.map((c) => (c.id === campaign.id ? updated : c)));
+        if (selectedCampaign?.id === campaign.id) setSelectedCampaign(updated);
+        toast.success(newValue ? 'Penilaian otomatis aktif untuk pelamar baru.' : 'Penilaian otomatis dimatikan.');
+      } else {
+        toast.error('Gagal mengubah penilaian.');
       }
     } catch (error) {
       console.error('Gagal mengubah status scoring:', error);
-      Swal.fire('Gagal!', 'Terjadi kesalahan saat mengubah status scoring.', 'error');
+      toast.error('Koneksi gagal.');
     }
   };
 
-  // Filtered campaigns
-  const filteredCampaigns = campaigns.filter(c => {
-    const matchSearch = searchQuery.trim() === '' || 
-      c.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      c.department.toLowerCase().includes(searchQuery.toLowerCase());
-    const matchStatus = statusFilter === 'all' || c.priority === statusFilter;
-    return matchSearch && matchStatus;
+  const filteredCampaigns = campaigns.filter((c) => {
+    const q = searchQuery.trim().toLowerCase();
+    const matchSearch = !q || c.title.toLowerCase().includes(q) || c.department.toLowerCase().includes(q);
+    return matchSearch && (statusFilter === 'all' || c.priority === statusFilter);
   });
+  const totalPages = Math.max(1, Math.ceil(filteredCampaigns.length / PAGE_SIZE));
+  const page = Math.min(currentPage, totalPages);
+  const paginated = filteredCampaigns.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  const allChecked = filteredCampaigns.length > 0 && selectedIds.length === filteredCampaigns.length;
+  const totalApplicants = campaigns.reduce((sum, c) => sum + (c.applicants_count || 0), 0);
+  const activeCount = campaigns.filter((c) => c.status === 'active').length;
 
-  const totalPages = Math.ceil(filteredCampaigns.length / itemsPerPage);
-  const paginatedCampaigns = filteredCampaigns.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
-
-  const getPriorityStyle = (priority: string) => {
-    switch (priority) {
-      case 'high': return 'bg-rose-50 text-rose-600 ring-rose-200';
-      case 'medium': return 'bg-amber-50 text-amber-600 ring-amber-200';
-      default: return 'bg-surface-container-low text-on-surface-variant ring-slate-200';
-    }
-  };
+  const detail = selectedCampaign && (
+    <CampaignDetail
+      c={selectedCampaign}
+      onToggleScoring={() => handleToggleScoring(selectedCampaign)}
+      onBuilder={() => setIsBuilderOpen(true)}
+      onEdit={() => setFormMode('edit')}
+      onDelete={() => handleDelete(selectedCampaign.id)}
+    />
+  );
 
   if (loading) {
     return (
-      <div className="space-y-6 animate-pulse">
-        <div>
-          <div className="h-8 bg-surface-container-high rounded-lg w-48 mb-2"></div>
-          <div className="h-4 bg-surface-container rounded-lg w-64"></div>
-        </div>
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <div className="lg:col-span-2 space-y-3">
-            {[...Array(4)].map((_, i) => (
-              <div key={i} className="h-20 bg-surface-container-lowest rounded-xl w-full"></div>
-            ))}
-          </div>
-          <div className="bg-surface-container-lowest rounded-2xl h-[500px]"></div>
+      <div className="space-y-5">
+        <Skeleton className="h-10 w-72" />
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_23rem]">
+          <Skeleton className="h-[28rem]" />
+          <Skeleton className="hidden h-[28rem] lg:block" />
         </div>
       </div>
     );
   }
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <header className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
+    <div className="space-y-5">
+      <header className="flex flex-wrap items-end justify-between gap-4 hbm-reveal">
         <div>
-          <h1 className="text-3xl font-headline font-extrabold text-on-surface tracking-tight mb-1">Kampanye Rekrutmen</h1>
-          <p className="text-on-surface-variant text-sm">Kelola dan pantau seluruh talent pipeline premium Anda.</p>
+          <h1 className="font-headline text-3xl font-extrabold tracking-tight text-on-surface">Kampanye</h1>
+          <p className="mt-1 text-sm text-on-surface-variant">
+            <span className="font-bold tabular-nums text-on-surface">{activeCount}</span> aktif dari {campaigns.length} kampanye
+            <span className="mx-2 text-outline-variant">•</span>
+            <span className="font-bold tabular-nums text-on-surface">{totalApplicants.toLocaleString('id-ID')}</span> pelamar
+          </p>
         </div>
-        <button
-          onClick={() => setIsCreateModalOpen(true)}
-          className="flex items-center gap-2 px-5 py-2.5 bg-gradient-to-r from-primary to-primary-dim text-white rounded-xl text-sm font-bold shadow-lg shadow-primary/20 hover:shadow-primary/30 hover:scale-[1.02] active:scale-[0.98] transition-all w-fit"
-        >
-          <span className="material-symbols-outlined text-lg">add_circle</span>
-          Buat Kampanye
-        </button>
+        <Button icon="add" onClick={() => setFormMode('create')} className="max-sm:w-full">Buat kampanye</Button>
       </header>
 
-      {/* Filter Strip */}
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="flex-1 min-w-[200px] relative">
-          <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-outline-variant text-lg">search</span>
-          <input 
-            type="text"
-            placeholder="Cari kampanye..."
-            value={searchQuery}
-            onChange={e => setSearchQuery(e.target.value)}
-            className="w-full bg-surface-container-lowest border border-outline-variant/25 rounded-xl text-sm py-2.5 pl-10 pr-4 focus:ring-2 focus:ring-primary/15 focus:border-primary/30 transition-all placeholder:text-outline-variant"
-          />
-        </div>
-        <div className="flex bg-surface-container rounded-xl p-1 gap-0.5">
-          {[
-            { value: 'all', label: 'Semua' },
-            { value: 'high', label: 'High' },
-            { value: 'medium', label: 'Medium' },
-            { value: 'low', label: 'Low' },
-          ].map(opt => (
-            <button
-              key={opt.value}
-              onClick={() => setStatusFilter(opt.value)}
-              className={`px-4 py-1.5 rounded-lg text-xs font-bold transition-all ${
-                statusFilter === opt.value ? 'bg-surface-container-lowest text-on-surface shadow-sm' : 'text-outline-variant hover:text-on-surface-variant'
-              }`}
-            >
-              {opt.label}
-            </button>
-          ))}
-        </div>
-
-        {selectedIds.length > 0 && (
-          <button
-            onClick={handleBulkDelete}
-            disabled={isDeletingBulk}
-            className="flex items-center gap-2 px-4 py-2 bg-rose-50 text-rose-600 rounded-xl text-xs font-bold ring-1 ring-rose-200 hover:bg-rose-100 transition-all animate-in fade-in slide-in-from-left-2"
-          >
-            <span className="material-symbols-outlined text-sm">auto_delete</span>
-            Hapus Seleksi ({selectedIds.length})
-          </button>
-        )}
-      </div>
-
-      {/* Main Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
-        {/* Campaign List */}
-        <div className="lg:col-span-2 bg-surface-container-lowest rounded-2xl border border-outline-variant/15 flex flex-col h-[calc(100vh-14rem)] max-h-[800px]">
-          {/* Sticky Table Header */}
-          <div className="grid grid-cols-12 px-5 py-3 border-b border-outline-variant/15 bg-white/95 backdrop-blur-md rounded-t-2xl items-center sticky top-0 z-10 gap-x-2">
-            <div className="col-span-12 md:col-span-5 flex items-center gap-3">
-              <button 
-                onClick={toggleSelectAll}
-                className={`w-5 h-5 rounded border transition-all flex items-center justify-center ${
-                  selectedIds.length === filteredCampaigns.length && filteredCampaigns.length > 0
-                    ? 'bg-primary border-primary'
-                    : 'bg-surface-container-lowest border-outline-variant/25 hover:border-primary/50'
-                }`}
-              >
-                {selectedIds.length === filteredCampaigns.length && filteredCampaigns.length > 0 && (
-                  <span className="material-symbols-outlined text-white text-[14px]">check</span>
-                )}
-                {selectedIds.length > 0 && selectedIds.length < filteredCampaigns.length && (
-                  <div className="w-2.5 h-0.5 bg-primary rounded-full"></div>
-                )}
-              </button>
-              <div className="text-[10px] font-extrabold uppercase tracking-[0.12em] text-outline-variant">Kampanye</div>
+      <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_23rem] lg:items-start lg:gap-6">
+        <section className="min-w-0 space-y-4">
+          <div className="flex flex-col gap-3 sm:flex-row">
+            <div className="field flex-1 shadow-float">
+              <span className="material-symbols-outlined field-icon">search</span>
+              <input
+                type="search"
+                placeholder="Cari posisi atau departemen…"
+                value={searchQuery}
+                onChange={(e) => { setSearchQuery(e.target.value); setCurrentPage(1); }}
+                className="field-input min-h-11"
+                aria-label="Cari kampanye"
+              />
             </div>
-            <div className="hidden md:block col-span-3 text-[10px] font-extrabold uppercase tracking-[0.12em] text-outline-variant">Tanggal Rilis</div>
-            <div className="hidden md:block col-span-2 text-[10px] font-extrabold uppercase tracking-[0.12em] text-outline-variant text-center">Pelamar</div>
-            <div className="hidden md:block col-span-2 text-[10px] font-extrabold uppercase tracking-[0.12em] text-outline-variant text-right pr-2">Prioritas</div>
+            <SegmentedControl
+              ariaLabel="Filter prioritas"
+              value={statusFilter}
+              onChange={(v) => { setStatusFilter(v); setCurrentPage(1); }}
+              options={[{ value: 'all', label: 'Semua' }, { value: 'high', label: 'Tinggi' }, { value: 'medium', label: 'Sedang' }, { value: 'low', label: 'Rendah' }]}
+              className="shadow-float sm:w-80"
+            />
           </div>
 
-          {/* Scrollable Body */}
-          <div className="flex-1 overflow-y-auto p-1.5 space-y-0.5">
-            {paginatedCampaigns.map((camp) => (
-              <div
-                key={camp.id}
-                onClick={() => setSelectedCampaign(camp)}
-                className={`grid grid-cols-12 px-4 py-3.5 items-center rounded-xl cursor-pointer transition-all duration-200 group ${
-                  selectedCampaign?.id === camp.id
-                    ? 'bg-primary/10 ring-1 ring-primary/20 shadow-sm'
-                    : 'hover:bg-surface-container-low'
-                }`}
-              >
-                <div className="col-span-12 md:col-span-5 flex items-center gap-3">
-                  <button 
-                    onClick={(e) => toggleSelection(e, camp.id)}
-                    className={`w-5 h-5 rounded border transition-all flex items-center justify-center shrink-0 ${
-                      selectedIds.includes(camp.id)
-                        ? 'bg-primary border-primary'
-                        : 'bg-surface-container-lowest border-outline-variant/25 group-hover:border-primary/50'
-                    }`}
-                  >
-                    {selectedIds.includes(camp.id) && (
-                      <span className="material-symbols-outlined text-white text-[14px]">check</span>
-                    )}
-                  </button>
-                  <div className={`w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 ${
-                    selectedCampaign?.id === camp.id ? 'bg-primary/15' : 'bg-surface-container group-hover:bg-primary/10'
-                  } transition-colors`}>
-                    <span className={`material-symbols-outlined text-lg ${
-                      selectedCampaign?.id === camp.id ? 'text-primary' : 'text-outline-variant group-hover:text-primary/70'
-                    } transition-colors`}>campaign</span>
-                  </div>
-                  <div className="min-w-0">
-                    <p className={`text-sm font-bold truncate ${
-                      selectedCampaign?.id === camp.id ? 'text-primary' : 'text-on-surface group-hover:text-primary'
-                    } transition-colors`}>{camp.title}</p>
-                    <p className="text-[11px] text-outline-variant truncate">{camp.department} • {camp.location || '-'}</p>
-                  </div>
-                </div>
-                <div className="hidden md:block col-span-3 text-xs text-on-surface-variant">
-                  {new Date(camp.launched_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })}
-                </div>
-                <div className="hidden md:flex col-span-2 items-center justify-center gap-2">
-                  <span className="text-sm font-bold text-primary">{camp.applicants_count || 0}</span>
-                  <div className="w-12 h-1.5 bg-primary/15 rounded-full overflow-hidden">
-                    <div className="bg-primary h-full transition-all duration-1000 rounded-full" style={{ width: `${Math.min(100, ((camp.applicants_count || 0) / 100) * 100)}%` }}></div>
-                  </div>
-                </div>
-                <div className="hidden md:flex col-span-2 justify-end pr-1">
-                  <span className={`text-[10px] font-bold px-2.5 py-1 rounded-lg uppercase ring-1 ring-inset ${getPriorityStyle(camp.priority)}`}>
-                    {camp.priority}
-                  </span>
-                </div>
-              </div>
-            ))}
+          <div className="rounded-2xl bg-white shadow-float">
+            <div className="flex items-center gap-3 border-b border-outline-variant/30 px-2 py-2 md:grid md:grid-cols-[2.75rem_minmax(0,1fr)_8rem_6rem_8rem]">
+              <label className="flex h-11 w-11 cursor-pointer items-center justify-center">
+                <input type="checkbox" checked={allChecked} onChange={() => setSelectedIds(allChecked ? [] : filteredCampaigns.map((c) => c.id))} className="h-4 w-4 rounded accent-primary" aria-label="Pilih semua" />
+              </label>
+              <span className="text-[11px] font-bold uppercase tracking-wider text-on-surface-variant">Kampanye</span>
+              <span className="hidden text-[11px] font-bold uppercase tracking-wider text-on-surface-variant md:block">Dirilis</span>
+              <span className="ml-auto text-[11px] font-bold uppercase tracking-wider text-on-surface-variant md:ml-0 md:text-right">Pelamar</span>
+              <span className="hidden text-right text-[11px] font-bold uppercase tracking-wider text-on-surface-variant md:block">Prioritas</span>
+            </div>
 
-            {paginatedCampaigns.length === 0 && (
-              <div className="flex flex-col items-center justify-center py-16 text-center">
-                <span className="material-symbols-outlined text-4xl text-outline-variant/70 mb-3">campaign</span>
-                <p className="text-outline-variant text-sm font-medium">Tidak ada kampanye ditemukan.</p>
-                <button onClick={() => setIsCreateModalOpen(true)} className="text-primary text-xs font-bold mt-2 hover:underline">Buat Kampanye Baru</button>
+            {paginated.length === 0 ? (
+              <EmptyState
+                icon="qr_code_scanner"
+                title={campaigns.length ? 'Tidak ada yang cocok' : 'Belum ada kampanye'}
+                description={campaigns.length ? 'Coba kata kunci atau prioritas lain.' : 'Buat kampanye pertama untuk mendapatkan QR pendaftaran.'}
+                action={!campaigns.length && <Button icon="add" onClick={() => setFormMode('create')}>Buat kampanye</Button>}
+              />
+            ) : (
+              <ul className="p-1.5">
+                <AnimatePresence initial={false} mode="popLayout">
+                  {paginated.map((camp, i) => {
+                    const selected = selectedCampaign?.id === camp.id;
+                    const checked = selectedIds.includes(camp.id);
+                    const prio = PRIORITY[camp.priority] ?? PRIORITY.low;
+                    const st = STATUS[camp.status];
+                    return (
+                      <motion.li
+                        key={camp.id}
+                        layout
+                        initial={{ opacity: 0, y: 10 }}
+                        animate={{ opacity: 1, y: 0, transition: { ...springSoft, delay: Math.min(i, 10) * 0.03 } }}
+                        exit={{ opacity: 0, scale: 0.96 }}
+                        onClick={() => { setSelectedCampaign(camp); setMobileDetailOpen(true); }}
+                        className={clsx(
+                          'relative flex cursor-pointer items-center gap-3 rounded-xl py-2.5 pr-3 transition-colors md:grid md:grid-cols-[2.75rem_minmax(0,1fr)_8rem_6rem_8rem] md:pr-2',
+                          selected ? 'bg-primary/[0.06]' : checked ? 'bg-error/[0.04]' : 'hover:bg-primary/[0.03]',
+                        )}
+                      >
+                        {selected && <motion.span layoutId="campaign-selected-bar" transition={springSnappy} className="absolute inset-y-2 left-0 w-1 rounded-full bg-primary" />}
+                        <label className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center" onClick={(e) => e.stopPropagation()}>
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() => setSelectedIds((prev) => (prev.includes(camp.id) ? prev.filter((x) => x !== camp.id) : [...prev, camp.id]))}
+                            className="h-4 w-4 rounded accent-primary"
+                            aria-label={`Pilih ${camp.title}`}
+                          />
+                        </label>
+                        <div className="min-w-0 flex-1">
+                          <p className={clsx('truncate text-[15px] md:text-sm', selected ? 'font-extrabold text-primary' : 'font-bold text-on-surface')}>{camp.title}</p>
+                          <p className="truncate text-[13px] text-on-surface-variant md:text-sm">{[camp.department, camp.location].filter(Boolean).join(' · ')}</p>
+                          <p className="mt-1 flex flex-wrap items-center gap-2 md:hidden">
+                            <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ring-1 ring-inset ${prio.className}`}>{prio.label}</span>
+                            {st && <span className="flex items-center gap-1 text-xs text-on-surface-variant"><span className={`h-1.5 w-1.5 rounded-full ${st.dot}`} />{st.label}</span>}
+                          </p>
+                        </div>
+                        <p className="hidden text-sm text-on-surface-variant md:block">{fmtDate(camp.launched_at)}</p>
+                        <p className="text-right font-headline text-lg font-extrabold tabular-nums text-on-surface md:text-base">{camp.applicants_count || 0}</p>
+                        <p className="hidden justify-end md:flex">
+                          <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ring-1 ring-inset ${prio.className}`}>{prio.label}</span>
+                        </p>
+                      </motion.li>
+                    );
+                  })}
+                </AnimatePresence>
+              </ul>
+            )}
+
+            {totalPages > 1 && (
+              <div className="flex items-center justify-between border-t border-outline-variant/30 px-4 py-3">
+                <p className="text-xs text-on-surface-variant">Halaman <span className="font-bold text-on-surface">{page}</span> dari {totalPages}</p>
+                <div className="flex gap-1">
+                  <button onClick={() => setCurrentPage(page - 1)} disabled={page === 1} className="flex h-11 w-11 items-center justify-center rounded-xl text-on-surface-variant hover:bg-primary/5 hover:text-primary disabled:opacity-30" aria-label="Halaman sebelumnya">
+                    <span className="material-symbols-outlined">chevron_left</span>
+                  </button>
+                  <button onClick={() => setCurrentPage(page + 1)} disabled={page === totalPages} className="flex h-11 w-11 items-center justify-center rounded-xl text-on-surface-variant hover:bg-primary/5 hover:text-primary disabled:opacity-30" aria-label="Halaman berikutnya">
+                    <span className="material-symbols-outlined">chevron_right</span>
+                  </button>
+                </div>
               </div>
             )}
           </div>
-          
-          {/* Pagination Controls */}
-          <div className="px-5 py-3 border-t border-outline-variant/15 flex items-center justify-between bg-surface-container-low/50 rounded-b-2xl">
-            <span className="text-xs font-semibold text-on-surface-variant">
-              Halaman {filteredCampaigns.length === 0 ? 0 : currentPage} dari {totalPages}
-            </span>
-            <div className="flex gap-1.5">
-              <button 
-                onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
-                disabled={currentPage === 1 || filteredCampaigns.length === 0}
-                className="w-8 h-8 rounded-lg flex items-center justify-center bg-surface-container-lowest border border-outline-variant/25 text-on-surface-variant hover:bg-surface-container-low disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-                title="Laman Sebelumnya"
-              >
-                <span className="material-symbols-outlined text-sm">chevron_left</span>
-              </button>
-              <button 
-                onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
-                disabled={currentPage === totalPages || filteredCampaigns.length === 0}
-                className="w-8 h-8 rounded-lg flex items-center justify-center bg-surface-container-lowest border border-outline-variant/25 text-on-surface-variant hover:bg-surface-container-low disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-                title="Laman Berikutnya"
-              >
-                <span className="material-symbols-outlined text-sm">chevron_right</span>
-              </button>
-            </div>
-          </div>
-        </div>
+        </section>
 
-        {/* Right Panel: QR & Details */}
-        <div className="lg:col-span-1">
-          {selectedCampaign ? (
-            <div className="bg-surface-container-lowest rounded-2xl border border-outline-variant/15 sticky top-20 overflow-hidden">
-              {/* Panel Header */}
-              <div className="bg-gradient-to-r from-primary/10 to-blue-50 px-5 py-3.5 flex items-center justify-between border-b border-primary/15">
-                <span className="text-[10px] font-extrabold uppercase tracking-[0.15em] text-primary">Detail Kampanye</span>
-                <span className="material-symbols-outlined text-primary/70 text-sm">info</span>
+        {/* Panel detail desktop */}
+        <aside className="hidden lg:sticky lg:top-20 lg:block">
+          <AnimatePresence mode="wait" initial={false}>
+            {detail ? (
+              <motion.div key={selectedCampaign!.id} initial={{ opacity: 0, x: 24 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -12 }} transition={springSoft}>
+                {detail}
+              </motion.div>
+            ) : (
+              <div className="rounded-2xl bg-white shadow-float">
+                <EmptyState icon="touch_app" title="Pilih kampanye" description="Detail, QR pendaftaran, dan pengaturan akan tampil di sini." />
               </div>
-
-              <div className="p-5 space-y-5">
-                {/* QR Code */}
-                <div className="flex flex-col items-center">
-                  <div className="w-full aspect-square bg-surface-container-lowest rounded-xl border border-outline-variant/25 flex items-center justify-center p-4 shadow-inner max-w-[220px] mx-auto">
-                    <QRCodeCanvas
-                      value={`${process.env.NEXT_PUBLIC_APPLICANT_URL || (typeof window !== 'undefined' ? window.location.origin : '')}/${selectedCampaign.token}?ref=qr`}
-                      size={200}
-                      bgColor={"#ffffff"}
-                      fgColor={"#1e293b"}
-                      level={"H"}
-                      includeMargin={true}
-                      style={{ width: "100%", height: "100%", objectFit: "contain" }}
-                      imageSettings={{
-                        src: "/logo-hbm-bulat.png",
-                        x: undefined,
-                        y: undefined,
-                        height: 50,
-                        width: 50,
-                        excavate: false,
-                      }}
-                    />
-                  </div>
-                </div>
-
-                {/* Campaign Info */}
-                <div className="text-center">
-                  <p className="font-bold text-on-surface text-base">{selectedCampaign.title}</p>
-                  <p className="text-[11px] text-outline-variant mt-0.5">{selectedCampaign.department} • {selectedCampaign.location || '-'}</p>
-                </div>
-
-                {/* Link Box */}
-                <div className="bg-surface-container-low p-3 rounded-xl border border-outline-variant/25 flex items-center gap-2">
-                  <span className="material-symbols-outlined text-outline-variant text-sm flex-shrink-0">link</span>
-                  <span className="text-[11px] truncate font-medium text-primary flex-1">
-                    {`${process.env.NEXT_PUBLIC_APPLICANT_URL?.replace(/^https?:\/\//, '') || (typeof window !== 'undefined' ? window.location.host : '')}/${selectedCampaign.token}`}
-                  </span>
-                  <button 
-                    onClick={() => {
-                      const baseUrl = process.env.NEXT_PUBLIC_APPLICANT_URL || (typeof window !== 'undefined' ? window.location.origin : '');
-                      const url = `${baseUrl}/${selectedCampaign.token}`;
-                      if (navigator.clipboard && navigator.clipboard.writeText) {
-                        navigator.clipboard.writeText(url).then(() => setCopyToast(true));
-                      } else {
-                        // Fallback for non-HTTPS (HTTP)
-                        const textArea = document.createElement("textarea");
-                        textArea.value = url;
-                        document.body.appendChild(textArea);
-                        textArea.select();
-                        try {
-                          document.execCommand('copy');
-                          setCopyToast(true);
-                        } catch (err) {
-                          console.error('Gagal menyalin teks', err);
-                        }
-                        document.body.removeChild(textArea);
-                      }
-                    }}
-                    className="p-1.5 hover:bg-primary/10 rounded-lg transition-colors flex-shrink-0"
-                    title="Salin tautan"
-                  >
-                    <span className="material-symbols-outlined text-sm text-on-surface-variant">{copyToast ? 'check' : 'content_copy'}</span>
-                  </button>
-                </div>
-
-                {/* Stats Mini */}
-                <div className="grid grid-cols-2 gap-2">
-                  <div className="bg-primary/10 rounded-xl p-3 text-center">
-                    <p className="text-lg font-extrabold text-primary">{selectedCampaign.applicants_count}</p>
-                    <p className="text-[10px] font-bold text-primary/70 uppercase tracking-wider">Pelamar</p>
-                  </div>
-                  <div className="bg-emerald-50 rounded-xl p-3 text-center">
-                    <p className="text-lg font-extrabold text-emerald-700 capitalize">{selectedCampaign.status}</p>
-                    <p className="text-[10px] font-bold text-emerald-400 uppercase tracking-wider">Status</p>
-                  </div>
-                </div>
-
-                {/* Expiry Status Area */}
-                <div className="flex flex-col gap-2">
-                  <div className={`p-4 rounded-xl border flex items-center gap-3 ${
-                    selectedCampaign.barcode_expiry_type === 'limited' 
-                      ? (selectedCampaign.expires_at && new Date(selectedCampaign.expires_at) < new Date() 
-                          ? 'bg-rose-50 border-rose-100 text-rose-700' 
-                          : 'bg-amber-50 border-amber-100 text-amber-700')
-                      : 'bg-surface-container-low border-outline-variant/15 text-on-surface-variant'
-                  }`}>
-                    <span className="material-symbols-outlined text-[20px]">
-                      {selectedCampaign.barcode_expiry_type === 'limited' ? 'timer' : 'all_inclusive'}
-                    </span>
-                    <div className="flex-1">
-                      <p className="text-[10px] font-black uppercase tracking-widest opacity-60">Masa Berlaku Barcode</p>
-                      <p className="text-xs font-bold">
-                        {selectedCampaign.barcode_expiry_type === 'limited' 
-                          ? (selectedCampaign.expires_at 
-                              ? (new Date(selectedCampaign.expires_at) < new Date() 
-                                  ? 'Sudah Kedaluwarsa' 
-                                  : `Hingga ${new Date(selectedCampaign.expires_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}`)
-                              : 'Tidak Diatur')
-                          : 'Selamanya (Unlimited)'}
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className={`p-4 rounded-xl border flex items-center gap-3 ${
-                    selectedCampaign.closed_at && new Date(selectedCampaign.closed_at) < new Date()
-                      ? 'bg-rose-50 border-rose-100 text-rose-700'
-                      : 'bg-surface-container-low border-outline-variant/15 text-on-surface-variant'
-                  }`}>
-                    <span className="material-symbols-outlined text-[20px]">
-                      event
-                    </span>
-                    <div className="flex-1">
-                      <p className="text-[10px] font-black uppercase tracking-widest opacity-60">Batas Akhir Lamaran</p>
-                      <p className="text-xs font-bold">
-                        {selectedCampaign.closed_at 
-                          ? new Date(selectedCampaign.closed_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })
-                          : 'Tanpa Batas'}
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className={`p-4 rounded-xl border flex items-center gap-3 transition-all ${
-                    selectedCampaign.is_scoring_enabled !== false
-                      ? 'bg-primary/5 border-primary/15 text-primary'
-                      : 'bg-surface-container-low border-outline-variant/15 text-outline-variant opacity-60'
-                  }`}>
-                    <span className="material-symbols-outlined text-[20px]">
-                      {selectedCampaign.is_scoring_enabled !== false ? 'analytics' : 'do_not_disturb_on'}
-                    </span>
-                    <div className="flex-1">
-                      <p className="text-[10px] font-black uppercase tracking-widest opacity-60">Status Kalkulasi Skor</p>
-                      <p className="text-xs font-bold">
-                        {selectedCampaign.is_scoring_enabled !== false ? 'Aktif (Scored)' : 'Nonaktif (No Score)'}
-                      </p>
-                    </div>
-                    <button 
-                      onClick={() => handleToggleScoring(selectedCampaign)}
-                      className={`relative inline-flex h-5 w-10 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
-                        selectedCampaign.is_scoring_enabled !== false ? 'bg-primary' : 'bg-surface-container-high'
-                      }`}
-                    >
-                      <span
-                        className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-surface-container-lowest shadow ring-0 transition duration-200 ease-in-out ${
-                          selectedCampaign.is_scoring_enabled !== false ? 'translate-x-5' : 'translate-x-0'
-                        }`}
-                      />
-                    </button>
-                  </div>
-                </div>
-
-                {/* Action Buttons */}
-                <div className="space-y-2">
-                  <button
-                    onClick={() => {
-                      const canvas = document.querySelector('canvas');
-                      if (canvas) {
-                        const url = canvas.toDataURL('image/png');
-                        const a = document.createElement('a');
-                        a.href = url;
-                        a.download = `QR-${selectedCampaign.token}.png`;
-                        document.body.appendChild(a);
-                        a.click();
-                        document.body.removeChild(a);
-                      }
-                    }}
-                    className="w-full bg-gradient-to-r from-primary to-primary-dim text-white font-bold py-3 rounded-xl flex items-center justify-center gap-2 text-sm shadow-md shadow-primary/20 hover:shadow-lg active:scale-[0.98] transition-all"
-                  >
-                    <span className="material-symbols-outlined text-sm">download</span>
-                    Unduh QR Code
-                  </button>
-                  <button
-                    onClick={() => setIsBuilderOpen(true)}
-                    className="w-full bg-slate-800 text-white font-bold py-3 rounded-xl flex items-center justify-center gap-2 text-sm hover:bg-slate-700 active:scale-[0.98] transition-all"
-                  >
-                    <span className="material-symbols-outlined text-sm">quiz</span>
-                    Atur Kuesioner
-                  </button>
-                  <div className="flex gap-2">
-                    <button
-                      onClick={() => handleEditCampaign(selectedCampaign)}
-                      className="flex-1 bg-surface-container text-on-surface-variant font-bold py-2.5 rounded-xl flex items-center justify-center gap-1.5 text-xs hover:bg-surface-container-high active:scale-[0.98] transition-all"
-                    >
-                      <span className="material-symbols-outlined text-sm">edit</span>
-                      Edit Kampanye
-                    </button>
-                    <button
-                      onClick={() => handleDelete(selectedCampaign.id)}
-                      className="bg-rose-50 text-rose-600 font-bold py-2.5 px-4 rounded-xl flex items-center justify-center hover:bg-rose-100 active:scale-[0.98] transition-all"
-                      title="Hapus Kampanye"
-                    >
-                      <span className="material-symbols-outlined text-sm">delete</span>
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </div>
-          ) : (
-            <div className="bg-surface-container-lowest rounded-2xl border border-dashed border-outline-variant/25 p-10 text-center sticky top-20">
-              <span className="material-symbols-outlined text-4xl text-outline-variant/70 block mb-3">touch_app</span>
-              <p className="text-outline-variant text-sm font-medium">Pilih kampanye untuk melihat detail dan QR Code.</p>
-            </div>
-          )}
-        </div>
+            )}
+          </AnimatePresence>
+        </aside>
       </div>
 
-      {/* Copy Toast */}
-      {copyToast && (
-        <div className="fixed bottom-6 max-md:bottom-24 right-6 z-50 bg-slate-800 text-white px-5 py-3 rounded-xl shadow-2xl text-sm font-bold flex items-center gap-2 animate-in slide-in-from-bottom-4 duration-300">
-          <span className="material-symbols-outlined text-emerald-400 text-lg">check_circle</span>
-          Tautan berhasil disalin!
-        </div>
-      )}
-
-      {/* Questionnaire Builder Modal */}
-      {isBuilderOpen && selectedCampaign && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-6 md:p-10">
-          <div 
-            className="absolute inset-0 bg-slate-900/60 backdrop-blur-md"
-            onClick={() => setIsBuilderOpen(false)}
-          ></div>
-          <div className="relative w-full max-w-5xl max-h-[90vh] bg-surface-container-lowest rounded-2xl shadow-2xl flex flex-col overflow-hidden ring-1 ring-slate-200">
-            <header className="px-6 py-4 border-b border-outline-variant/15 flex items-center justify-between shrink-0 bg-white/80 backdrop-blur-md sticky top-0 z-10">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 bg-primary/10 rounded-xl flex items-center justify-center text-primary">
-                  <span className="material-symbols-outlined text-xl">quiz</span>
-                </div>
-                <div>
-                  <h2 className="text-lg font-bold font-headline text-on-surface">{selectedCampaign.title}</h2>
-                  <p className="text-xs text-outline-variant">Konfigurasi Kuesioner & Logika Rekrutmen</p>
-                </div>
-              </div>
-              <button 
-                onClick={() => setIsBuilderOpen(false)}
-                className="w-9 h-9 rounded-full hover:bg-surface-container transition-colors flex items-center justify-center text-outline-variant"
-              >
-                <span className="material-symbols-outlined text-xl">close</span>
+      {/* Detail layar penuh di HP */}
+      <AnimatePresence>
+        {mobileDetailOpen && detail && (
+          <motion.div className="fixed inset-0 z-50 overflow-y-auto bg-surface lg:hidden" initial={{ x: '100%' }} animate={{ x: 0 }} exit={{ x: '100%' }} transition={springSoft}>
+            <div className="sticky top-0 z-10 bg-surface/90 px-2 py-2 backdrop-blur">
+              <button onClick={() => setMobileDetailOpen(false)} className="flex min-h-11 items-center gap-1 rounded-xl px-3 text-sm font-bold text-on-surface-variant">
+                <span className="material-symbols-outlined">arrow_back</span>
+                Daftar kampanye
               </button>
-            </header>
-            
-            <div className="flex-1 overflow-y-auto p-4 sm:p-6">
-              <QuestionBuilder 
-                resourceId={selectedCampaign.id} 
-                resourceType="campaign" 
-                resourceScoringEnabled={selectedCampaign.is_scoring_enabled !== false}
-              />
             </div>
-          </div>
-        </div>
+            <div className="px-3 pb-8">{detail}</div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Aksi massal melayang */}
+      <AnimatePresence>
+        {selectedIds.length > 0 && (
+          <motion.div
+            className="fixed inset-x-3 bottom-[calc(max(0.75rem,env(safe-area-inset-bottom))+5.5rem)] z-40 flex items-center gap-3 rounded-2xl bg-inverse-surface px-4 py-3 text-inverse-on-surface shadow-float-hover md:inset-x-auto md:bottom-6 md:right-8 md:min-w-[24rem]"
+            initial={{ y: 80, opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            exit={{ y: 80, opacity: 0 }}
+            transition={springSoft}
+          >
+            <span className="text-sm font-bold tabular-nums">{selectedIds.length} dipilih</span>
+            <button onClick={() => setSelectedIds([])} className="min-h-9 px-2 text-sm font-semibold text-inverse-on-surface/70 underline underline-offset-2">Batal</button>
+            <Button variant="danger" size="sm" icon="delete_sweep" loading={isDeletingBulk} onClick={handleBulkDelete} className="ml-auto">Hapus</Button>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Kuesioner */}
+      <Sheet
+        open={isBuilderOpen && !!selectedCampaign}
+        onClose={() => setIsBuilderOpen(false)}
+        size="2xl"
+        title="Kuesioner kampanye"
+        description={selectedCampaign ? `${selectedCampaign.title} · pertanyaan & logika lanjutan` : undefined}
+      >
+        {selectedCampaign && (
+          <QuestionBuilder resourceId={selectedCampaign.id} resourceType="campaign" resourceScoringEnabled={selectedCampaign.is_scoring_enabled !== false} />
+        )}
+      </Sheet>
+
+      {formMode && (
+        <CampaignFormSheet
+          key={formMode === 'edit' ? `edit-${selectedCampaign?.id}` : 'create'}
+          open
+          onClose={() => setFormMode(null)}
+          campaign={formMode === 'edit' ? selectedCampaign : null}
+          onSaved={(saved) => {
+            if (formMode === 'edit' && selectedCampaign) {
+              const updated = { ...selectedCampaign, ...saved } as Campaign;
+              setCampaigns((prev) => prev.map((c) => (c.id === updated.id ? updated : c)));
+              setSelectedCampaign(updated);
+            } else {
+              fetchCampaigns();
+            }
+          }}
+        />
       )}
-
-      <CampaignCreateModal
-        isOpen={isCreateModalOpen}
-        onClose={() => setIsCreateModalOpen(false)}
-        onSuccess={() => {
-          fetchCampaigns();
-        }}
-      />
-
-      <CampaignEditModal
-        isOpen={isEditModalOpen}
-        onClose={() => setIsEditModalOpen(false)}
-        onSuccess={handleEditSuccess}
-        campaign={selectedCampaign}
-      />
     </div>
   );
 }
 
 export default function KampanyePage() {
   return (
-    <Suspense fallback={<div className="p-8 text-center text-on-surface-variant">Memuat kampanye...</div>}>
+    <Suspense fallback={<div className="p-8 text-center text-sm text-on-surface-variant">Memuat kampanye…</div>}>
       <CampaignList />
     </Suspense>
   );

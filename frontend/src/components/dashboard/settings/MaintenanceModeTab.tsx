@@ -99,9 +99,9 @@ export default function MaintenanceModeTab() {
             <p className="font-bold type-body text-on-surface">Status Maintenance</p>
             <p className="type-meta text-on-surface-variant mt-0.5">
               {enabled ? (
-                <span className="text-amber-600 font-semibold">⚠️ Aktif — Area pelamar tidak dapat diakses</span>
+                <span className="inline-flex items-center gap-1 text-amber-800 font-semibold"><span className="material-symbols-outlined text-[16px]">warning</span>Aktif — area pelamar tidak dapat diakses</span>
               ) : (
-                <span className="text-emerald-600 font-semibold">✅ Nonaktif — Sistem berjalan normal</span>
+                <span className="inline-flex items-center gap-1 text-success font-semibold"><span className="material-symbols-outlined text-[16px]">check_circle</span>Nonaktif — sistem berjalan normal</span>
               )}
             </p>
           </div>

@@ -183,7 +183,7 @@ export default function BerandaPage() {
           Realtime
         </p>
         <h1 className="mt-1 type-display text-on-surface" suppressHydrationWarning>
-          {greeting()} 👋
+          {greeting()}
         </h1>
         <p className="mt-1 type-body text-on-surface-variant">Ini ringkasan rekrutmen Anda hari ini.</p>
       </header>

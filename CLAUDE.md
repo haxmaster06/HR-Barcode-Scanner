@@ -117,6 +117,8 @@ Jangan pakai ukuran acak (`text-[9px]`, `text-xs` untuk data). Angka pakai `tabu
 - Miring: hanya keadaan kosong/placeholder ("Tidak dijawab") & kutipan.
 - Garis bawah: hanya tautan & tombol teks ("Reset semua"). Coret: hanya status nonaktif.
 - KAPITAL + tracking: hanya `type-overline`. Bahasa: Indonesia, kalimat biasa (bukan Title Case).
+- **Tanpa emoji** di UI (sapaan, status, peringatan, tombol). Butuh penanda visual → ikon
+  Material Symbols (`<span className="material-symbols-outlined">…</span>`).
 
 **Kombinasi warna** (semua lolos kontras WCAG AA di atas putih/`surface`)
 - Teks utama `text-on-surface`; sekunder `text-on-surface-variant`; tersier/waktu `text-outline`.

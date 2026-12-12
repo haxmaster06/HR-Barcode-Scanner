@@ -775,7 +775,7 @@ export default function QuestionBuilder({ resourceId, resourceType = 'campaign',
                           ))}
                         </select>
                         {parentOptions.length === 0 && (
-                           <p className="text-[9px] text-error mt-0.5 font-medium italic">⚠️ Induk belum memiliki opsi yang tersimpan.</p>
+                           <p className="mt-1 flex items-center gap-1 type-meta font-semibold text-error"><span className="material-symbols-outlined text-[16px]">warning</span>Pertanyaan induk belum punya opsi jawaban.</p>
                         )}
                       </div>
                     );

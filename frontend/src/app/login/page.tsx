@@ -1,6 +1,8 @@
 'use client';
 
 import { useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
+import Button from '@/components/ui/Button';
 import { useRouter } from 'next/navigation';
 
 export default function LoginPage() {
@@ -8,6 +10,7 @@ export default function LoginPage() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
   const router = useRouter();
 
   const handleLogin = async (e: React.FormEvent) => {
@@ -46,78 +49,65 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-surface p-4 relative overflow-hidden">
-      {/* Background Decorative Blur */}
-      <div className="absolute top-[-20%] left-[-10%] w-[50%] h-[50%] bg-primary/[0.15] rounded-full blur-[120px] pointer-events-none"></div>
-      <div className="absolute bottom-[-20%] right-[-10%] w-[50%] h-[50%] bg-blue-500/[0.1] rounded-full blur-[120px] pointer-events-none"></div>
-
-      <div className="w-full max-w-md bg-surface-container-lowest border border-outline-variant/20 shadow-2xl rounded-3xl p-8 relative z-10 animate-in slide-in-from-bottom-4 duration-500">
-        <div className="text-center mb-8">
-          <div className="w-16 h-16 bg-primary/[0.08] text-primary rounded-2xl flex items-center justify-center mx-auto mb-4 border border-primary/20">
-            <span className="material-symbols-outlined text-4xl">admin_panel_settings</span>
-          </div>
-          <h1 className="text-2xl font-black font-headline text-on-surface">HR Admin Login</h1>
-          <p className="text-sm font-medium text-on-surface-variant mt-2">Sistem Rekrutmen HBM Corp</p>
+    <main className="flex min-h-[100dvh] items-center justify-center bg-surface px-4 py-10">
+      <motion.div
+        initial={{ opacity: 0, y: 24, scale: 0.98 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        transition={{ type: 'spring', stiffness: 220, damping: 24 }}
+        className="w-full max-w-sm"
+      >
+        <div className="mb-8 text-center">
+          <motion.span
+            initial={{ scale: 0, rotate: -20 }}
+            animate={{ scale: 1, rotate: 0 }}
+            transition={{ type: 'spring', stiffness: 260, damping: 15, delay: 0.1 }}
+            className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-primary text-on-primary shadow-lg shadow-primary/30"
+          >
+            <span className="material-symbols-outlined text-[34px]">admin_panel_settings</span>
+          </motion.span>
+          <h1 className="type-display text-on-surface">Masuk dashboard HR</h1>
+          <p className="mt-1 type-body text-on-surface-variant">Sistem rekrutmen HBM Corporation</p>
         </div>
 
-        {error && (
-          <div className="bg-red-50 border border-red-200 text-red-600 px-4 py-3 rounded-xl text-sm font-bold flex items-center gap-2 mb-6 animate-in fade-in zoom-in-95">
-            <span className="material-symbols-outlined text-[20px]">error</span>
-            {error}
-          </div>
-        )}
-
-        <form onSubmit={handleLogin} className="space-y-5">
-          <div>
-            <label className="block text-[10px] font-extrabold uppercase tracking-[0.12em] text-outline-variant mb-1.5 ml-1">Email Administrator</label>
-            <div className="relative">
-              <span className="absolute left-3 top-1/2 -translate-y-1/2 material-symbols-outlined text-outline-variant/60 text-[20px]">mail</span>
-              <input 
-                type="email" 
-                value={email}
-                onChange={e => setEmail(e.target.value)}
-                required
-                placeholder="admin@hbm.co.id"
-                className="w-full pl-10 pr-4 py-3 bg-surface-container-lowest border border-outline-variant/30 rounded-xl text-sm font-semibold text-on-surface focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all font-body"
-              />
-            </div>
-          </div>
-          
-          <div>
-            <label className="block text-[10px] font-extrabold uppercase tracking-[0.12em] text-outline-variant mb-1.5 ml-1">Katasandi</label>
-            <div className="relative">
-              <span className="absolute left-3 top-1/2 -translate-y-1/2 material-symbols-outlined text-outline-variant/60 text-[20px]">lock</span>
-              <input 
-                type="password" 
-                value={password}
-                onChange={e => setPassword(e.target.value)}
-                required
-                placeholder="••••••••"
-                className="w-full pl-10 pr-4 py-3 bg-surface-container-lowest border border-outline-variant/30 rounded-xl text-sm font-semibold text-on-surface focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all font-body"
-              />
-            </div>
-          </div>
-
-          <button 
-            type="submit" 
-            disabled={loading}
-            className="w-full bg-primary hover:bg-primary/90 text-on-primary font-black py-3.5 rounded-xl text-sm uppercase tracking-widest shadow-lg shadow-primary/30 transition-all flex items-center justify-center gap-2 disabled:opacity-70 disabled:cursor-not-allowed mt-2"
-          >
-            {loading ? (
-               <span className="w-5 h-5 border-2 border-on-primary/30 border-t-on-primary rounded-full animate-spin"></span>
-            ) : (
-               <>
-                 <span className="material-symbols-outlined text-[18px]">login</span>
-                 Masuk Dashboard
-               </>
+        <form onSubmit={handleLogin} className="space-y-4 rounded-2xl bg-white p-6 shadow-float">
+          <AnimatePresence>
+            {error && (
+              <motion.p
+                initial={{ opacity: 0, x: 0 }}
+                animate={{ opacity: 1, x: [0, -10, 10, -6, 6, 0] }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.4 }}
+                role="alert"
+                className="flex items-center gap-2 rounded-xl border border-error/30 px-4 py-3 type-body font-semibold text-error"
+              >
+                <span className="material-symbols-outlined text-[20px]">error</span>
+                {error}
+              </motion.p>
             )}
-          </button>
-        </form>
-      </div>
+          </AnimatePresence>
 
-      <style jsx>{`
-        input::placeholder { color: var(--color-outline-variant); opacity: 0.5; font-weight: 500; }
-      `}</style>
-    </div>
+          <div>
+            <label htmlFor="login-email" className="field-label">Email</label>
+            <div className="field">
+              <span className="material-symbols-outlined field-icon">mail</span>
+              <input id="login-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="username" inputMode="email" placeholder="admin@hbm.co.id" className="field-input" />
+            </div>
+          </div>
+
+          <div>
+            <label htmlFor="login-password" className="field-label">Kata sandi</label>
+            <div className="field">
+              <span className="material-symbols-outlined field-icon">lock</span>
+              <input id="login-password" type={showPassword ? 'text' : 'password'} value={password} onChange={(e) => setPassword(e.target.value)} required autoComplete="current-password" className="field-input" />
+              <button type="button" onClick={() => setShowPassword(!showPassword)} className="mr-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-on-surface-variant hover:text-primary" aria-label={showPassword ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}>
+                <span className="material-symbols-outlined text-[20px]">{showPassword ? 'visibility_off' : 'visibility'}</span>
+              </button>
+            </div>
+          </div>
+
+          <Button type="submit" loading={loading} icon="login" className="w-full">Masuk</Button>
+        </form>
+      </motion.div>
+    </main>
   );
 }

@@ -2,6 +2,7 @@
 
 import SegmentedControl from '@/components/ui/SegmentedControl';
 import ChipGroup from '@/components/ui/ChipGroup';
+import Select from '@/components/ui/Select';
 
 /**
  * Kumpulan kontrol filter pelamar. Presentational — semua nilai & perubahan
@@ -60,9 +61,9 @@ interface Props {
   columns?: 1 | 2;
 }
 
-const labelClass = 'block text-[10px] font-bold uppercase tracking-wider text-outline-variant mb-2 ml-1';
-const selectClass =
-  'w-full min-h-11 bg-white border border-outline-variant/50 rounded-xl text-sm px-3 py-2.5 focus:ring-2 focus:ring-primary/20 transition-all shadow-sm cursor-pointer';
+const labelClass = 'block text-[11px] font-bold uppercase tracking-wider text-on-surface-variant mb-2 ml-1';
+/** Opsi yang nilai = labelnya (backend menerima label apa adanya). */
+const same = (labels: string[]) => labels.map((l) => ({ value: l, label: l }));
 
 export default function ApplicantFilterFields({ values, onChange, campaigns, educationLevels, columns = 1 }: Props) {
   const selectedEdu = values.education.split(',').filter(Boolean).map(Number);
@@ -102,58 +103,47 @@ export default function ApplicantFilterFields({ values, onChange, campaigns, edu
       {/* Status */}
       <div>
         <label className={labelClass}>Status Pelamar</label>
-        <select value={values.status} onChange={(e) => onChange('status', e.target.value)} className={selectClass}>
-          <option>Semua Status</option>
-          <option value="pending">Baru / Pending</option>
-          <option value="interviewing">Interview</option>
-          <option value="qualified">Diterima</option>
-          <option value="rejected">Ditolak</option>
-        </select>
+        <Select
+          ariaLabel="Status pelamar"
+          value={values.status}
+          onChange={(v) => onChange('status', v)}
+          options={[
+            { value: 'Semua Status', label: 'Semua Status' },
+            { value: 'pending', label: 'Baru / Pending' },
+            { value: 'interviewing', label: 'Interview' },
+            { value: 'qualified', label: 'Diterima' },
+            { value: 'rejected', label: 'Ditolak' },
+          ]}
+        />
       </div>
 
       {/* Score */}
       <div>
         <label className={labelClass}>Kualitas (Skor)</label>
-        <select value={values.score} onChange={(e) => onChange('score', e.target.value)} className={selectClass}>
-          <option>Semua Skor</option>
-          <option>Sangat Direkomendasikan (≥ 80%)</option>
-          <option>Direkomendasikan (60% - 79%)</option>
-          <option>Dipertimbangkan (40% - 59%)</option>
-          <option>Tidak Disarankan (&lt; 40%)</option>
-        </select>
+        <Select
+          ariaLabel="Kualitas skor"
+          value={values.score}
+          onChange={(v) => onChange('score', v)}
+          options={same(['Semua Skor', 'Sangat Direkomendasikan (≥ 80%)', 'Direkomendasikan (60% - 79%)', 'Dipertimbangkan (40% - 59%)', 'Tidak Disarankan (< 40%)'])}
+        />
       </div>
 
       {/* Campaign */}
       <div>
         <label className={labelClass}>Posisi Lowongan</label>
-        <select value={values.campaign} onChange={(e) => onChange('campaign', e.target.value)} className={selectClass}>
-          <option>Semua Posisi</option>
-          {campaigns.map((c) => (
-            <option key={c}>{c}</option>
-          ))}
-        </select>
+        <Select ariaLabel="Posisi lowongan" value={values.campaign} onChange={(v) => onChange('campaign', v)} options={same(['Semua Posisi', ...campaigns])} />
       </div>
 
       {/* Priority */}
       <div>
         <label className={labelClass}>Prioritas Posisi</label>
-        <select value={values.priority} onChange={(e) => onChange('priority', e.target.value)} className={selectClass}>
-          <option>Semua Prioritas</option>
-          <option>Tinggi</option>
-          <option>Sedang</option>
-          <option>Rendah</option>
-        </select>
+        <Select ariaLabel="Prioritas posisi" value={values.priority} onChange={(v) => onChange('priority', v)} options={same(['Semua Prioritas', 'Tinggi', 'Sedang', 'Rendah'])} />
       </div>
 
       {/* Date */}
       <div>
         <label className={labelClass}>Kapan Melamar?</label>
-        <select value={values.date} onChange={(e) => onChange('date', e.target.value)} className={selectClass}>
-          <option>Semua Waktu</option>
-          <option>Hari Ini</option>
-          <option>Dalam 7 Hari</option>
-          <option>Bulan Ini</option>
-        </select>
+        <Select ariaLabel="Waktu melamar" value={values.date} onChange={(v) => onChange('date', v)} options={same(['Semua Waktu', 'Hari Ini', 'Dalam 7 Hari', 'Bulan Ini'])} />
       </div>
     </div>
   );

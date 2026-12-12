@@ -6,6 +6,8 @@ import { Popover, PopoverButton, PopoverPanel, Dialog, DialogPanel, DialogBackdr
 import clsx from 'clsx';
 import { getApplicantsChannel } from '@/lib/echo';
 import ApplicantFilterFields, { APPLICANT_FILTER_DEFAULTS, APPLICANT_FILTER_LABELS, type ApplicantFilterValues } from '@/components/dashboard/applicants/ApplicantFilterFields';
+import ApplicantMessageModal from '@/components/dashboard/ApplicantMessageModal';
+import type { ApplicantStatus, MessageTemplateRecord } from '@/lib/messageTemplate';
 
 // Status disimpan sebagai kode di state; tampilkan label ramah di chip filter.
 const STATUS_CHIP_LABELS: Record<string, string> = {
@@ -23,9 +25,11 @@ interface Applicant {
   score: number;
   is_scoring_enabled: boolean;
   status: string;
+  interview_at?: string | null;
   created_at?: string;
   campaign?: {
     title: string;
+    location?: string;
     priority?: string;
     is_scoring_enabled?: boolean;
   };
@@ -114,7 +118,8 @@ function PelamarContent() {
   const [filterSheetOpen, setFilterSheetOpen] = useState(false); // bottom-sheet filter di HP
   const [lightboxImage, setLightboxImage] = useState<string | null>(null);
   const [barAnimation, setBarAnimation] = useState(false);
-  const [statusUpdating, setStatusUpdating] = useState<string | null>(null);
+  const [pendingStatus, setPendingStatus] = useState<ApplicantStatus | null>(null);
+  const [messageTemplates, setMessageTemplates] = useState<MessageTemplateRecord[]>([]);
   const [statusToast, setStatusToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [editForm, setEditForm] = useState<Record<string, string>>({});
@@ -140,6 +145,17 @@ function PelamarContent() {
     if (sortColumn !== column) return <span className="material-symbols-outlined text-[14px] text-outline-variant/30 group-hover:text-primary/40 transition-colors">unfold_more</span>;
     return <span className={`material-symbols-outlined text-[14px] text-primary transition-transform ${sortDirection === 'desc' ? 'rotate-180' : ''}`}>arrow_upward</span>;
   };
+
+  // Template pesan WhatsApp; dipakai popup saat status diubah.
+  useEffect(() => {
+    const token = localStorage.getItem('admin_token') || localStorage.getItem('token') || '';
+    fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:7100'}/api/message-templates`, {
+      headers: { 'Accept': 'application/json', 'Authorization': `Bearer ${token}` },
+    })
+      .then(res => res.json())
+      .then(json => { if (json.status === 'success') setMessageTemplates(json.data); })
+      .catch(err => console.error('Gagal memuat template pesan:', err));
+  }, []);
 
   // Auto-dismiss toast
   useEffect(() => {
@@ -1190,66 +1206,21 @@ function PelamarContent() {
                     </p>
                     <div className="grid grid-cols-3 gap-2">
                       {[
-                        { label: 'Interview', value: 'interviewing', icon: 'groups', bg: 'bg-blue-50 hover:bg-blue-100', text: 'text-blue-700', border: 'border-blue-200', confirmMsg: '' },
-                        { label: 'Diterima', value: 'qualified', icon: 'check_circle', bg: 'bg-emerald-50 hover:bg-emerald-100', text: 'text-emerald-700', border: 'border-emerald-200', confirmMsg: '' },
-                        { label: 'Tolak', value: 'rejected', icon: 'cancel', bg: 'bg-red-50 hover:bg-red-100', text: 'text-red-600', border: 'border-red-200', confirmMsg: `Yakin ingin menolak ${selectedApplicant.name}? PERINGATAN: Dokumen KTP akan dihapus secara permanen dari sistem.` },
+                        { label: 'Interview', value: 'interviewing' as ApplicantStatus, icon: 'groups', bg: 'bg-blue-50 hover:bg-blue-100', text: 'text-blue-700', border: 'border-blue-200' },
+                        { label: 'Diterima', value: 'qualified' as ApplicantStatus, icon: 'check_circle', bg: 'bg-emerald-50 hover:bg-emerald-100', text: 'text-emerald-700', border: 'border-emerald-200' },
+                        { label: 'Tolak', value: 'rejected' as ApplicantStatus, icon: 'cancel', bg: 'bg-red-50 hover:bg-red-100', text: 'text-red-600', border: 'border-red-200' },
                       ].map((action) => (
                         <button
                           key={action.value}
-                          disabled={selectedApplicant.status === action.value || statusUpdating !== null}
-                          onClick={async () => {
-                            // Confirm for reject
-                            if (action.confirmMsg && !window.confirm(action.confirmMsg)) return;
-
-                            setStatusUpdating(action.value);
-                            try {
-                              const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:7100'}/api/applicants/${selectedApplicant.id}/status`, {
-                                method: 'PUT',
-                                headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-                                body: JSON.stringify({ status: action.value }),
-                              });
-                              if (res.ok) {
-                                setApplicants(prev => prev.map(a => a.id === selectedApplicant.id ? { ...a, status: action.value } : a));
-                                
-                                const labelMap: Record<string, string> = { interviewing: 'Interview', qualified: 'Diterima', rejected: 'Ditolak' };
-                                setStatusToast({ message: `Status diubah ke "${labelMap[action.value]}"`, type: 'success' });
-
-                                // Interview → open WhatsApp
-                                if (action.value === 'interviewing' && selectedApplicant.phone) {
-                                  const phone = selectedApplicant.phone.replace(/\D/g, '').replace(/^0/, '62');
-                                  const msg = encodeURIComponent(
-                                    `Halo ${selectedApplicant.name},\n\nTerima kasih telah melamar posisi *${selectedApplicant.campaign?.title || 'di perusahaan kami'}*.\n\nKami ingin mengundang Anda untuk sesi interview. Mohon konfirmasi ketersediaan waktu Anda.\n\nTerima kasih,\nHR Team - HBM`
-                                  );
-                                  window.open(`https://wa.me/${phone}?text=${msg}`, '_blank');
-                                }
-
-                                // Rejected → open WhatsApp
-                                if (action.value === 'rejected' && selectedApplicant.phone) {
-                                  const phone = selectedApplicant.phone.replace(/\D/g, '').replace(/^0/, '62');
-                                  const msg = encodeURIComponent(
-                                    `Halo ${selectedApplicant.name},\n\nTerima kasih telah melamar posisi *${selectedApplicant.campaign?.title || 'di perusahaan kami'}*.\n\nMaaf, kami lanjut dengan kandidat lain. Semoga sukses untuk karir Anda ke depannya.\n\nTerima kasih,\nHR Team - HBM`
-                                  );
-                                  window.open(`https://wa.me/${phone}?text=${msg}`, '_blank');
-                                }
-                              } else {
-                                setStatusToast({ message: 'Gagal mengubah status. Coba lagi.', type: 'error' });
-                              }
-                            } catch (err) {
-                              console.error('Gagal update status:', err);
-                              setStatusToast({ message: 'Koneksi gagal. Periksa jaringan Anda.', type: 'error' });
-                            } finally {
-                              setStatusUpdating(null);
-                            }
-                          }}
+                          disabled={selectedApplicant.status === action.value || pendingStatus !== null}
+                          onClick={() => setPendingStatus(action.value)}
                           className={`flex flex-col items-center gap-1 py-2.5 px-2 rounded-xl text-[9px] font-bold uppercase tracking-wider border transition-all ${
                             selectedApplicant.status === action.value
                               ? `${action.bg.split(' ')[0]} ${action.text} ${action.border} ring-2 ring-offset-1 ${action.border.replace('border-', 'ring-')} opacity-100 cursor-default`
                               : `${action.bg} ${action.text} ${action.border} opacity-70 hover:opacity-100 active:scale-95`
-                          } ${statusUpdating === action.value ? 'animate-pulse pointer-events-none' : ''}`}
+                          }`}
                         >
-                          <span className="material-symbols-outlined text-[18px]">
-                            {statusUpdating === action.value ? 'progress_activity' : action.icon}
-                          </span>
+                          <span className="material-symbols-outlined text-[18px]">{action.icon}</span>
                           {action.label}
                         </button>
                       ))}
@@ -1757,6 +1728,24 @@ function PelamarContent() {
           </div>
         );
       })()}
+
+      {/* Popup pesan WhatsApp saat status diubah */}
+      {pendingStatus && selectedApplicant && (
+        <ApplicantMessageModal
+          applicant={selectedApplicant}
+          status={pendingStatus}
+          templates={messageTemplates}
+          onClose={() => setPendingStatus(null)}
+          onSuccess={(newStatus, interviewAt) => {
+            setApplicants(prev => prev.map(a => a.id === selectedApplicant.id
+              ? { ...a, status: newStatus, interview_at: interviewAt }
+              : a));
+            setSelectedApplicant(prev => prev ? { ...prev, status: newStatus, interview_at: interviewAt } : prev);
+            setStatusToast({ message: `Status diubah ke "${STATUS_CHIP_LABELS[newStatus]}"`, type: 'success' });
+            setPendingStatus(null);
+          }}
+        />
+      )}
 
       {/* Lightbox for zooming KTP/Foto Diri */}
       {lightboxImage && (

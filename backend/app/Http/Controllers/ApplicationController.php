@@ -573,10 +573,18 @@ class ApplicationController extends Controller
     {
         $validated = $request->validate([
             'status' => 'required|in:pending,interviewing,qualified,rejected',
+            'interview_at' => 'nullable|date',
         ]);
 
         $applicant = Applicant::findOrFail($id);
-        $applicant->update(['status' => $validated['status']]);
+        $changes = ['status' => $validated['status']];
+
+        // Jadwal hanya dikirim dari popup undangan interview.
+        if (!empty($validated['interview_at'])) {
+            $changes['interview_at'] = $validated['interview_at'];
+        }
+
+        $applicant->update($changes);
 
         // If rejected, delete KTP for security
         if ($validated['status'] === 'rejected' && $applicant->photo_ktp) {

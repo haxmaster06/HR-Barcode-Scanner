@@ -10,6 +10,7 @@ const navItems = [
   { icon: 'qr_code_scanner', label: 'Kampanye', path: '/dashboard/campaigns' },
   { icon: 'groups', label: 'Pelamar', path: '/dashboard/applicants' },
   { icon: 'description', label: 'Template', path: '/dashboard/templates' },
+  { icon: 'forum', label: 'Template Pesan', path: '/dashboard/message-templates' },
   { icon: 'database', label: 'Master Data', path: '/dashboard/master-data' },
   { icon: 'monitor_heart', label: 'Audit Log', path: '/dashboard/audit-logs' },
 ];

@@ -37,6 +37,7 @@ class Applicant extends Model
         'score',
         'is_scoring_enabled',
         'status',
+        'interview_at',
         'executive_summary',
         'metadata',
         'submitted_at',
@@ -48,6 +49,7 @@ class Applicant extends Model
         'metadata' => 'json',
         'document_sertifikat' => 'array',
         'submitted_at' => 'datetime',
+        'interview_at' => 'datetime',
         'birth_date' => 'date',
         'is_scoring_enabled' => 'boolean',
     ];

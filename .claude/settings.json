@@ -44,11 +44,6 @@
       "Bash(docker system prune:*)"
     ]
   },
-  "enabledPlugins": {
-    "caveman@claude-code-skills": true,
-    "context7@claude-plugins-official": true,
-    "laravel-boost@claude-plugins-official": true
-  },
   "hooks": {
     "PreToolUse": [
       {
@@ -61,5 +56,12 @@
         ]
       }
     ]
+  },
+  "enabledPlugins": {
+    "caveman@claude-code-skills": true,
+    "context7@claude-plugins-official": true,
+    "laravel-boost@claude-plugins-official": true,
+    "huggingface-skills@claude-plugins-official": true,
+    "coderabbit@claude-plugins-official": true
   }
 }

@@ -130,6 +130,19 @@ export default function MobileNav({ isDrawerOpen, setIsDrawerOpen }: MobileNavPr
             
             <div className="pt-4 mt-4 border-t border-outline-variant/15">
               <Link
+                href="/dashboard/message-templates"
+                onClick={() => setIsDrawerOpen(false)}
+                className={`flex items-center gap-3 px-4 py-3 rounded-xl mb-2 transition-all ${
+                  pathname.startsWith('/dashboard/message-templates')
+                    ? 'bg-primary/10 text-primary font-bold'
+                    : 'text-on-surface-variant hover:bg-surface-container-low'
+                }`}
+              >
+                <span className={`material-symbols-outlined text-[20px] ${pathname.startsWith('/dashboard/message-templates') ? 'text-primary' : 'text-outline-variant'}`}>forum</span>
+                <span className="text-sm">Template Pesan</span>
+                {pathname.startsWith('/dashboard/message-templates') && <div className="ml-auto w-1.5 h-1.5 bg-primary rounded-full" />}
+              </Link>
+              <Link
                 href="/dashboard/audit-logs"
                 onClick={() => setIsDrawerOpen(false)}
                 className={`flex items-center gap-3 px-4 py-3 rounded-xl mb-2 transition-all ${
